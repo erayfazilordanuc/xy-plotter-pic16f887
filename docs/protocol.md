@@ -1,14 +1,21 @@
 # XY Plotter seri protokolü
 
-Bu doküman PIC16F887 firmware'inin (CCS C, sürüm **B11**) seri port üzerinden
+Bu doküman PIC16F887 firmware'inin (CCS C, sürüm **B12**) seri port üzerinden
 konuştuğu dili tanımlar. PC uygulaması (`software/desktop/`) ve ileride mobil
 uygulama bu dokümana göre yazılır.
 
 > **Kaynak:** Bu dokümandaki her bilgi `firmware/firmware_css/` altındaki kaynak
 > koddan okunarak çıkarıldı. Her başlıkta ilgili dosya belirtildi.
-> **Doğrulama durumu:** Davranışlar kaynak koddan çıkarıldı. Bu dokümanı
-> yazarken gerçek donanımda ya da Proteus'ta **denenmedi**. Süre değerleri
-> hesapla bulundu, ölçülmedi.
+> **Doğrulama durumu:** Davranışlar kaynak koddan çıkarıldı. B12, CCS 5.112 ile
+> hatasız derlendi (ROM 8065/8192 kelime, yığın 6/8). Gerçek donanımda ya da
+> Proteus'ta **denenmedi**. Süre değerleri hesapla bulundu, ölçülmedi.
+
+### Sürüm geçmişi
+
+| Sürüm | Protokolü etkileyen değişiklik |
+|---|---|
+| B11 | Bu dokümanın ilk hâli. |
+| B12 | Çalışma alanı X 0–360 mm, Y 0–420 mm oldu; negatif hedefler ERR 4 veriyor (B11: iki eksende ±375 mm). G28 arama mesafesi 300 mm'den 450 mm'ye çıktı. 31 karakterden uzun satır artık kesilip çalıştırılmıyor, yeni hata kodu **ERR 6** dönüyor. M280'den sonra M3/M5 servoyu her zaman hareket ettiriyor. Açılış mesajı `XY Plotter B12 hazir` oldu. |
 
 ---
 
@@ -36,7 +43,7 @@ Komutlar satır satır gönderilir. Firmware gelen her karakteri tek tek işler
 | Satır sonu | `\r` (0x0D) ya da `\n` (0x0A). İkisi de satırı bitirir. |
 | **Önerilen satır sonu** | **Yalnızca `\r`.** Firmware yalnızca `\r` gelince echo'ya `\r\n` ekler. Satır `\n` ile biterse yeni satır basılmaz ve cevap echo'nun hemen arkasına yapışır (`M3ok`). `\r\n` göndermek de çalışır, çünkü fazladan gelen `\n` boş satır sayılır ve yok sayılır. |
 | Boş satır | Cevap **gelmez**. `\r` ile biterse yalnızca `\r\n` basılır, `ok` gelmez. Gönderici boş satır göndermemelidir, yoksa `ok` beklerken takılır. |
-| En uzun satır | `LINE_MAX = 32` → satır sonu hariç en fazla **31 karakter**. Fazla karakterler **sessizce atılır**: yansıtılmaz ve satır kesilmiş hâliyle çalıştırılır. Kesilen bir sayı yine geçerli bir sayı olabilir, bu yüzden gönderici 31 karakteri hiç aşmamalıdır. |
+| En uzun satır | `LINE_MAX = 32` → satır sonu hariç en fazla **31 karakter**. Fazla karakterler yansıtılmaz. Satır **çalıştırılmaz**, `ERR 6` döner (B12). B11'de satır kesilmiş hâliyle çalışıyordu. |
 | Kabul edilen karakterler | 0x20–0x7E. Diğer kontrol karakterleri (TAB dahil) ve ASCII dışı baytlar yok sayılır. |
 | Geri silme | 0x08 ya da 0x7F son karakteri siler, firmware `\b \b` yansıtır. |
 | Büyük/küçük harf | Önemsiz (`g1 x10` = `G1 X10`). |
@@ -74,7 +81,7 @@ PIC ← ok\r\n               (sonuç)
 Göndericinin uyması gereken kurallar:
 
 1. Echo satırı cevap değildir. Gönderici echo'yu gönderdiği satırla karşılaştırır.
-   Fark varsa (kesilmiş satır, hat hatası) bunu hata olarak göstermelidir.
+   Fark varsa (hat hatası, tampon taşması) bunu hata olarak göstermelidir.
 2. Bir `ok`/`ERR` satırı, **ancak gönderilen satırın echo'su görüldükten sonra**
    o satırın cevabı sayılır. Bu kural, aşağıda anlatılan istenmeden gelen
    satırlarla (buton, demo) karışmayı önler.
@@ -109,7 +116,7 @@ Gönderici hiçbir şey göndermese de firmware şu satırları basabilir:
 
 | Ne zaman | Satırlar | Kaynak |
 |---|---|---|
-| Açılışta / reset sonrası | `XY Plotter B11 hazir` | `main.c` |
+| Açılışta / reset sonrası | `XY Plotter B12 hazir` | `main.c` |
 | BTN1 kısa basış | `G28`, sonra `ok` ya da `ERR 5` | `gcode_load_preset` |
 | BTN2 kısa basış | `M3` ya da `M5`, sonra `ok` | `gcode_load_preset` |
 | BTN1 1 s basılı | `M800`, `DEMO`, `ok`, ardından demo satırları | `gcode_load_preset` |
@@ -128,8 +135,9 @@ gönderenin bildiğinden farklı olur.
 | `ERR 1` | `E_KOMUT` | Satır `G`/`M` ile başlamıyor, kod 0–999 dışında ya da bilinmeyen bir kod (ör. `G4`, `G21`, `G90`, `M30`, `N10`). Yalnızca boşluktan oluşan satır da ERR 1 verir. |
 | `ERR 2` | `E_SAYI` | Bir harften sonra sayı okunamadı (`G1 X`, `G`, `X 10`) ya da sayı çok büyük. |
 | `ERR 3` | `E_PARAM` | Bilinmeyen parametre harfi (`Z`, `R`, `P`, `E`, `*`...), M280'de S yok ya da 0–180 dışında, G2/G3'te I ve J ikisi de 0 ya da 250 mm'den büyük, yay bitişi merkezden çok uzak. |
-| `ERR 4` | `E_SINIR` | Hedef ±375 mm (±30000 adım) dışında. G2/G3'te tam daire bu sınırın içine sığmıyor. |
-| `ERR 5` | `E_HOME` | G28: limit anahtarı 300 mm içinde bulunamadı ya da anahtar bırakılmıyor. |
+| `ERR 4` | `E_SINIR` | Hedef çalışma alanı dışında: X 0–360 mm, Y 0–420 mm (negatif değerler dahil). G2/G3'te tam daire X 0–360, Y 0–409,57 mm içine sığmıyor (bölüm 6). |
+| `ERR 5` | `E_HOME` | G28: limit anahtarı 450 mm içinde bulunamadı ya da anahtar bırakılmıyor. |
+| `ERR 6` | `E_UZUN` | Satır 31 karakteri aştı (B12). Satır çalıştırılmadı. Terminalde fazla yazıp geri silseniz de satır ERR 6 alır; satırı baştan yazın. |
 
 Hata gelince durum LED'i (RD7) sürekli yanar. İlk doğru komutla normale döner.
 
@@ -184,13 +192,18 @@ Desteklenmeyen ve yaygın G-code üreticilerinin kullandığı komutlar: `G4`
   ilk parça hızlanır, son parça yavaşlar. Bu yüzden yay, aynı yayı göndericinin
   G1 parçalarına bölmesinden belirgin biçimde **daha akıcı ve hızlıdır**.
 - Sınır kontrolü korumacıdır: yayın yalnızca bir kısmı çizilecek olsa bile **tam
-  daire** ±375 mm içinde kalmalıdır (`|merkez| ≤ 375 mm − yarıçap`).
+  daire** alanın içinde kalmalıdır.
+  - X'te sınır: 0–360 mm.
+  - Y'de sınır: 0–409,575 mm (32766 adım). Yay hesabı koordinatları 16 bitte
+    tutuyor, Y'nin 409,6 mm'den sonrasına yay giremez.
+  - Bu yüzden üst kenara ~10 mm'den yakın yaylar **ERR 4** verir. Gönderici bu
+    yayları G1 parçalarına bölmelidir.
 - |I| ve |J| en fazla 250 mm. Bitiş noktası daireden biraz sapabilir: son parça
   kalemi tam olarak X, Y'ye götürür.
 
 **G28 (`motion.c: home_axis`)**, her eksen için sırayla:
 1. Anahtar zaten basılıysa + yönde 5 mm uzaklaş. Hâlâ basılıysa → ERR 5.
-2. − yönde 10 mm/s hızla en fazla 300 mm git, anahtar basılınca dur.
+2. − yönde 10 mm/s hızla en fazla 450 mm git, anahtar basılınca dur.
    Bulunamazsa → ERR 5.
 3. 2 mm geri çekil.
 4. 1 mm/s ile en fazla 4 mm yaklaş (hassas nokta). Bulunamazsa → ERR 5.
@@ -199,6 +212,9 @@ Desteklenmeyen ve yaygın G-code üreticilerinin kullandığı komutlar: `G4`
 X hata verirse Y'ye hiç geçilmez. G28'den sonra hız (F) değişmez.
 
 **M3 / M5 (`servo.c: pen_set`)**: kalem zaten istenen konumdaysa beklemeden `ok` döner.
+M280'den sonraki ilk M3/M5 servoyu her zaman hareket ettirir ve 250 ms bekler (B12).
+B11'de M280 kalemin durumunu güncellemiyordu: örneğin `M280 S90`'dan sonra gelen
+`M5` servoyu kaldırmıyordu.
 
 ## 7. Koordinatlar, birimler ve sınırlar
 
@@ -207,17 +223,26 @@ X hata verirse Y'ye hiç geçilmez. G28'den sonra hız (F) değişmez.
 | Birim | mm (sabit) | `gcode.c` |
 | Koordinat | mutlak (sabit) | `gcode.c` |
 | Adım/mm | 80 (200 adım × 16 mikro adım / (20 diş × 2 mm)) | `config.h: MM(x)` |
-| Yazılımsal sınır | ±30000 adım = **±375 mm**, iki eksende | `config.h: POS_LIMIT` |
-| G28 arama mesafesi | 300 mm | `config.h: HOME_MAX_MM` |
+| Çalışma alanı | X **0–360 mm**, Y **0–420 mm** | `config.h: X_MAX_MM, Y_MAX_MM` |
+| Yay (G2/G3) alanı | X 0–360 mm, Y 0–409,575 mm | `config.h: ARC_X_HALF, ARC_Y_HALF` |
+| G28 arama mesafesi | 450 mm | `config.h: HOME_MAX_MM` |
 | Sıfır noktası | anahtardan +1 mm | `config.h: HOME_PULL_MM` |
 
-**Önemli:** ±375 mm, firmware'in sayılarının taşmaması için konmuş bir sınırdır.
-**Gerçek çalışma alanı değildir.** Firmware gerçek kağıt/tabla boyutunu bilmez.
-Normal hareketlerde limit anahtarlarını da izlemez: negatif koordinatlar kabul
-edilir ve kalem anahtara çarpabilir. Gerçek çalışma alanı kontrolü göndericinin
-işidir.
+Limit anahtarları eksenlerin eksi ucunda. (0, 0) noktası G28'de anahtarlardan
+1 mm içeridedir. Negatif hedefler bu yüzden reddedilir, kalem anahtara çarpmaz.
+Normal hareketlerde firmware anahtarları izlemez; alanı yalnızca hedef
+koordinatlara bakarak korur.
 
-Açılışta konum (0, 0) kabul edilir. Gerçek sıfır için G28 ya da G92 gerekir.
+Açılışta konum (0, 0) kabul edilir, yani taşıyıcının o anki yeri sıfır sayılır.
+Gerçek sıfır için önce G28 yapılmalı. G28 yapmadan çalışmak gerekirse,
+`G92 X.. Y..` ile o anki noktaya alan içinde bir koordinat verilmelidir. Aksi
+hâlde eksi yöndeki her hareket ERR 4 verir.
+
+Not: Yay parçaları yuvarlama yüzünden alanın kenarından 1 adım (0,0125 mm)
+dışarı taşabilir. Bundan sonraki satırda verilmeyen eksen o anki konumdan
+alınır ve sınır kontrolüne girer. Örneğin `G1 X10` satırında Y, o anki
+konumdur. Bu yüzden gönderici her harekette **X ve Y'yi birlikte**
+göndermelidir.
 
 ## 8. Zamanlama
 
@@ -242,14 +267,17 @@ Açılışta konum (0, 0) kabul edilir. Gerçek sıfır için G28 ya da G92 gere
 |---|---|
 | M3 / M5 (kalem durum değiştirirse) | 250 ms (`SERVO_WAIT_MS`) |
 | M280 | her zaman 250 ms |
-| G28 en kötü durum (hesap, ölçülmedi) | eksen başına ≈ 0,5 + 30 + 0,2 + 4 + 0,1 ≈ 35 s, iki eksen + kalem ≈ **71 s** |
+| G28 en kötü durum (hesap, ölçülmedi) | eksen başına ≈ 0,5 + 45 + 0,2 + 4 + 0,1 ≈ 50 s, iki eksen + kalem ≈ **100 s** |
 | Seri hat | 9600 baud, 8N1 → karakter başına ≈ 1,04 ms. Echo gönderimle aynı anda gelir. Bir satırın gidip `ok`'unun gelmesi hat üzerinde ≈ (satır + cevap karakterleri) × 1,04 ms sürer. |
 
 ## 9. Akış kontrolü
 
 - Firmware bir satırı çalıştırırken (hareket, servo bekleme) başka satır okumaz.
   Gelen baytlar 32 baytlık halka tamponda bekler. Tampon en fazla 31 bayt tutar,
-  dolunca yeni baytlar **atılır**.
+  dolunca yeni baytlar **atılır**. 31 karakterlik bir satır, `\r` ile birlikte
+  32 bayt eder. Firmware o sırada meşgulse (örneğin bir buton komutu çalışıyorsa)
+  `\r` atılabilir. PC uygulaması bu yüzden satırları en fazla 30 karakterle
+  sınırlar.
 - Bu yüzden gönderici **bir seferde tek satır** göndermeli ve `ok`/`ERR`
   gelmeden yenisini göndermemelidir (ping-pong). GRBL'deki gibi tampon doldurarak
   gönderme bu firmware'de güvenli değildir.
@@ -261,19 +289,22 @@ Açılışta konum (0, 0) kabul edilir. Gerçek sıfır için G28 ya da G92 gere
 
 ## 10. Bilinen tuhaflıklar
 
-Bunlar firmware'in hatası olabilir. Burada yalnızca kaydediliyor, firmware'e
-dokunulmadı.
+B11'de bulunup B12'de düzeltilenler:
 
-1. **M280 kalem durumunu güncellemez.** `pen_set` "kalem aşağıda mı" bilgisini
-   (`pen_down`) tutar, `servo_set_deg` bu bilgiyi değiştirmez. Örnek: `M280 S90`
-   ile kalem indirilip ardından `M5` gönderilirse, firmware kalemi zaten yukarıda
-   sanar ve **servoyu hareket ettirmez**. G28'deki otomatik kaldırma da aynı
-   nedenle çalışmaz. Gönderici M280'den sonra kalemi bilinen bir duruma getirmek
-   için önce `M3`, sonra `M5` (ya da tersi) göndermelidir.
-2. Satır 31 karakteri aşarsa hata verilmez, satır kesilir (bölüm 2).
-3. F parametresi satır hata verse bile kaydedilir (bölüm 5).
-4. G0 kalemi kaldırmaz. Kalem aşağıdaysa G0 da çizer.
-5. `T=` 16 bittir. 65,5 s'den uzun düz bir hareket olursa yanlış süre basılır.
+- M280 kalem durumunu güncellemiyordu (bölüm 6, M3/M5).
+- Uzun satır kesilip çalıştırılıyordu (ERR 6).
+- Sınır 420 mm'lik eksene sığmıyordu ve negatif koordinatlara izin veriyordu.
+- G28 300 mm'den uzaktaki anahtarı bulamıyordu.
+
+Hâlâ geçerli olanlar (ROM %98 dolu; davranış kabul edilebilir olduğu için
+değiştirilmedi):
+
+1. F parametresi satır hata verse bile kaydedilir (bölüm 5).
+2. G0 kalemi kaldırmaz. Kalem aşağıdaysa G0 da çizer.
+3. `T=` 16 bittir. 65,5 s'den uzun düz bir hareket olursa yanlış süre basılır.
+   Bu yalnızca çok düşük F değerlerinde olur (örneğin F10 ile 11 mm'den uzun bir
+   çizgi).
+4. Yay parçaları kenardan 1 adım taşabilir (bölüm 7).
 
 ## 11. Örnek oturum
 
@@ -282,7 +313,7 @@ değerleri `simulation/plotter_sim.py` ile hesaplandı. Bu betik firmware'in tam
 sayı hareket hesabını Python'da tekrarlıyor. Değerler donanımda ölçülmedi.
 
 ```
-← XY Plotter B11 hazir            (açılış; port açılınca gelmeyebilir)
+← XY Plotter B12 hazir            (açılış; port açılınca gelmeyebilir)
 → G28\r
 ← G28                             (echo)
 ← ok                              (iki eksen sıfırlandı, kalem yukarıda)
@@ -314,7 +345,13 @@ sayı hareket hesabını Python'da tekrarlıyor. Değerler donanımda ölçülme
 ← ok
 → G1 X500\r
 ← G1 X500
-← ERR 4                           (±375 mm dışında, hareket yok)
+← ERR 4                           (X > 360 mm, hareket yok)
+→ G1 X-5 Y10\r
+← G1 X-5 Y10
+← ERR 4                           (negatif hedef)
+→ G1 X100.25 Y200.50 F1500 I12.5 J3.25\r          (36 karakter)
+← G1 X100.25 Y200.50 F1500 I12.5    (ilk 31 karakter yansıtıldı, gerisi atıldı)
+← ERR 6                           (satır çok uzun, çalıştırılmadı)
 → G1 Z5\r
 ← G1 Z5
 ← ERR 3                           (Z parametresi yok)
@@ -327,12 +364,14 @@ sayı hareket hesabını Python'da tekrarlıyor. Değerler donanımda ölçülme
 
 1. Satırı `\r` ile bitir. Boş satır gönderme.
 2. Yorumları (`;`, `( )`), satır numaralarını ve checksum'ı çıkar.
-3. Satır 31 karakteri geçmesin. Sayıları en fazla 2 ondalıkla, üssüz yaz.
+3. Satır 30 karakteri geçmesin (firmware sınırı 31, bölüm 9). Sayıları en fazla
+   2 ondalıkla, üssüz yaz.
    Gerekirse boşlukları kaldır (`G1X12.5Y3`).
 4. Yalnızca bölüm 6'daki komutları ve `X Y I J F S` parametrelerini kullan.
 5. Tek satır gönder. Echo'yu bekle ve karşılaştır, sonra `ok`/`ERR` bekle.
 6. Echo'dan önce gelen `ok`/`ERR` satırları başka bir kaynağa aittir
    (buton, demo). Gönderilen satırın cevabı sayılmaz.
 7. Zaman aşımını satırın tahmini süresine göre ver. Sabit bir süre kullanma:
-   G28 bir dakikadan uzun sürebilir.
-8. Gerçek çalışma alanını gönderici kontrol eder. Firmware yalnızca ±375 mm'yi bilir.
+   G28 yaklaşık 100 s sürebilir.
+8. Her harekette X ve Y'yi birlikte gönder. Alanı (X 0–360, Y 0–420 mm) göndermeden
+   önce kontrol et. Üst kenara yakın yayları G1'e böl.
