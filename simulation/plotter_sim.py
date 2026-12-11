@@ -1,5 +1,5 @@
 """
-XY Plotter firmware simulatoru (B11 ile ayni hesap: ivme rampasi ve yay tablosu dahil)
+XY Plotter firmware simulatoru (B12 ile ayni hesap: ivme rampasi ve yay tablosu dahil)
 
 Firmware'deki Bresenham + faz biriktirici + mm/adim donusumunu birebir
 tekrarlar; G2/G3 yaylari da firmware'deki tam sayi algoritmasiyla
@@ -24,7 +24,13 @@ import bisect
 import matplotlib.pyplot as plt
 
 F_MIN, F_MAX, F_DEFAULT = 10, 3000, 1500
-POS_LIMIT = 30000
+# Calisma alani (config.h, B12): X 0..420 mm, Y 0..360 mm (adim = mm x 80).
+# B11'de iki eksende +-30000 adim (+-375 mm) idi.
+X_MAX, Y_MAX = 420 * 80, 360 * 80
+# Yay: 16 bit hesap yuzunden tam daire her eksende en fazla 0..32766 adim
+# (config.h ARC_X_HALF = 16383, ARC_Y_HALF = Y_HALF = 14400).
+ARC_X_HALF, ARC_Y_HALF = 16383, Y_MAX // 2
+LINE_MAX = 31                    # B12: daha uzun satir ERR 6 (calistirilmaz)
 
 PEN_WAIT = 0.25                  # s, firmware'deki SERVO_WAIT_MS
 
@@ -179,7 +185,7 @@ class Plotter:
         r0x, r0y = -ci, -cj
         rad = isqrt32(r0x * r0x + r0y * r0y)
         cx, cy = self.x + ci, self.y + cj
-        if abs(cx) > POS_LIMIT - rad or abs(cy) > POS_LIMIT - rad:
+        if abs(cx - ARC_X_HALF) > ARC_X_HALF - rad or abs(cy - ARC_Y_HALF) > ARC_Y_HALF - rad:
             raise ValueError
         rex, rey = tx - cx, ty - cy
         if abs(rex) > 32767 or abs(rey) > 32767:
@@ -227,6 +233,8 @@ class Plotter:
             self.t += PEN_WAIT           # servo yerine otursun diye bekleme
 
     def run(self, line):
+        if len(line.rstrip("\r\n")) > LINE_MAX:       # B12: ERR 6
+            raise ValueError
         line = line.split(";")[0].strip().upper()
         if not line:
             return None
@@ -250,7 +258,7 @@ class Plotter:
                 self.feed = min(max(cdiv(v, 100), F_MIN), F_MAX)
             else:
                 raise ValueError
-        if abs(tx) > POS_LIMIT or abs(ty) > POS_LIMIT:
+        if not (0 <= tx <= X_MAX and 0 <= ty <= Y_MAX):   # B12: negatif hedef de ERR 4
             raise ValueError
 
         if cmd == "G" and code in (0, 1):

@@ -1,5 +1,5 @@
 function plotter_sim(dosya, hiz)
-% PLOTTER_SIM  XY Plotter firmware simulatoru (B11 ile ayni hesap: ivme rampasi ve yay tablosu dahil)
+% PLOTTER_SIM  XY Plotter firmware simulatoru (B12 ile ayni hesap: ivme rampasi ve yay tablosu dahil)
 %
 % Firmware'deki Bresenham + faz biriktirici + mm/adim donusumunu birebir
 % tekrarlar; G2/G3 yaylari da firmware'deki tam sayi algoritmasiyla
@@ -129,8 +129,11 @@ end
 
 % ------------------------------------------------------------------
 function [p, cikti] = komut_calistir(p, ham)
-    F_MIN = 10;  F_MAX = 3000;  POS_LIMIT = 30000;
+    F_MIN = 10;  F_MAX = 3000;
+    X_MAX = 420 * 80;  Y_MAX = 360 * 80;     % B12 calisma alani (adim): X 0..420, Y 0..360 mm
+    LINE_MAX = 31;                           % B12: daha uzun satir ERR 6
     cikti = '';
+    if length(ham) > LINE_MAX, error('uzun'); end
     Q14 = 16384;  TWO_PI_Q14 = 102944;
 
     s = upper(strtrim(strtok(ham, ';')));     % ';' sonrasi yorum
@@ -155,7 +158,7 @@ function [p, cikti] = komut_calistir(p, ham)
             otherwise, error('parametre');
         end
     end
-    if abs(tx) > POS_LIMIT || abs(ty) > POS_LIMIT, error('sinir'); end
+    if tx < 0 || tx > X_MAX || ty < 0 || ty > Y_MAX, error('sinir'); end   % B12: negatif de ERR 4
 
     if cmd == 'G' && (code == 0 || code == 1)
         if code == 0, f = F_MAX; else, f = p.feed; end
@@ -201,12 +204,13 @@ end
 % ------------------------------------------------------------------
 function [p, toplam] = yay(p, tx, ty, ci, cj, ccw)
 % Firmware'deki arc_to'nun aynisi (Q14 tam sayi donus, ~1 mm parcalar)
-    Q14 = 16384;  TWO_PI_Q14 = 102944;  POS_LIMIT = 30000;
+    Q14 = 16384;  TWO_PI_Q14 = 102944;
+    ARC_X_HALF = 16383;  ARC_Y_HALF = 360 * 40;   % 16 bit yay hesabi (config.h B12)
     if (ci == 0 && cj == 0) || abs(ci) > 20000 || abs(cj) > 20000, error('param'); end
     r0x = -ci;  r0y = -cj;
     rad = isqrt(r0x * r0x + r0y * r0y);
     cx = p.x + ci;  cy = p.y + cj;
-    if abs(cx) > POS_LIMIT - rad || abs(cy) > POS_LIMIT - rad, error('sinir'); end
+    if abs(cx - ARC_X_HALF) > ARC_X_HALF - rad || abs(cy - ARC_Y_HALF) > ARC_Y_HALF - rad, error('sinir'); end
     rex = tx - cx;  rey = ty - cy;
     if abs(rex) > 32767 || abs(rey) > 32767, error('param'); end
     ARC_TAYLOR = false;                       % true: eski Taylor yontemi (config.h ARC_TAYLOR)
