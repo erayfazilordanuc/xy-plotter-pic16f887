@@ -1,0 +1,20 @@
+[project]
+name = "xyplotter"
+version = "0.1.0"
+description = "PIC16F887 tabanlı XY plotter için masaüstü kontrol uygulaması"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"   # vpype 1.15: Python 3.11-3.13
+dependencies = [
+    "PySide6-Essentials>=6.6",   # QtCore/QtGui/QtWidgets yeterli
+    "pyserial>=3.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+xyplotter = "xyplotter.app:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

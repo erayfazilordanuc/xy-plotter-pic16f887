@@ -1,0 +1,3 @@
+# Geliştirme: testler (ve sonraki aşamada paketleme)
+-r requirements.txt
+pytest>=8

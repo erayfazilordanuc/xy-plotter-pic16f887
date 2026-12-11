@@ -1,0 +1,5 @@
+# Uygulamanın çalışması için gerekenler
+# PySide6-Essentials: QtCore/QtGui/QtWidgets yeterli; tam PySide6 paketinin
+# üçte biri kadar (exe de küçük çıkar). Lisansı PySide6 ile aynı.
+PySide6-Essentials>=6.6
+pyserial>=3.5
