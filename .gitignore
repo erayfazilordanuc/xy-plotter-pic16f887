@@ -1,0 +1,27 @@
+# CCS derleyici ciktilari (main.c'nin yanina yazilir)
+*.hex
+*.cof
+*.lst
+*.sym
+*.err
+*.esym
+*.xsym
+*.tre
+*.STA
+*.sta
+*.o
+_history/
+__history/
+
+.generated_files/
+build/
+dist/
+nbproject/
+Makefile*
+Package-*
+private/
+_build/
+!cmake/**/user.cmake
+cmake/**/.generated/*
+cmake/**/CMake*
+out/
