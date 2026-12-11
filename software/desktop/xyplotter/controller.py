@@ -1,0 +1,329 @@
+"""
+controller.py - arayüz ile alt katmanlar arasındaki köprü (Qt).
+
+Görevleri:
+  * Bağlantıyı açar/kapatır (gerçek seri port ya da sanal cihaz).
+  * Taşıyıcının thread'inden gelen baytları Qt sinyaliyle ana thread'e taşır.
+    Satıra bölme, echo ayıklama ve kuyruk (streamer) hep ana thread'de
+    çalışır; böylece kilit gerekmez. Yük çok küçük: 9600 baud = ~1 KB/s.
+  * Makinenin durumunu (konum, F, kalem) takip eder:
+      confirmed : firmware'in "ok" dediği komutlara göre bilinen durum
+      planned   : kuyruktaki komutlar da bittiğinde olacak durum (jog hedefi
+                  için; arka arkaya basılan jog'lar doğru hedefe gitsin)
+  * Her satırın zaman aşımını, satırın tahmini süresinden hesaplar.
+  * Jog hedefini hesaplar ve çalışma alanı dışına çıkmasını engeller.
+
+Arayüz yalnızca bu sınıfın metotlarını çağırır ve sinyallerini dinler.
+"""
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Optional
+
+from PySide6.QtCore import QObject, QTimer, Signal
+
+from . import protocol
+from .config import MachineConfig
+from .gcode import (GCodeSyntaxError, MachineState, apply, clamp_feed, command_time,
+                    parse_line, quantize, serial_time)
+from .streamer import Item, JobResult, Source, State, Streamer
+from .transport import (MOCK_PORT_NAME, MockTransport, SerialTransport, Transport,
+                        list_serial_ports)
+
+# Terminal kayıt türleri (arayüz renklendirir)
+LOG_SENT, LOG_ECHO, LOG_INFO, LOG_OK, LOG_ERR = "sent", "echo", "info", "ok", "err"
+LOG_DEVICE, LOG_SYSTEM, LOG_WARN, LOG_ERROR = "device", "system", "warn", "error"
+
+POLL_MS = 100            # zaman aşımı kontrol aralığı
+
+
+class PlotterController(QObject):
+    # --- arayüze giden sinyaller ---
+    log = Signal(str, str)                   # (tür, metin)
+    connection_changed = Signal(bool, str)   # (bağlı mı, port adı ya da kopma sebebi)
+    state_changed = Signal(str)              # streamer durumu (State.value)
+    machine_changed = Signal(object)         # MachineState (confirmed)
+    endstops_changed = Signal(dict)          # M119 sonucu
+    line_sent = Signal(object)               # Item
+    line_done = Signal(object, object)       # (Item, Reply)
+    job_progress = Signal(int, int)          # (biten, toplam)
+    job_finished = Signal(object)            # JobResult
+
+    # Taşıyıcı thread'inden ana thread'e (Qt sinyali kuyruklu bağlantıyla taşır)
+    _bytes_from_port = Signal(bytes)
+    _closed_from_port = Signal(str)
+
+    def __init__(self, cfg: MachineConfig, parent: Optional[QObject] = None) -> None:
+        super().__init__(parent)
+        self.cfg = cfg
+        self.transport: Optional[Transport] = None
+        self.splitter = protocol.LineSplitter()
+        self.streamer = Streamer(timeout_for=self._timeout_for)
+        self.confirmed = MachineState.power_on(cfg)
+        self.planned = self.confirmed
+        self.firmware_version: Optional[str] = None
+        self._syncing = False                 # bağlanınca M114 cevabı bekleniyor
+        self._last_device_cmd: Optional[str] = None   # buton komutunu izlemek için
+
+        self._bytes_from_port.connect(self._on_bytes)
+        self._closed_from_port.connect(self._on_closed)
+
+        s = self.streamer
+        s.sent.connect(self._on_sent)
+        s.echo.connect(lambda item, rx: self.log.emit(LOG_ECHO, rx))
+        s.info.connect(self._on_info)
+        s.reply.connect(self._on_reply)
+        s.unsolicited.connect(self._on_unsolicited)
+        s.timeout.connect(self._on_timeout)
+        s.state_changed.connect(lambda st: self.state_changed.emit(st.value))
+        s.job_progress.connect(self.job_progress.emit)
+        s.job_finished.connect(self._on_job_finished)
+
+        self._poll = QTimer(self)
+        self._poll.setInterval(POLL_MS)
+        self._poll.timeout.connect(self.streamer.poll)
+
+    # ================================================================ bağlantı
+    @staticmethod
+    def available_ports() -> list[tuple[str, str]]:
+        """(port kimliği, gösterilecek ad) listesi. Sonda sanal cihaz var."""
+        ports = [(p.device, p.label) for p in list_serial_ports()]
+        ports.append((MOCK_PORT_NAME, "Sanal cihaz (donanımsız deneme)"))
+        return ports
+
+    @property
+    def connected(self) -> bool:
+        return self.transport is not None and self.transport.is_open
+
+    def connect_to(self, port: str, baud: Optional[int] = None,
+                   transport: Optional[Transport] = None) -> bool:
+        """Porta bağlan. transport verilirse onu kullanır (testler için)."""
+        if self.connected:
+            self.disconnect()
+        baud = baud or self.cfg.serial.baud
+        if transport is None:
+            transport = (MockTransport(threaded=True) if port == MOCK_PORT_NAME
+                         else SerialTransport(port, baud))
+        transport.on_bytes = self._bytes_from_port.emit       # başka thread'den
+        transport.on_closed = self._closed_from_port.emit
+        try:
+            transport.open()
+        except Exception as exc:                               # noqa: BLE001
+            self.log.emit(LOG_ERROR, f"{port} açılamadı: {exc}")
+            return False
+        self.transport = transport
+        self.splitter.reset()
+        self.confirmed = self.planned = MachineState.power_on(self.cfg)
+        self.streamer.connect(transport.write)
+        self._poll.start()
+        self.log.emit(LOG_SYSTEM, f"Bağlandı: {transport.name}")
+        self.connection_changed.emit(True, transport.name)
+        # Firmware'in bildiği konumu öğren. Port açmak PIC'i resetlemediği için
+        # firmware daha önceki bir konumda olabilir.
+        self._syncing = True
+        self._submit("M114")
+        self.machine_changed.emit(self.confirmed)
+        return True
+
+    def disconnect(self) -> None:
+        t, self.transport = self.transport, None
+        self._poll.stop()
+        self.streamer.disconnect()
+        if t is not None:
+            t.on_closed = None
+            t.close()
+            self.log.emit(LOG_SYSTEM, "Bağlantı kapatıldı")
+        self.connection_changed.emit(False, "")
+
+    def _on_closed(self, reason: str) -> None:
+        """Bağlantı beklenmedik biçimde koptu (kablo çıktı vb.)."""
+        if self.transport is None:
+            return
+        self.transport = None
+        self._poll.stop()
+        self.streamer.disconnect()
+        self.log.emit(LOG_ERROR, reason)
+        self.connection_changed.emit(False, reason)
+
+    # ================================================================ komutlar
+    def send_line(self, text: str) -> bool:
+        """Terminalden yazılan satırı gönder. Hata varsa terminale yazar."""
+        text = text.strip()
+        if not text:
+            return False
+        if not self.connected:
+            self.log.emit(LOG_ERROR, "Önce bir porta bağlanın")
+            return False
+        try:
+            cmd = parse_line(text)
+        except GCodeSyntaxError:
+            cmd = None                    # ham terminal: yine de gönder, firmware karar versin
+        if cmd is not None and cmd.name not in protocol.SUPPORTED_COMMANDS:
+            self.log.emit(LOG_WARN, f"{cmd.name} firmware'de yok; büyük olasılıkla ERR 1 döner")
+        return self._submit(text)
+
+    def jog(self, dx: float, dy: float, feed: Optional[float] = None) -> bool:
+        """Elle hareket: bulunulan noktadan (dx, dy) mm git."""
+        if not self.connected:
+            self.log.emit(LOG_ERROR, "Önce bir porta bağlanın")
+            return False
+        if self.streamer.job_active:
+            self.log.emit(LOG_WARN, "Gönderim sürerken elle hareket yapılamaz")
+            return False
+        if self._syncing:
+            self.log.emit(LOG_WARN, "Konum okunuyor, biraz bekleyin")
+            return False
+        base = self.planned
+        w, h = self.cfg.area.width_mm, self.cfg.area.height_mm
+        tx = quantize(min(max(base.x + dx, 0.0), w), self.cfg)
+        ty = quantize(min(max(base.y + dy, 0.0), h), self.cfg)
+        if (tx, ty) == (base.x, base.y):
+            if not base.position_known:
+                self.log.emit(LOG_WARN, "Konum bilinmiyor ve (0, 0) kabul ediliyor: eksi yöne "
+                              "gidilemez. Önce G28 yapın ya da 'Konumu tanımla' ile G92 verin.")
+            else:
+                self.log.emit(LOG_WARN, f"Çalışma alanının kenarındasınız "
+                              f"(X 0–{w:g}, Y 0–{h:g} mm)")
+            return False
+        if (tx, ty) != (quantize(base.x + dx, self.cfg), quantize(base.y + dy, self.cfg)):
+            self.log.emit(LOG_WARN, "Hedef çalışma alanının kenarına kırpıldı")
+        feed = feed or self.cfg.jog.feed_mm_min
+        # X ve Y her zaman birlikte gönderilir (docs/protocol.md §7).
+        return self._submit(protocol.build_line("G1", X=tx, Y=ty, F=feed))
+
+    def set_position(self, x: float = 0.0, y: float = 0.0) -> bool:
+        """G92: bulunulan noktayı (x, y) kabul et."""
+        return self._submit(protocol.build_line("G92", X=x, Y=y))
+
+    def _submit(self, line: str) -> bool:
+        # Plan, kuyruğa vermeden ÖNCE güncellenir: cevap submit() içinden
+        # gelebilir (senkron taşıyıcı) ve ERR'de plan 'confirmed'e geri alınır;
+        # sonra güncellense hatalı hedef plana geri yazılırdı.
+        before = self.planned
+        try:
+            cmd = parse_line(line)
+            if cmd is not None:
+                self.planned = apply(self.planned, cmd, self.cfg)
+        except GCodeSyntaxError:
+            pass
+        try:
+            self.streamer.submit(line)
+        except (ValueError, RuntimeError) as exc:
+            self.planned = before
+            self.log.emit(LOG_ERROR, f"Gönderilmedi: {exc}")
+            return False
+        return True
+
+    # ============================================================ zaman aşımı
+    def _timeout_for(self, line: str) -> float:
+        """Satırın zaman aşımı = tahmini süre x katsayı + pay + seri hat süresi.
+
+        Gönderildiği anda çağrılır. O anda önceki bütün satırlar bitmiş olduğu
+        için 'confirmed' durum, bu satırın başlangıç durumudur.
+        """
+        try:
+            cmd = parse_line(line)
+        except GCodeSyntaxError:
+            cmd = None
+        est = command_time(cmd, self.confirmed, self.cfg, worst_case=True) if cmd else 0.0
+        # Hatta: giden satır + echo + bilgi satırları ve sonuç için ~40 karakter.
+        line_s = serial_time(2 * (len(line) + 2) + 40, self.cfg.serial.baud)
+        return est * self.cfg.stream.timeout_factor + self.cfg.stream.timeout_margin_s + line_s
+
+    # ============================================================ gelen veri
+    def _on_bytes(self, data: bytes) -> None:
+        for line in self.splitter.feed(data):
+            self.streamer.feed_line(line)
+
+    def _on_sent(self, item: Item) -> None:
+        if item.source is Source.STOP:
+            self.log.emit(LOG_SYSTEM, "Durduruldu, kalem kaldırılıyor (M5)")
+        self.log.emit(LOG_SENT, item.line)
+        self.line_sent.emit(item)
+
+    def _on_info(self, item: Item, rx: str) -> None:
+        self.log.emit(LOG_INFO, rx)
+        pos = protocol.parse_position(rx)
+        if pos is not None:
+            self.confirmed = replace(self.confirmed, x=pos[0], y=pos[1])
+            if self._syncing:
+                self.planned = self.confirmed
+                self._syncing = False
+            self.machine_changed.emit(self.confirmed)
+        stops = protocol.parse_endstops(rx)
+        if stops is not None:
+            self.endstops_changed.emit(stops)
+
+    def _on_reply(self, item: Item, reply: protocol.Reply) -> None:
+        if reply.ok:
+            self.log.emit(LOG_OK, "ok")
+            try:
+                cmd = parse_line(item.line)
+            except GCodeSyntaxError:
+                cmd = None
+            if cmd is not None and cmd.name != "M114":
+                self.confirmed = apply(self.confirmed, cmd, self.cfg)
+                self.machine_changed.emit(self.confirmed)
+        else:
+            self.log.emit(LOG_ERR, f"ERR {reply.code}: {protocol.error_text(reply.code or 0)}"
+                          f"  ← {item.line}")
+            # Komut çalışmadı: planlanan durumu bilinene geri al. (F yine de
+            # kaydedilmiş olabilir; firmware ayrıştırırken F'yi hemen yazar.)
+            cmd = None
+            try:
+                cmd = parse_line(item.line)
+            except GCodeSyntaxError:
+                pass
+            if cmd is not None and "F" in cmd.params:
+                self.confirmed = replace(self.confirmed, feed=clamp_feed(cmd.params["F"], self.cfg))
+            self.planned = self.confirmed
+        if item.line == "M114" and self._syncing:
+            self._syncing = False
+        self.line_done.emit(item, reply)
+
+    def _on_unsolicited(self, rx: str) -> None:
+        """Bize ait olmayan satır: açılış mesajı, butonlar, demo, geç gelen cevap."""
+        version = protocol.parse_banner(rx)
+        if version is not None:
+            self.firmware_version = version
+            self.confirmed = self.planned = MachineState.power_on(self.cfg)
+            self.log.emit(LOG_DEVICE, rx)
+            self.log.emit(LOG_SYSTEM, f"Firmware {version} başladı: konum (0, 0) kabul edildi, "
+                          "gerçek konum için G28 yapın")
+            if version != "B12":
+                self.log.emit(LOG_WARN, f"Uygulama firmware B12 için yazıldı, bu kart {version}")
+            self.machine_changed.emit(self.confirmed)
+            return
+        self.log.emit(LOG_DEVICE, rx)
+        # Karttaki buton komutlarını izle: "G28" / "M3" / "M5" satırı, ardından "ok".
+        result = protocol.parse_result(rx)
+        if result is None:
+            try:
+                cmd = parse_line(rx)
+                self._last_device_cmd = rx if cmd is not None else None
+            except GCodeSyntaxError:
+                self._last_device_cmd = None
+        else:
+            if result.ok and self._last_device_cmd:
+                cmd = parse_line(self._last_device_cmd)
+                if cmd is not None:
+                    self.confirmed = apply(self.confirmed, cmd, self.cfg)
+                    if not self.streamer.inflight and self.streamer.pending_manual == 0:
+                        self.planned = self.confirmed
+                    self.machine_changed.emit(self.confirmed)
+            self._last_device_cmd = None
+
+    def _on_timeout(self, item: Item) -> None:
+        waited = item.deadline - item.sent_at
+        self.log.emit(LOG_ERROR, f"Zaman aşımı: '{item.line}' için {waited:.1f} s içinde cevap "
+                      "gelmedi. Bağlantıyı ve kartı kontrol edin; konumu M114 ile doğrulayın.")
+        self.planned = self.confirmed
+        self._syncing = False
+
+    def _on_job_finished(self, result: JobResult) -> None:
+        self.job_finished.emit(result)
+
+    # ============================================================ yardımcı
+    @property
+    def state(self) -> State:
+        return self.streamer.state

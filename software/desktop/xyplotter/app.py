@@ -1,0 +1,39 @@
+"""
+app.py - uygulamanın giriş noktası: ayarları yükler, ana pencereyi açar.
+
+Çalıştırma:  python -m xyplotter [--config DOSYA]
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from PySide6.QtWidgets import QApplication
+
+from .config import default_config_path, load_config
+from .ui.main_window import MainWindow
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="xyplotter", description="XY plotter kontrol uygulaması")
+    parser.add_argument("--config", type=Path, default=None,
+                        help=f"makine ayar dosyası (varsayılan: {default_config_path()})")
+    args = parser.parse_args(argv)
+
+    config_path = args.config or default_config_path()
+    try:
+        cfg, warnings = load_config(config_path)
+    except (OSError, ValueError) as exc:          # bozuk dosya: varsayılanlarla aç
+        from .config import MachineConfig
+        cfg, warnings = MachineConfig(), [f"okunamadı, varsayılanlar kullanılıyor: {exc}"]
+
+    app = QApplication.instance() or QApplication(sys.argv[:1])
+    app.setApplicationName("XY Plotter Kontrol")
+    window = MainWindow(cfg, config_path, warnings)
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
