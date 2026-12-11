@@ -111,3 +111,16 @@ def test_main_window_smoke(qapp):
     assert w.ctrl.confirmed.x == 10
     w.close()
     assert not w.ctrl.connected
+
+
+def test_theme_applies_and_arrow_images_exist(qapp):
+    from pathlib import Path
+    from xyplotter.ui.theme import apply_theme, build_qss
+    qss = build_qss()
+    assert "{" in qss and "{ACCENT}" not in qss        # tüm yer tutucular dolduruldu
+    for line in qss.splitlines():
+        if 'url("' in line:
+            assert Path(line.split('url("')[1].split('")')[0]).is_file()
+    apply_theme(qapp)
+    from xyplotter.ui.theme import ACCENT
+    assert ACCENT in qapp.styleSheet()

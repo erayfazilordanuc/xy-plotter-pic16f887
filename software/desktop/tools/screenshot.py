@@ -28,19 +28,18 @@ from xyplotter.mock_device import MockDevice  # noqa: E402
 from xyplotter.transport import MOCK_PORT_NAME, MockTransport  # noqa: E402
 from xyplotter.ui.about import AboutDialog  # noqa: E402
 from xyplotter.ui.main_window import MainWindow  # noqa: E402
+from xyplotter.ui.theme import apply_theme  # noqa: E402
 
 
 def main() -> None:
     out_dir = ROOT / "docs" / "screenshots"
     out_dir.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication([])
-    if sys.platform == "win32":
-        from PySide6.QtGui import QFont
-        app.setFont(QFont("Segoe UI", 9))   # Windows'un normal arayüz fontu
+    apply_theme(app)                       # app.py ile aynı görünüm
     cfg = MachineConfig()
 
     w = MainWindow(cfg)
-    w.resize(1180, 760)
+    w.resize(1280, 820)                    # 1080p ekranda tipik pencere boyu
     # Port kutusunda sanal cihaz görünsün (bilgisayardaki gerçek portlar değil).
     w.port_combo.setCurrentIndex(w.port_combo.findData(MOCK_PORT_NAME))
     w.ctrl.connect_to(MOCK_PORT_NAME, transport=MockTransport(MockDevice(), threaded=False))

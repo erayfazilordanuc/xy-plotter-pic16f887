@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication
 
 from .config import default_config_path, load_config
 from .ui.main_window import MainWindow
+from .ui.theme import apply_theme
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -30,6 +31,7 @@ def main(argv: list[str] | None = None) -> int:
 
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("XY Plotter Kontrol")
+    apply_theme(app)
     window = MainWindow(cfg, config_path, warnings)
     window.show()
     return app.exec()

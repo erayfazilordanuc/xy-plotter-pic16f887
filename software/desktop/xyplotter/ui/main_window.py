@@ -16,6 +16,7 @@ from ..controller import LOG_SYSTEM, LOG_WARN, PlotterController
 from .about import AboutDialog
 from .control_panel import ControlPanel
 from .terminal import TerminalWidget
+from .theme import set_role
 
 BAUD_RATES = [9600, 19200, 38400, 57600, 115200]
 
@@ -95,6 +96,7 @@ class MainWindow(QMainWindow):
         self.connect_btn = QPushButton("Bağlan")
         self.connect_btn.setMinimumWidth(90)
         self.connect_btn.clicked.connect(self._toggle_connection)
+        set_role(self.connect_btn, "primary")
         tb.addWidget(self.connect_btn)
         self.refresh_ports()
 
@@ -150,6 +152,8 @@ class MainWindow(QMainWindow):
 
     def _on_connection(self, connected: bool, info: str) -> None:
         self.connect_btn.setText("Bağlantıyı kes" if connected else "Bağlan")
+        # Bağlı değilken "Bağlan" öne çıkar; bağlıyken sade buton.
+        set_role(self.connect_btn, "" if connected else "primary")
         self.port_combo.setEnabled(not connected)
         self.baud_combo.setEnabled(not connected)
         self.panel.set_enabled(connected)

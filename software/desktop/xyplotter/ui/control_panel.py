@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QComboBox, QFormLayout, QGridLayout, QGroupBox, Q
 from ..config import MachineConfig
 from ..controller import PlotterController
 from ..gcode import MachineState
+from .theme import set_role
 
 # (komut, buton yazısı, açıklama)
 QUICK_COMMANDS = [
@@ -82,6 +83,7 @@ class ControlPanel(QWidget):
                                      ("X+ →", 1, 0, 1, 2), ("Y− ↓", 0, -1, 2, 1)):
             btn = QPushButton(text)
             btn.setMinimumHeight(36)
+            set_role(btn, "jog")
             btn.setObjectName(f"jog_{'x' if dx else 'y'}{'p' if dx + dy > 0 else 'm'}")
             btn.clicked.connect(lambda _=False, dx=dx, dy=dy: self._jog(dx, dy))
             grid.addWidget(btn, r, col)
@@ -120,7 +122,7 @@ class ControlPanel(QWidget):
         form.addRow("Anahtarlar:", self.lbl_stops)
         area = QLabel(f"Çalışma alanı: X 0–{self.cfg.area.width_mm:g} mm, "
                       f"Y 0–{self.cfg.area.height_mm:g} mm")
-        area.setStyleSheet("color:#616161")
+        set_role(area, "muted")
         form.addRow(area)
         return box
 
