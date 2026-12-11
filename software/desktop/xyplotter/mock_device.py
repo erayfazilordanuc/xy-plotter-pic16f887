@@ -7,7 +7,7 @@ firmware/firmware_css/src/gcode.c, motion.c ve servo.c'den birebir alındı:
     '\\n' gelince basmaz, boş satıra cevap vermez
   * 31 baytlık alım tamponu: firmware meşgulken fazla gelen bayt düşer
   * sayıları firmware gibi okur (2 ondalık, fazlası kesilir)
-  * hata kodları 1-6, çalışma alanı X 0..360 / Y 0..420 mm
+  * hata kodları 1-6, çalışma alanı X 0..420 / Y 0..360 mm
   * G0/G1/G2/G3 "T=... ms" basar; M114, M119 bilgi satırı basar
   * G28: limit anahtarlarını "fiziksel konum" üzerinden taklit eder;
     450 mm içinde anahtar yoksa ERR 5
@@ -413,8 +413,10 @@ class MockDevice:
             return E_PARAM
         rad = math.isqrt(ci * ci + cj * cj)
         cx, cy = self.pos[0] + ci, self.pos[1] + cj
-        axh = self._half_steps()[0]
-        ayh = 16383                                      # config.h: ARC_Y_HALF
+        # config.h: ARC_X_HALF / ARC_Y_HALF. 16 bitlik yay hesabı yüzünden her
+        # eksende en fazla 16383; kısa eksende eksenin kendi yarısı.
+        xh, yh = self._half_steps()
+        axh, ayh = min(xh, 16383), min(yh, 16383)
         if _out_of(cx - axh, axh - rad) or _out_of(cy - ayh, ayh - rad):
             return E_SINIR
         ex, ey = self._tx - cx, self._ty - cy

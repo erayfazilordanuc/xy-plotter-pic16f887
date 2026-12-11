@@ -61,7 +61,7 @@ def test_jog_clamps_to_area(ctrl):
     ctrl.send_line("G28")
     assert ctrl.confirmed.homed
     assert ctrl.jog(1000, 0)
-    assert ctrl.confirmed.x == 360
+    assert ctrl.confirmed.x == 420
     assert not ctrl.jog(10, 0)             # kenarda: gidecek yer yok
 
 

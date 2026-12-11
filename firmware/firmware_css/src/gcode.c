@@ -22,7 +22,7 @@
  *           hatada "ERR n": 1 komut, 2 sayi, 3 parametre, 4 sinir, 5 sifirlama,
  *           6 satir cok uzun (B12)
  *           (aciklama metni ROM'da yer tuttugu icin sadece numara yaziliyor)
- * Calisma alani: X 0..360 mm, Y 0..420 mm (config.h, B12). Protokolun tamami:
+ * Calisma alani: X 0..420 mm, Y 0..360 mm (config.h, B12). Protokolun tamami:
  *           docs/protocol.md
  * Butonlar ayni komutlari calistirir:
  *   BTN1 kisa = G28, BTN1 1 s basili = M800 (demo), BTN2 kisa = M3/M5 (sirayla)
@@ -198,7 +198,7 @@ unsigned int8 parse_line(void)
       }
    }
 
-   /* B12: X 0..360 mm, Y 0..420 mm (B11: iki eksende +-375 mm).
+   /* B12: X 0..420 mm, Y 0..360 mm (B11: iki eksende +-375 mm).
       0 <= v <= 2 x HALF  <=>  |v - HALF| <= HALF */
    if (out_of(g_tx - X_HALF, X_HALF) || out_of(g_ty - Y_HALF, Y_HALF)) return E_SINIR;
    return E_OK;

@@ -25,11 +25,18 @@ class SerialConfig:
 
 @dataclass
 class AreaConfig:
-    width_mm: float = 360.0           # config.h: X_MAX_MM (X ekseni 0..360)
-    height_mm: float = 420.0          # config.h: Y_MAX_MM (Y ekseni 0..420)
-    #: G2/G3 yaylarının tam dairesi Y'de bu değeri aşamaz: firmware yay hesabını
-    #: 16 bitle yapıyor (ARC_Y_HALF = 16383 -> 32766 adım = 409,575 mm).
-    arc_max_y_mm: float = 409.575
+    # X: X motorundan avara kulesine uzanan çift destekli raylar (uzun eksen).
+    # Y: kalemi taşıyan kol; tek taraftan tutulduğu için kısa eksen o.
+    width_mm: float = 420.0           # config.h: X_MAX_MM (X ekseni 0..420)
+    height_mm: float = 360.0          # config.h: Y_MAX_MM (Y ekseni 0..360)
+    #: G2/G3 yaylarının tam dairesi hiçbir eksende bu değeri aşamaz: firmware
+    #: yay hesabını 16 bitle yapıyor (16383 x 2 = 32766 adım = 409,575 mm).
+    #: 420 mm'lik X'te üst kenara ~10 mm kalan yaylar bu yüzden ERR 4 verir.
+    arc_max_mm: float = 409.575
+
+    def arc_limits(self) -> tuple[float, float]:
+        """Yayın tam dairesinin sığması gereken alan (X, Y üst sınırı, mm)."""
+        return (min(self.width_mm, self.arc_max_mm), min(self.height_mm, self.arc_max_mm))
 
 
 @dataclass

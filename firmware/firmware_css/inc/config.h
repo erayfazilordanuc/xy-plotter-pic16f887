@@ -55,25 +55,32 @@
 /* Hareket */
 #define MM(x)       ((x) * 80)      /* mm -> adim */
 
-/* Calisma alani (B12): 360 x 420 mm. Sifir noktasi G28'de limit anahtarlarinin
+/* Calisma alani (B12): X 420 mm x Y 360 mm. X, X motorundan X avara kulesine
+   uzanan cift destekli raylar; Y, kalemi tasiyan kol (tek taraftan tutuldugu
+   icin kisa eksen o). Sifir noktasi G28'de limit anahtarlarinin
    oldugu kose (anahtardan 1 mm iceride); koordinatlar 0..X_MAX_MM, 0..Y_MAX_MM.
    Anahtarlar eksenlerin eksi ucunda oldugu icin negatif hedef kabul edilmez:
    kalem anahtara carpmasin. Hedef bu araligin disindaysa ERR 4.
    Not: B11'de sinir iki eksende +-375 mm idi (POS_LIMIT = 30000). 420 mm'lik
    eksene sigmiyordu, negatif koordinatlara da izin veriyordu. */
-#define X_MAX_MM    360
-#define Y_MAX_MM    420
+#define X_MAX_MM    420
+#define Y_MAX_MM    360
 /* Kontrol 0..L araligi icin |v - L/2| <= L/2 seklinde, mathx.c'deki out_of ile
    yapiliyor (ayri bir "0..L" fonksiyonu ROM'a sigmadi). Bu yuzden yarim
    degerler tanimli. L = mm x 80 cift sayi oldugu icin bolme tam. */
-#define X_HALF      ((signed int32)X_MAX_MM * 40)  /* 14400 adim = 180 mm */
-#define Y_HALF      ((signed int32)Y_MAX_MM * 40)  /* 16800 adim = 210 mm */
+#define X_HALF      ((signed int32)X_MAX_MM * 40)  /* 16800 adim = 210 mm */
+#define Y_HALF      ((signed int32)Y_MAX_MM * 40)  /* 14400 adim = 180 mm */
 /* Yay hesabi koordinatlari 16 bit (signed int16, en fazla 32767 adim = 409,6 mm)
-   tutuyor. Bu yuzden G2/G3'te dairenin tamami Y'de 0..32766 adim (409,575 mm)
-   icinde kalmali; ust kenara ~10 mm'den yakin yaylar ERR 4 verir (PC uygulamasi
-   o yaylari G1 parcalarina boler). X'te sinir calisma alaninin kendisi. */
-#define ARC_X_HALF  X_HALF                         /* 0..28800 adim */
-#define ARC_Y_HALF  16383                          /* 0..32766 adim */
+   tutuyor. Bu yuzden G2/G3'te dairenin tamami her eksende 0..32766 adim
+   (409,575 mm) icinde kalmali. 420 mm'lik X ekseninde ust kenara ~10 mm'den
+   yakin yaylar ERR 4 verir (PC uygulamasi o yaylari G1 parcalarina boler).
+   Sinir eksen boyundan kisaysa eksenin kendisi gecerli: 410 mm ve uzun
+   eksende ARC_*_HALF = ARC_HALF_MAX, kisa eksende = *_HALF olmali. Eksen
+   boylari degisirse bu iki satiri elle guncelle (CCS'in #if'i bu kiyasi
+   yapamadi). */
+#define ARC_HALF_MAX 16383                         /* 0..32766 adim */
+#define ARC_X_HALF  ARC_HALF_MAX                   /* X 420 mm -> yay 0..409,575 mm */
+#define ARC_Y_HALF  Y_HALF                         /* Y 360 mm, tam eksen */
 #define F_MIN       10              /* mm/dk */
 #define F_MAX       3000            /* mm/dk = 50 mm/s = 4000 adim/s */
 #define F_DEFAULT   1500            /* mm/dk = 25 mm/s */
@@ -106,7 +113,7 @@
 #define HOME_FAST      600          /* mm/dk: anahtari arama hizi (10 mm/s) */
 #define HOME_SLOW      60           /* mm/dk: hassas yaklasma hizi (1 mm/s) */
 #define HOME_MAX_MM    450          /* bu kadar gidip anahtar bulunamazsa hata
-                                       (B12: 300 -> 450; eksen 420 mm, kalem en
+                                       (B12: 300 -> 450; X ekseni 420 mm, kalem en
                                        uzak uctayken de anahtar bulunsun.
                                        MM(450) = 36000 adim, unsigned int16'ya sigar) */
 #define HOME_BACK_MM   2            /* hizli aramadan sonra geri cekilme */

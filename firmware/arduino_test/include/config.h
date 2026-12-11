@@ -40,8 +40,8 @@ constexpr uint8_t Y_DIR_PLUS_LEVEL = HIGH;
 /* ---------------- Mekanik (PIC config.h ile aynı) ---------------- */
 constexpr long  STEPS_PER_REV = 200L * 16;  /* 1,8° motor x 1/16 mikro adım */
 constexpr float STEPS_PER_MM  = 80.0f;      /* GT2 kayış, 20 diş: 3200 / 40 mm */
-constexpr float X_MAX_MM      = 360.0f;
-constexpr float Y_MAX_MM      = 420.0f;
+constexpr float X_MAX_MM      = 420.0f;     /* X: çift destekli raylar */
+constexpr float Y_MAX_MM      = 360.0f;     /* Y: kalem kolu */
 
 /* ---------------- Hareket ---------------- */
 constexpr float START_MM_S    = 5.0f;       /* başlangıç/bitiş hızı (START_MM_S) */

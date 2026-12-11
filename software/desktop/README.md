@@ -40,7 +40,7 @@ pip install -r requirements-dev.txt
 
 İlk açılışta makine ayarları `%APPDATA%\xyplotter\machine.toml` dosyasına
 varsayılan değerlerle yazılır. Varsayılanlar firmware B12 ile aynıdır:
-- çalışma alanı 360 × 420 mm
+- çalışma alanı X 420 × Y 360 mm
 - 9600 baud
 - hızlar ve ivme
 

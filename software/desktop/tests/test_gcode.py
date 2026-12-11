@@ -79,8 +79,8 @@ class TestTiming:
         # Kapalı formül, firmware'in tik tik modeline karşı (mock_device).
         rng = random.Random(42)
         for _ in range(150):
-            dx = rng.choice([rng.uniform(-360, 360), rng.uniform(-5, 5)])
-            dy = rng.choice([rng.uniform(-420, 420), rng.uniform(-5, 5), 0.0])
+            dx = rng.choice([rng.uniform(-420, 420), rng.uniform(-5, 5)])
+            dy = rng.choice([rng.uniform(-360, 360), rng.uniform(-5, 5), 0.0])
             f = rng.choice([60, 300, 600, 1500, 3000])
             est = move_time(dx, dy, f, CFG)
             ref = firmware_move_ms(abs(round(dx * 80)), abs(round(dy * 80)), f, CFG) / 1000

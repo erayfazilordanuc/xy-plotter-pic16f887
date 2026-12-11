@@ -60,17 +60,17 @@ def test_move_prints_time(dev):
     (b"G1 X", 2), (b"G", 2), (b"G1 X 10", 2),
     (b"G1 X1 ;c", 2),         # ';' parametre harfi sayılır, ardından sayı yok
     (b"G1 Z5", 3), (b"G1 X1 *57", 3), (b"M280", 3), (b"M280 S200", 3), (b"G2 I0 J0", 3),
-    # 360.01 mm adıma çevrilirken 28800'e kesilir (= 360.00), sınırın içinde kalır;
-    # 360.02 -> 28801 adım -> ERR 4.
-    (b"G1 X360.02", 4), (b"G1 X-1", 4), (b"G1 Y420.1", 4), (b"M3 X999", 4),
+    # 420.01 mm adıma çevrilirken 33600'e kesilir (= 420.00), sınırın içinde kalır;
+    # 420.02 -> 33601 adım -> ERR 4.
+    (b"G1 X420.02", 4), (b"G1 X-1", 4), (b"G1 Y360.1", 4), (b"M3 X999", 4),
 ])
 def test_error_codes(dev, line, code):
     assert dev(line + b"\r").endswith(f"ERR {code}\r\n")
 
 
 def test_area_edges_ok(dev):
-    assert dev(b"G0 X360 Y420\r").endswith("ok\r\n")
-    assert dev(b"G0 X360.01 Y420\r").endswith("ok\r\n")   # kesme yüzünden kabul
+    assert dev(b"G0 X420 Y360\r").endswith("ok\r\n")
+    assert dev(b"G0 X420.01 Y360\r").endswith("ok\r\n")   # kesme yüzünden kabul
     assert dev(b"G0 X0 Y0\r").endswith("ok\r\n")
 
 
@@ -128,10 +128,15 @@ def test_arc_ok_and_top_edge_limit(dev):
     dev(b"G92 X40 Y10\r")
     out = dev(b"G2 X60 Y10 I10 J0 F600\r")
     assert "T=" in out and out.endswith("ok\r\n")
-    # Yayın tam dairesi Y'de 409,575 mm'yi aşarsa ERR 4 (16 bit yay hesabı)
-    dev(b"G92 X100 Y400\r")
+    # Yayın tam dairesi X'te 409,575 mm'yi aşarsa ERR 4 (16 bit yay hesabı)
+    dev(b"G92 X400 Y100\r")
+    assert dev(b"G2 I5 J0\r").endswith("ERR 4\r\n")
+    assert dev(b"G1 X415\r").endswith("ok\r\n")      # düz hareket 420'ye kadar serbest
+    # Kısa eksen Y'de (360 mm) yay sınırı eksenin kendisi: daire tam 360'a değer
+    dev(b"G92 X100 Y350\r")
+    assert dev(b"G2 I0 J5\r").endswith("ok\r\n")
+    dev(b"G92 X100 Y350.5\r")
     assert dev(b"G2 I0 J5\r").endswith("ERR 4\r\n")
-    assert dev(b"G1 Y415\r").endswith("ok\r\n")      # düz hareket 420'ye kadar serbest
 
 
 def test_button_presets_are_unsolicited(dev):

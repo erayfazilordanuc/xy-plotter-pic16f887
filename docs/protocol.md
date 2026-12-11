@@ -15,7 +15,7 @@ uygulama bu dokümana göre yazılır.
 | Sürüm | Protokolü etkileyen değişiklik |
 |---|---|
 | B11 | Bu dokümanın ilk hâli. |
-| B12 | Çalışma alanı X 0–360 mm, Y 0–420 mm oldu; negatif hedefler ERR 4 veriyor (B11: iki eksende ±375 mm). G28 arama mesafesi 300 mm'den 450 mm'ye çıktı. 31 karakterden uzun satır artık kesilip çalıştırılmıyor, yeni hata kodu **ERR 6** dönüyor. M280'den sonra M3/M5 servoyu her zaman hareket ettiriyor. Açılış mesajı `XY Plotter B12 hazir` oldu. |
+| B12 | Çalışma alanı X 0–420 mm, Y 0–360 mm oldu; negatif hedefler ERR 4 veriyor (B11: iki eksende ±375 mm). G28 arama mesafesi 300 mm'den 450 mm'ye çıktı. 31 karakterden uzun satır artık kesilip çalıştırılmıyor, yeni hata kodu **ERR 6** dönüyor. M280'den sonra M3/M5 servoyu her zaman hareket ettiriyor. Açılış mesajı `XY Plotter B12 hazir` oldu. |
 
 ---
 
@@ -135,7 +135,7 @@ gönderenin bildiğinden farklı olur.
 | `ERR 1` | `E_KOMUT` | Satır `G`/`M` ile başlamıyor, kod 0–999 dışında ya da bilinmeyen bir kod (ör. `G4`, `G21`, `G90`, `M30`, `N10`). Yalnızca boşluktan oluşan satır da ERR 1 verir. |
 | `ERR 2` | `E_SAYI` | Bir harften sonra sayı okunamadı (`G1 X`, `G`, `X 10`) ya da sayı çok büyük. |
 | `ERR 3` | `E_PARAM` | Bilinmeyen parametre harfi (`Z`, `R`, `P`, `E`, `*`...), M280'de S yok ya da 0–180 dışında, G2/G3'te I ve J ikisi de 0 ya da 250 mm'den büyük, yay bitişi merkezden çok uzak. |
-| `ERR 4` | `E_SINIR` | Hedef çalışma alanı dışında: X 0–360 mm, Y 0–420 mm (negatif değerler dahil). G2/G3'te tam daire X 0–360, Y 0–409,57 mm içine sığmıyor (bölüm 6). |
+| `ERR 4` | `E_SINIR` | Hedef çalışma alanı dışında: X 0–420 mm, Y 0–360 mm (negatif değerler dahil). G2/G3'te tam daire X 0–409,57, Y 0–360 mm içine sığmıyor (bölüm 6). |
 | `ERR 5` | `E_HOME` | G28: limit anahtarı 450 mm içinde bulunamadı ya da anahtar bırakılmıyor. |
 | `ERR 6` | `E_UZUN` | Satır 31 karakteri aştı (B12). Satır çalıştırılmadı. Terminalde fazla yazıp geri silseniz de satır ERR 6 alır; satırı baştan yazın. |
 
@@ -193,11 +193,11 @@ Desteklenmeyen ve yaygın G-code üreticilerinin kullandığı komutlar: `G4`
   G1 parçalarına bölmesinden belirgin biçimde **daha akıcı ve hızlıdır**.
 - Sınır kontrolü korumacıdır: yayın yalnızca bir kısmı çizilecek olsa bile **tam
   daire** alanın içinde kalmalıdır.
-  - X'te sınır: 0–360 mm.
-  - Y'de sınır: 0–409,575 mm (32766 adım). Yay hesabı koordinatları 16 bitte
-    tutuyor, Y'nin 409,6 mm'den sonrasına yay giremez.
-  - Bu yüzden üst kenara ~10 mm'den yakın yaylar **ERR 4** verir. Gönderici bu
-    yayları G1 parçalarına bölmelidir.
+  - X'te sınır: 0–409,575 mm (32766 adım). Yay hesabı koordinatları 16 bitte
+    tutuyor, X'in 409,6 mm'den sonrasına yay giremez.
+  - Y'de sınır: 0–360 mm (eksenin kendisi).
+  - Bu yüzden X'te üst kenara (420 mm) ~10 mm'den yakın yaylar **ERR 4** verir.
+    Gönderici bu yayları G1 parçalarına bölmelidir.
 - |I| ve |J| en fazla 250 mm. Bitiş noktası daireden biraz sapabilir: son parça
   kalemi tam olarak X, Y'ye götürür.
 
@@ -223,8 +223,8 @@ B11'de M280 kalemin durumunu güncellemiyordu: örneğin `M280 S90`'dan sonra ge
 | Birim | mm (sabit) | `gcode.c` |
 | Koordinat | mutlak (sabit) | `gcode.c` |
 | Adım/mm | 80 (200 adım × 16 mikro adım / (20 diş × 2 mm)) | `config.h: MM(x)` |
-| Çalışma alanı | X **0–360 mm**, Y **0–420 mm** | `config.h: X_MAX_MM, Y_MAX_MM` |
-| Yay (G2/G3) alanı | X 0–360 mm, Y 0–409,575 mm | `config.h: ARC_X_HALF, ARC_Y_HALF` |
+| Çalışma alanı | X **0–420 mm**, Y **0–360 mm** | `config.h: X_MAX_MM, Y_MAX_MM` |
+| Yay (G2/G3) alanı | X 0–409,575 mm, Y 0–360 mm | `config.h: ARC_X_HALF, ARC_Y_HALF` |
 | G28 arama mesafesi | 450 mm | `config.h: HOME_MAX_MM` |
 | Sıfır noktası | anahtardan +1 mm | `config.h: HOME_PULL_MM` |
 
@@ -345,7 +345,7 @@ sayı hareket hesabını Python'da tekrarlıyor. Değerler donanımda ölçülme
 ← ok
 → G1 X500\r
 ← G1 X500
-← ERR 4                           (X > 360 mm, hareket yok)
+← ERR 4                           (X > 420 mm, hareket yok)
 → G1 X-5 Y10\r
 ← G1 X-5 Y10
 ← ERR 4                           (negatif hedef)
@@ -373,5 +373,5 @@ sayı hareket hesabını Python'da tekrarlıyor. Değerler donanımda ölçülme
    (buton, demo). Gönderilen satırın cevabı sayılmaz.
 7. Zaman aşımını satırın tahmini süresine göre ver. Sabit bir süre kullanma:
    G28 yaklaşık 100 s sürebilir.
-8. Her harekette X ve Y'yi birlikte gönder. Alanı (X 0–360, Y 0–420 mm) göndermeden
+8. Her harekette X ve Y'yi birlikte gönder. Alanı (X 0–420, Y 0–360 mm) göndermeden
    önce kontrol et. Üst kenara yakın yayları G1'e böl.
