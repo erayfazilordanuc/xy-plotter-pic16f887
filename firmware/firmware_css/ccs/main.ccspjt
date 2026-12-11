@@ -1,0 +1,112 @@
+[PROJECT]
+Target=main.hex
+Processor_Text=PIC16F887
+CCSVersion=5.112
+Compiler=PCM
+[Target Data]
+FileList=main.c
+[main.c]
+Type=4
+[mru-list]
+1=main.c
+
+[defines]
+buildcount=8
+
+[ProjectLog]
+Days=1
+D1=10-12-2026
+D1_L=40
+D1_L1=[31925]Stopped Editing.
+TotalEdit=27
+TotalDebug=0
+D1_E=27
+D1_D=0
+D1_L2=[32202]Project Closed.
+D1_L3=[32233]Project Opened.
+D1_L4=[32236]Started Editing.
+D1_L5=[32548]Stopped Editing.
+D1_L6=[33063]Project Closed.
+D1_L7=[33075]Project Opened.
+D1_L8=[33280]Project Closed.
+D1_L9=[33280]Project Opened.
+D1_L10=[33394]Started Editing.
+D1_L11=[33620]Stopped Editing.
+D1_L12=[33620]Project Closed.
+D1_L13=[33620]Project Opened.
+D1_L14=[33679]Project Closed.
+D1_L15=[33679]Project Opened.
+D1_L16=[33787]Started Editing.
+D1_L17=[34004]Stopped Editing.
+D1_L18=[34006]Project Closed.
+D1_L19=[34006]Project Opened.
+D1_L20=[34013]Project Closed.
+D1_L21=[34019]Project Opened.
+D1_L22=[34024]Started Editing.
+D1_L23=[34276]Stopped Editing.
+D1_L24=[34321]Started Editing.
+D1_L25=[34659]Stopped Editing.
+D1_L26=[34810]Project Closed.
+D1_L27=[34817]Project Opened.
+D1_L28=[35203]Project Closed.
+D1_L29=[35204]Project Opened.
+D1_L30=[35357]Project Closed.
+D1_L31=[35358]Project Opened.
+D1_L32=[35430]Started Editing.
+D1_L33=[36339]Stopped Editing.
+D1_L34=[36673]Started Editing.
+D1_L35=[36974]Stopped Editing.
+D1_L36=[37302]Project Closed.
+D1_L37=[37302]Project Opened.
+D1_L38=[38483]Started Editing.
+D1_L39=[38783]Stopped Editing.
+D1_L40=[39447]Project Closed.
+
+[fileformats]
+forcecoff=0
+
+[Opened Files]
+1=main.c
+t1=49
+Count=7
+2=..\src\motion.c
+t2=1
+3=..\src\program.c
+t3=1
+4=..\inc\gcode.h
+t4=1
+5=..\src\gcode.c
+t5=1
+6=main.sta
+t6=-1
+7=main.lst
+t7=1
+8=main.lst
+t8=1
+9=..\inc\servo.h
+t9=1
+10=..\inc\gcode.h
+t10=1
+11=..\inc\program.h
+t11=1
+12=..\src\uart.c
+t12=1
+13=..\src\ui.c
+t13=1
+14=..\src\timebase.c
+t14=1
+15=..\src\servo.c
+t15=1
+16=..\src\gcode.c
+t16=1
+17=C:\Program Files (x86)\PICC\Drivers\string.h
+t17=1
+18=C:\Program Files (x86)\PICC\Drivers\stddef.h
+t18=1
+19=C:\Program Files (x86)\PICC\Drivers\ctype.h
+t19=1
+20=..\src\program.c
+t20=1
+[Units]
+Count=1
+1=main (main)
