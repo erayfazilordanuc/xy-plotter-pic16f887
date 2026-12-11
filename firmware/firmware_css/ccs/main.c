@@ -62,7 +62,7 @@ void main(void)
    uart_init();
    enable_interrupts(GLOBAL);
 
-   printf("XY Plotter B11 hazir\r\n");          /* kisa: her harf ROM'da 1 kelime */
+   printf("XY Plotter B12 hazir\r\n");          /* kisa: her harf ROM'da 1 kelime */
 
    /* Her turda en fazla bir satir calisir. Satiri dolduran kaynaklar:
       terminal, butonlar, demo. gcode_execute() tek yerden cagrilir. */

@@ -54,7 +54,26 @@
 
 /* Hareket */
 #define MM(x)       ((x) * 80)      /* mm -> adim */
-#define POS_LIMIT   30000           /* +-30000 adim = +-375 mm */
+
+/* Calisma alani (B12): 360 x 420 mm. Sifir noktasi G28'de limit anahtarlarinin
+   oldugu kose (anahtardan 1 mm iceride); koordinatlar 0..X_MAX_MM, 0..Y_MAX_MM.
+   Anahtarlar eksenlerin eksi ucunda oldugu icin negatif hedef kabul edilmez:
+   kalem anahtara carpmasin. Hedef bu araligin disindaysa ERR 4.
+   Not: B11'de sinir iki eksende +-375 mm idi (POS_LIMIT = 30000). 420 mm'lik
+   eksene sigmiyordu, negatif koordinatlara da izin veriyordu. */
+#define X_MAX_MM    360
+#define Y_MAX_MM    420
+/* Kontrol 0..L araligi icin |v - L/2| <= L/2 seklinde, mathx.c'deki out_of ile
+   yapiliyor (ayri bir "0..L" fonksiyonu ROM'a sigmadi). Bu yuzden yarim
+   degerler tanimli. L = mm x 80 cift sayi oldugu icin bolme tam. */
+#define X_HALF      ((signed int32)X_MAX_MM * 40)  /* 14400 adim = 180 mm */
+#define Y_HALF      ((signed int32)Y_MAX_MM * 40)  /* 16800 adim = 210 mm */
+/* Yay hesabi koordinatlari 16 bit (signed int16, en fazla 32767 adim = 409,6 mm)
+   tutuyor. Bu yuzden G2/G3'te dairenin tamami Y'de 0..32766 adim (409,575 mm)
+   icinde kalmali; ust kenara ~10 mm'den yakin yaylar ERR 4 verir (PC uygulamasi
+   o yaylari G1 parcalarina boler). X'te sinir calisma alaninin kendisi. */
+#define ARC_X_HALF  X_HALF                         /* 0..28800 adim */
+#define ARC_Y_HALF  16383                          /* 0..32766 adim */
 #define F_MIN       10              /* mm/dk */
 #define F_MAX       3000            /* mm/dk = 50 mm/s = 4000 adim/s */
 #define F_DEFAULT   1500            /* mm/dk = 25 mm/s */
@@ -86,7 +105,10 @@
 /* Sifirlama (G28) */
 #define HOME_FAST      600          /* mm/dk: anahtari arama hizi (10 mm/s) */
 #define HOME_SLOW      60           /* mm/dk: hassas yaklasma hizi (1 mm/s) */
-#define HOME_MAX_MM    300          /* bu kadar gidip anahtar bulunamazsa hata */
+#define HOME_MAX_MM    450          /* bu kadar gidip anahtar bulunamazsa hata
+                                       (B12: 300 -> 450; eksen 420 mm, kalem en
+                                       uzak uctayken de anahtar bulunsun.
+                                       MM(450) = 36000 adim, unsigned int16'ya sigar) */
 #define HOME_BACK_MM   2            /* hizli aramadan sonra geri cekilme */
 #define HOME_PULL_MM   1            /* sifir noktasi anahtardan bu kadar uzakta */
 

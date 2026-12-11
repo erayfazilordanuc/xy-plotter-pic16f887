@@ -19,8 +19,11 @@
  *   M800           -> demo cizimi (kare, ucgen, daire). Standart degil, bize ozel.
  *                     Once G28 ya da G92 ile sifiri belirle.
  * Cevaplar: hareketten sonra "T=... ms", sonra "ok"
- *           hatada "ERR n": 1 komut, 2 sayi, 3 parametre, 4 sinir, 5 sifirlama
+ *           hatada "ERR n": 1 komut, 2 sayi, 3 parametre, 4 sinir, 5 sifirlama,
+ *           6 satir cok uzun (B12)
  *           (aciklama metni ROM'da yer tuttugu icin sadece numara yaziliyor)
+ * Calisma alani: X 0..360 mm, Y 0..420 mm (config.h, B12). Protokolun tamami:
+ *           docs/protocol.md
  * Butonlar ayni komutlari calistirir:
  *   BTN1 kisa = G28, BTN1 1 s basili = M800 (demo), BTN2 kisa = M3/M5 (sirayla)
  */
@@ -38,8 +41,15 @@ unsigned int8 gcode_err = 0;        /* son komutun hata kodu */
 #define E_KOMUT  1                  /* G/M degil ya da bilinmeyen kod */
 #define E_SAYI   2                  /* sayi okunamadi */
 #define E_PARAM  3                  /* bilinmeyen harf ya da gecersiz deger */
-#define E_SINIR  4                  /* hedef +-375 mm disinda */
+#define E_SINIR  4                  /* hedef calisma alaninin disinda */
 #define E_HOME   5                  /* G28: limit anahtari bulunamadi */
+#define E_UZUN   6                  /* B12: satir LINE_MAX - 1 karakteri asti */
+
+/* B12: satir tampona sigmadiysa 1. B11'de fazla karakterler sessizce atiliyor
+   ve kesik satir calisiyordu ("G1 X12.5 Y100.25" -> "...Y100.2" ya da "...Y10"
+   gibi yine gecerli ama yanlis bir hedef olabilir). Artik satir calistirilmaz,
+   ERR 6 doner. */
+int1 line_ovf = 0;
 
 char upper(char c)
 {
@@ -134,6 +144,14 @@ unsigned int8 parse_line(void)
    char p;
    signed int32 v;
 
+   /* B12: satir tampona sigmadiysa (gcode_input) kesik satiri hic calistirma.
+      Kontrol burada, gcode_execute'ta degil: gcode_execute main'in icine
+      kopyalaniyor (#inline) ve main'in ROM sayfasinda yer kalmadi. */
+   if (line_ovf) {
+      line_ovf = 0;
+      return E_UZUN;
+   }
+
    pi = 0;
    while (line[pi] == ' ') pi++;
 
@@ -180,7 +198,9 @@ unsigned int8 parse_line(void)
       }
    }
 
-   if (out_of(g_tx, POS_LIMIT) || out_of(g_ty, POS_LIMIT)) return E_SINIR;
+   /* B12: X 0..360 mm, Y 0..420 mm (B11: iki eksende +-375 mm).
+      0 <= v <= 2 x HALF  <=>  |v - HALF| <= HALF */
+   if (out_of(g_tx - X_HALF, X_HALF) || out_of(g_ty - Y_HALF, Y_HALF)) return E_SINIR;
    return E_OK;
 }
 
@@ -266,7 +286,7 @@ unsigned int8 exec_m(void)
 void gcode_execute(void)
 {
    line[line_len] = 0;
-   gcode_err = parse_line();
+   gcode_err = parse_line();                       /* B12: kesik satirda ERR 6 */
    if (gcode_err == E_OK) {
       if (g_cmd == 'G') gcode_err = exec_g();
       else              gcode_err = exec_m();
@@ -296,6 +316,8 @@ int1 gcode_input(char c)
       if (line_len < LINE_MAX - 1) {
          line[line_len++] = c;
          putc(c);                                  /* echo */
+      } else {
+         line_ovf = 1;                             /* sigmayan karakter: yansitilmaz, satir ERR 6 alir */
       }
    }
    /* diger kontrol karakterleri (acilistaki 0x00 gibi) yok sayilir */

@@ -324,7 +324,8 @@ unsigned int16 move_to(signed int32 tx, signed int32 ty, unsigned int16 f, unsig
 
 unsigned int32 arc_ms = 0;          /* son yayin toplam suresi */
 
-/* Yay hesabi 16 bit ile yapiliyor: koordinatlar (+-30000 adim) ve cos/sin
+/* Yay hesabi 16 bit ile yapiliyor: yay koordinatlari (arc_prepare'deki kontrolle
+   0..32766 adim; config.h ARC_X_HALF / ARC_Y_HALF) ve cos/sin
    (Q14, en fazla ~16400) 16 bite sigiyor. Sadece carpimlar 32 bit; onlar
    mathx.c'deki mac2 ve div32 ile. */
 
@@ -368,11 +369,15 @@ unsigned int8 arc_prepare(signed int32 tx, signed int32 ty, signed int32 ci, sig
    arc_r0y = -cj;
    rad = isqrt32(mac2(arc_r0x, arc_r0x, arc_r0y, arc_r0y));
 
-   /* Dairenin tamami calisma alaninda mi: |merkez| <= POS_LIMIT - yaricap.
-      Bu kontrol merkezin de alanda oldugunu garanti eder. */
+   /* Dairenin tamami calisma alaninda mi (B12):
+        0 <= merkez - yaricap  ve  merkez + yaricap <= 2 x HALF
+      <=>  |merkez - HALF| <= HALF - yaricap
+      (B11'deki |merkez| <= POS_LIMIT - yaricap kontrolunun ortalanmis hali.)
+      ARC_*_HALF <= 16383 oldugu icin merkez de 16 bite sigar. */
    cx = pos_x + ci;
    cy = pos_y + cj;
-   if (out_of(cx, POS_LIMIT - rad) || out_of(cy, POS_LIMIT - rad)) return 2;
+   if (out_of(cx - ARC_X_HALF, ARC_X_HALF - rad) ||
+       out_of(cy - ARC_Y_HALF, ARC_Y_HALF - rad)) return 2;
 
    /* Bitis noktasi merkezden 16 bite sigacak uzaklikta mi.
       (Bitis daireden biraz saparsa son parca onu tam bitise goturur.) */

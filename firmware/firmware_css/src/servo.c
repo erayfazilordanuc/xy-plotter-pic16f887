@@ -8,6 +8,12 @@
 volatile unsigned int16 servo_pulse = US2TICKS(SERVO_UP_US);  /* main yazar */
 unsigned int16 servo_cur = 0;               /* bu periyotta kullanilan darbe (ISR) */
 int1           pen_down  = 0;
+/* B12: 0 ise servo M280 ile pen_set'in bilmedigi bir aciya goturuldu.
+   B11'de M280 pen_down'i guncellemiyordu: "M280 S90" ile indirilen kalem
+   ardindan gelen M5'te yukari kalkmiyordu (pen_set "zaten yukarida" sanip
+   donuyordu), G28'in kalemi kaldirmasi da ayni nedenle calismiyordu.
+   Acilista servo_pulse SERVO_UP_US ile basladigi icin durum biliniyor (1). */
+int1           pen_known = 1;
 
 #int_ccp1
 void servo_isr(void)
@@ -47,14 +53,16 @@ void servo_set_us(unsigned int16 pulse_us)
 void servo_set_deg(unsigned int8 deg)
 {
    servo_set_us(SERVO_MIN_US + (unsigned int16)deg * 50 / 9);   /* 1000 us / 180 derece */
+   pen_known = 0;                   /* sonraki M3/M5 servoyu mutlaka hareket ettirsin */
    wait_ms(SERVO_WAIT_MS);
 }
 
 #separate
 void pen_set(int1 down)
 {
-   if (down == pen_down) return;    /* zaten o konumda: beklemeye gerek yok */
+   if (pen_known && down == pen_down) return;   /* zaten o konumda: beklemeye gerek yok */
    servo_set_us(down ? SERVO_DOWN_US : SERVO_UP_US);
-   pen_down = down;
+   pen_down  = down;
+   pen_known = 1;
    wait_ms(SERVO_WAIT_MS);          /* kalem yerine oturmadan hareket etme */
 }
