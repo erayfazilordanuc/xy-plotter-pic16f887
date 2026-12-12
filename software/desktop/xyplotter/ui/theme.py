@@ -219,6 +219,14 @@ QPushButton[role="jog"], QToolButton[role="jog"] {{
 QToolButton[role="icon"] {{ border: none; background: transparent; padding: 5px; border-radius: 6px; }}
 QToolButton[role="icon"]:hover {{ background: {accent_soft}; }}
 QToolButton[role="icon"]:disabled {{ background: transparent; }}
+QToolButton[role="icon"]:checked {{ background: {accent_soft}; }}
+/* Önizleme kaydırıcısı */
+QSlider::groove:horizontal {{ height: 4px; background: {chip_bg}; border-radius: 2px; }}
+QSlider::sub-page:horizontal {{ background: {accent}; border-radius: 2px; }}
+QSlider::handle:horizontal {{
+    width: 14px; height: 14px; margin: -5px 0; border-radius: 7px; background: {accent};
+}}
+QSlider::handle:horizontal:hover {{ background: {accent_hover}; }}
 /* Segmentli seçici (jog adımı): seçili olan mavi çerçeveli */
 QPushButton[role="seg"] {{ padding: 5px 0; border-radius: 7px; }}
 QPushButton[role="seg"]:checked {{
@@ -382,6 +390,15 @@ def save_mode(mode: str) -> None:
 def app_settings() -> QSettings:
     """Uygulamanın küçük tercihleri (tema, son klasör): Windows'ta kayıt defteri."""
     return QSettings(*_SETTINGS)
+
+
+def load_live_view() -> bool:
+    """3B görünüm açık mı (hiç seçilmediyse açık)."""
+    return str(app_settings().value("view/live3d", "true")).lower() != "false"
+
+
+def save_live_view(on: bool) -> None:
+    app_settings().setValue("view/live3d", "true" if on else "false")
 
 
 def set_title_bar_dark(widget, dark: bool) -> None:

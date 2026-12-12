@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QListWidget,
                                QListWidgetItem, QMessageBox, QProgressBar, QPushButton,
                                QSizePolicy, QSplitter, QToolButton, QVBoxLayout, QWidget)
@@ -42,13 +42,15 @@ EXAMPLES_DIR = Path(__file__).resolve().parents[2] / "examples"
 
 
 def _clock(seconds: float) -> str:
-    s = int(seconds)
+    s = int(round(seconds))
     h, rem = divmod(s, 3600)
     m, s = divmod(rem, 60)
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
 
 
 class JobPanel(QWidget):
+    program_changed = Signal(object)         # Program: dosya açıldı / yeniden okundu
+
     def __init__(self, ctrl: PlotterController, cfg: MachineConfig, parent=None) -> None:
         super().__init__(parent)
         self.ctrl = ctrl
@@ -58,6 +60,7 @@ class JobPanel(QWidget):
         self._sending: Optional[Program] = None    # gönderilen sürüm (başlarken yeniden okunur)
         self._done = 0
         self._active_s = 0.0                       # duraklatmalar hariç geçen süre
+        self._home_s = 0.0                         # süresi bilinmeyen G28'in bittiği an
         self._run_since: Optional[float] = None
         self.setAcceptDrops(True)
 
@@ -199,6 +202,7 @@ class JobPanel(QWidget):
         self.lbl_result.setText("")
         self._done = 0
         self._show_program()
+        self.program_changed.emit(self.program)
         return True
 
     def reload(self) -> None:
@@ -274,8 +278,10 @@ class JobPanel(QWidget):
         self.lbl_name.setText(p.name)
         self.lbl_name.setToolTip(str(self.path) if self.path else "")
         chips = [(f"{len(p.lines)} satır", "chip", "Firmware'e gidecek satır sayısı"),
-                 (f"~{describe_time(p.total_time)}", "chip",
-                  "Tahmini süre: firmware'in hız ve ivme hesabıyla (seri hat hariç)")]
+                 (f"~{p.describe_total()}", "chip",
+                  "Tahmini süre: firmware'in hız ve ivme hesabıyla (seri hat hariç)."
+                  + (" G28'in süresi taşıyıcının o anki yerine bağlı, önceden bilinemez "
+                     f"(en çok ~{describe_time(p.times[p.uncertain[0]])})" if p.uncertain else ""))]
         if p.bbox:
             x0, y0, x1, y1 = p.bbox
             chips.append((f"X {x0:.0f}–{x1:.0f} · Y {y0:.0f}–{y1:.0f} mm", "chip",
@@ -370,7 +376,7 @@ class JobPanel(QWidget):
     def _on_started(self, program: Program) -> None:
         self._sending = program
         self._done = 0
-        self._active_s = 0.0
+        self._active_s = self._home_s = 0.0
         self._run_since = time.monotonic()
         self.progress.setRange(0, max(1, len(program.lines)))
         self.progress.setValue(0)
@@ -396,6 +402,8 @@ class JobPanel(QWidget):
         return self._active_s + extra
 
     def _on_progress(self, done: int, total: int) -> None:
+        if self._sending is not None and (done - 1) in self._sending.uncertain:
+            self._home_s = self._active_elapsed()   # buraya kadarki süre hız ölçümüne girmez
         self._done = done
         self.progress.setValue(done)
         self._update_progress_text()
@@ -408,15 +416,18 @@ class JobPanel(QWidget):
         elapsed = self._active_elapsed()
         est_done = p.time_before(done)
         est_left = p.total_time - est_done
+        homing = any(i >= done for i in p.uncertain)     # süresi bilinmeyen G28 bitmedi
         # Gerçek hız tahminden farklıysa (seri hat, Proteus) kalan süreyi düzelt.
-        factor = min(max(elapsed / est_done, 0.5), 3.0) if est_done > 3 else 1.0
+        # (Süresi önceden bilinemeyen G28 bu orana katılmaz.)
+        factor = (min(max((elapsed - self._home_s) / est_done, 0.5), 3.0)
+                  if est_done > 3 and not homing else 1.0)
         nxt = min(done, total - 1)
         src = p.source_lines[nxt] if total else 0
         where = f"dosyada {src}. satır" if src else "eklenen satır"
         state = "  ·  DURAKLATILDI" if self.ctrl.streamer.paused else ""
         self._set_progress_text(
             f"{done} / {total} satır  ·  sıradaki: {p.lines[nxt]} ({where})  ·  "
-            f"geçen {_clock(elapsed)}  ·  kalan ~{_clock(est_left * factor)}{state}")
+            f"geçen {_clock(elapsed)}  ·  kalan ~{_clock(est_left * factor)}{' + G28' if homing else ''}{state}")
 
     def _on_theme(self) -> None:
         self._show_program()                       # sorun ikonlarının rengi

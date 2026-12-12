@@ -19,8 +19,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
-from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QLabel, QMainWindow, QPushButton,
-                               QScrollArea, QSizePolicy, QSplitter, QToolBar, QToolButton,
+from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QHBoxLayout, QLabel, QMainWindow,
+                               QPushButton, QScrollArea, QSizePolicy, QSplitter, QToolBar, QToolButton,
                                QWidget)
 
 from .. import PROTOCOL_URL
@@ -31,6 +31,7 @@ from .control_panel import ControlPanel
 from . import theme
 from .icons import ON_ACCENT, app_icon, bind_icon
 from .job_panel import JobPanel
+from .live_view import LivePanel
 from .terminal import TerminalWidget
 from .theme import set_role, style_menu
 
@@ -44,6 +45,37 @@ STATE_PILL = {
     "duraklatıldı": ("Duraklatıldı", "warn"),
     "hata": ("Hata", "err"),
 }
+
+
+class AdaptiveSplitter(QSplitter):
+    """3B görünüm ile terminal: yer yatıksa yan yana, değilse alt alta."""
+
+    MIN_WIDE = 820            # bundan darda yan yana terminal satırları kırılıyor
+    WIDER, NARROWER = 1.5, 1.3   # en/boy; iki eşik: sınırda ileri geri atlamasın
+
+    def __init__(self) -> None:
+        super().__init__(Qt.Vertical)
+        self.setObjectName("lower_split")
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 (Qt adı)
+        now = self.orientation()
+        limit = self.NARROWER if now == Qt.Horizontal else self.WIDER
+        wide = self.width() >= self.MIN_WIDE and self.width() > limit * self.height()
+        want = Qt.Horizontal if wide else Qt.Vertical
+        if want != now:
+            self.setOrientation(want)
+            self.share()
+        super().resizeEvent(event)
+
+    def share(self) -> None:
+        """Yeri paylaştır; görünüme biraz daha fazla."""
+        total = self.width() if self.orientation() == Qt.Horizontal else self.height()
+        self.setSizes([round(total * 0.6), round(total * 0.4)])
+
+    def showEvent(self, event) -> None:  # noqa: N802 (Qt adı)
+        super().showEvent(event)
+        if not event.spontaneous():              # simge durumundan dönüşte boyutlara dokunma
+            self.share()
 
 
 class MainWindow(QMainWindow):
@@ -69,14 +101,23 @@ class MainWindow(QMainWindow):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setMinimumWidth(self.panel.sizeHint().width() + 14)
 
-        # Sağda: üstte dosya kartı, altta terminal (gönderim sırasında da görünür).
-        # Aşama 3'te önizleme dosya kartına, aşama 4'te çizim ayrı sekmeye gelecek.
+        # Sağda: üstte dosya kartı, altta 3B görünüm + terminal (gönderim
+        # sırasında ikisi de görünür). Aşama 4'te çizim ayrı sekmeye gelecek.
         self.terminal = TerminalWidget()
         self.job_panel = JobPanel(self.ctrl, cfg)
         right = QSplitter(Qt.Vertical)
         right.setObjectName("right_split")
         right.addWidget(self.job_panel)
-        right.addWidget(self.terminal)
+        self.live_panel = LivePanel(self.ctrl, cfg)
+        self.job_panel.program_changed.connect(self.live_panel.set_program)
+        self.live_panel.close_requested.connect(self.toggle_live)
+        self.live_panel.setVisible(theme.load_live_view())
+        self.lower = AdaptiveSplitter()
+        self.lower.addWidget(self.live_panel)
+        self.lower.addWidget(self.terminal)
+        self.lower.setCollapsible(0, False)
+        self.lower.setCollapsible(1, False)
+        right.addWidget(self.lower)
         right.setCollapsible(0, False)
         right.setCollapsible(1, False)
         right.setStretchFactor(0, 0)
@@ -185,6 +226,7 @@ class MainWindow(QMainWindow):
         self._action(settings, "Makine ayar dosyasını aç", "file-cog", self._open_config)
         self._action(settings, "Ayar klasörünü göster", "folder-open", self._open_config_dir)
         settings.addSeparator()
+        self.live_action = self._action(settings, "", "box", self.toggle_live, "Ctrl+3")
         self.theme_action = self._action(settings, "", "moon", self.toggle_theme, "Ctrl+Shift+T")
 
         help_menu = style_menu(bar.addMenu("&Yardım"))
@@ -192,15 +234,48 @@ class MainWindow(QMainWindow):
                      lambda: QDesktopServices.openUrl(QUrl(PROTOCOL_URL)), "F1")
         self._action(help_menu, "Hakkında", "info", lambda: AboutDialog(self.cfg, self).exec())
 
-        # Sağ üst köşe: tema düğmesi (ay = koyuya geç, güneş = açığa geç)
+        # Sağ üst köşe: 3B görünüm (küp) ve tema (ay = koyuya geç, güneş = açığa geç)
+        self.live_btn = QToolButton()
+        self.live_btn.setObjectName("live_toggle")
+        self.live_btn.setIconSize(QSize(18, 18))
+        self.live_btn.setCursor(Qt.PointingHandCursor)
+        self.live_btn.setCheckable(True)
+        bind_icon(self.live_btn, "box", 18)
+        set_role(self.live_btn, "icon")
+        self.live_btn.clicked.connect(self.toggle_live)
         self.theme_btn = QToolButton()
         self.theme_btn.setObjectName("theme_toggle")
         self.theme_btn.setIconSize(QSize(18, 18))
         self.theme_btn.setCursor(Qt.PointingHandCursor)
         set_role(self.theme_btn, "icon")
         self.theme_btn.clicked.connect(self.toggle_theme)
-        bar.setCornerWidget(self.theme_btn, Qt.TopRightCorner)
+        # Menü çubuğu kutunun sahibi olmuyor; referans tutulmazsa Python onu
+        # (içindeki düğmelerle) siler.
+        self.corner = corner = QWidget(self)
+        row = QHBoxLayout(corner)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(2)
+        row.addWidget(self.live_btn)
+        row.addWidget(self.theme_btn)
+        bar.setCornerWidget(corner, Qt.TopRightCorner)
         self._show_theme()
+        self._show_live()
+
+    # ------------------------------------------------------------ 3B görünüm
+    def toggle_live(self) -> None:
+        show = self.live_panel.isHidden()
+        self.live_panel.setVisible(show)
+        if show:
+            self.lower.share()
+        theme.save_live_view(show)
+        self._show_live()
+
+    def _show_live(self) -> None:
+        on = not self.live_panel.isHidden()
+        text = "3B görünümü kapat" if on else "3B görünümü aç"
+        self.live_btn.setChecked(on)
+        self.live_btn.setToolTip(f"{text}  (Ctrl+3)")
+        self.live_action.setText(text)
 
     # ------------------------------------------------------------ tema
     def toggle_theme(self) -> None:
