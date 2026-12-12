@@ -58,6 +58,25 @@ def test_job_runs_to_the_end_and_tracks_position(ctrl):
     assert ctrl.mock.device.position_mm == (40, 10)
 
 
+def test_remaining_time_keeps_falling_during_a_long_line(ctrl, monkeypatch):
+    from xyplotter.ui.job_panel import JobPanel
+    panel = JobPanel(ctrl, CFG)
+    p = load_program("G28\nG0 X300 Y0\nG1 X0 Y0 F1500\nG1 X300 Y0\n", CFG)
+    now = [40.0]                                      # G28 40 s sürdü
+    monkeypatch.setattr(panel, "_active_elapsed", lambda: now[0])
+    panel._sending = p
+    panel._on_progress(1, 4)
+    for i in (1, 2):                                  # tahmin tuttuğunda: geçen + kalan sabit
+        now[0] += p.times[i]
+        panel._on_progress(i + 1, 4)
+    total = 40 + p.total_time
+    for t in (0, 3, 8):
+        now[0] = 40 + p.time_before(3) + t
+        left, homing = panel._remaining(p, 3)
+        assert not homing and now[0] + left == pytest.approx(total, abs=0.01)
+    assert panel._remaining(p, 0)[1]                  # G28 bitmeden: "+ G28"
+
+
 def test_job_refused_when_position_unknown_and_no_g28(ctrl):
     p = prog(ctrl, "G0 X10 Y10\n")
     assert not ctrl.start_job(p)

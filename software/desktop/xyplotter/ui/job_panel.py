@@ -61,6 +61,7 @@ class JobPanel(QWidget):
         self._done = 0
         self._active_s = 0.0                       # duraklatmalar hariç geçen süre
         self._home_s = 0.0                         # süresi bilinmeyen G28'in bittiği an
+        self._line_s = 0.0                         # son satırın bittiği an
         self._run_since: Optional[float] = None
         self.setAcceptDrops(True)
 
@@ -376,7 +377,7 @@ class JobPanel(QWidget):
     def _on_started(self, program: Program) -> None:
         self._sending = program
         self._done = 0
-        self._active_s = self._home_s = 0.0
+        self._active_s = self._home_s = self._line_s = 0.0
         self._run_since = time.monotonic()
         self.progress.setRange(0, max(1, len(program.lines)))
         self.progress.setValue(0)
@@ -403,11 +404,26 @@ class JobPanel(QWidget):
         return self._active_s + extra
 
     def _on_progress(self, done: int, total: int) -> None:
+        self._line_s = self._active_elapsed()
         if self._sending is not None and (done - 1) in self._sending.uncertain:
-            self._home_s = self._active_elapsed()   # buraya kadarki süre hız ölçümüne girmez
+            self._home_s = self._line_s             # buraya kadarki süre hız ölçümüne girmez
         self._done = done
         self.progress.setValue(done)
         self._update_progress_text()
+
+    def _remaining(self, p: Program, done: int) -> tuple[float, bool]:
+        """(kalan süre, süresi bilinmeyen G28 daha bitmedi mi)"""
+        est_done = p.time_before(done)
+        homing = any(i >= done for i in p.uncertain)
+        # Gerçek hız tahminden farklıysa (seri hat, Proteus) kalan süreyi düzelt.
+        # Oran yalnızca BİTEN satırlardan ölçülür: süren satırın geçen kısmı da
+        # katılırsa uzun bir çizgide kalan süre azalacağına artıyordu.
+        factor = (min(max((self._line_s - self._home_s) / est_done, 0.5), 3.0)
+                  if est_done > 3 and not homing else 1.0)
+        left = (p.total_time - est_done) * factor
+        if done < len(p.lines) and done not in p.uncertain:
+            left -= min(self._active_elapsed() - self._line_s, p.times[done] * factor)
+        return max(left, 0.0), homing
 
     def _update_progress_text(self) -> None:
         p = self._sending
@@ -415,20 +431,14 @@ class JobPanel(QWidget):
             return
         done, total = self._done, len(p.lines)
         elapsed = self._active_elapsed()
-        est_done = p.time_before(done)
-        est_left = p.total_time - est_done
-        homing = any(i >= done for i in p.uncertain)     # süresi bilinmeyen G28 bitmedi
-        # Gerçek hız tahminden farklıysa (seri hat, Proteus) kalan süreyi düzelt.
-        # (Süresi önceden bilinemeyen G28 bu orana katılmaz.)
-        factor = (min(max((elapsed - self._home_s) / est_done, 0.5), 3.0)
-                  if est_done > 3 and not homing else 1.0)
+        left, homing = self._remaining(p, done)
         nxt = min(done, total - 1)
         src = p.source_lines[nxt] if total else 0
         where = f"dosyada {src}. satır" if src else "eklenen satır"
         state = "  ·  DURAKLATILDI" if self.ctrl.streamer.paused else ""
         self._set_progress_text(
             f"{done} / {total} satır  ·  sıradaki: {p.lines[nxt]} ({where})  ·  "
-            f"geçen {_clock(elapsed)}  ·  kalan ~{_clock(est_left * factor)}{' + G28' if homing else ''}{state}")
+            f"geçen {_clock(elapsed)}  ·  kalan ~{_clock(left)}{' + G28' if homing else ''}{state}")
 
     def _on_theme(self) -> None:
         self._show_program()                       # sorun ikonlarının rengi
