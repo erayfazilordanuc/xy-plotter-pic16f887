@@ -14,6 +14,8 @@ Sade görünümde cevabı beklenen satırın yanında noktalar gidip gelir
 (". .. ... .."), 1 s'yi geçince geçen süre de yazılır: G28 gibi yarım dakika
 süren komutlarda uygulamanın donmadığı, makinenin çalıştığı görünsün.
 Aynı uyarı arka arkaya gelirse yeni satır açılmaz, sonuna "(×N)" eklenir.
+Karttan kendiliğinden gelen komutlar (butonlar, M800 demosu) da Sade
+görünümde tek satırdır: "◆ G1 X50 Y5   ✓ 1346 ms".
 """
 from __future__ import annotations
 
@@ -30,7 +32,7 @@ from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit
                                QWidget)
 
 from .. import controller as c
-from ..protocol import SAFE_LINE_MAX
+from ..protocol import SAFE_LINE_MAX, error_text
 from . import theme
 from .icons import ON_ACCENT, bind_icon
 from .theme import set_role
@@ -56,6 +58,9 @@ _COLLAPSE = {c.LOG_WARN, c.LOG_ERROR, c.LOG_SYSTEM, c.LOG_DEVICE}
 DOTS = (".  ", ".. ", "...", ".. ")
 DOTS_MS = 300
 SHOW_ELAPSED_AFTER_S = 1.0
+# Karttan gelen satır bir komut mu (buton / demo): "G1 X50 Y5", "M5" ...
+_DEVICE_CMD = re.compile(r"^[GM]\d+\b", re.IGNORECASE)
+_DEVICE_ERR = re.compile(r"^ERR (\d+)$")
 
 
 def _style(kind: str) -> tuple[str, str, bool]:
@@ -112,12 +117,19 @@ class HistoryLineEdit(QLineEdit):
 
 
 class _Pending:
-    """Sade görünümde cevabı beklenen komut satırı."""
+    """Sade görünümde cevabı beklenen komut satırı (bizim ya da kartın)."""
 
-    def __init__(self, line: str, cursor: QTextCursor, sent_at: float) -> None:
+    def __init__(self, line: str, cursor: QTextCursor, sent_at: float,
+                 device: bool = False) -> None:
         self.line = line
-        self.cursor = cursor          # satırın başında; üstteki satırlar silinse de kayar
+        # Satırın başını gösterir; üstteki satırlar silinse de kayar. Satır
+        # yeniden yazılırken (animasyon) imleç yazılanın sonuna KAYMAMALI:
+        # kayınca sona eklenen bir sonraki satıra atlıyor, animasyon o satırın
+        # (ör. bir uyarının) üstüne yazıyordu.
+        cursor.setKeepPositionOnInsert(True)
+        self.cursor = cursor
         self.sent_at = sent_at        # time.monotonic(); geçen süre gösterimi için
+        self.device = device          # True: karttan gelen komut (◆)
         self.move_ms: Optional[int] = None
         self.info: list[str] = []
 
@@ -132,7 +144,8 @@ class TerminalWidget(QWidget):
         mono.setPointSize(10)
 
         self._entries: deque[tuple[str, str, float]] = deque(maxlen=MAX_LINES)
-        self._pending: Optional[_Pending] = None
+        self._pending: Optional[_Pending] = None    # gönderdiğimiz, cevabı beklenen satır
+        self._dev: Optional[_Pending] = None        # karttan gelen, sonucu beklenen komut
         self._last_key: Optional[tuple[str, str]] = None   # son satır (tekrar sayımı için)
         self._last_count = 0
         self._frame = 0
@@ -220,12 +233,13 @@ class TerminalWidget(QWidget):
         """Bağlantı kesildi: bekleyen satırın cevabı gelmeyecek, animasyonu
         durdur. Kayda da yazılır; görünüm yeniden çizilince satır tekrar
         bekliyor gibi görünmesin."""
-        if self._pending is not None:
+        if self._pending is not None or self._dev is not None:
             self.append(_ABANDON, "")
 
     def clear(self) -> None:
         self._entries.clear()
-        self._set_pending(None)
+        self._pending = self._dev = None
+        self._update_anim()
         self._reset_view()
 
     def plain_text(self) -> str:
@@ -238,7 +252,8 @@ class TerminalWidget(QWidget):
         self._last_count = 0
 
     def _rerender(self, *_args) -> None:
-        self._set_pending(None)
+        self._pending = self._dev = None
+        self._update_anim()
         self._reset_view()
         for kind, text, at in self._entries:
             self._render(kind, text, at)
@@ -262,6 +277,7 @@ class TerminalWidget(QWidget):
     def _render(self, kind: str, text: str, at: float) -> None:
         if kind == _ABANDON:
             self._finish(None)
+            self._finish(None, device=True)
             return
         if self.mode() == MODE_SIMPLE:
             self._render_simple(kind, text, at)
@@ -270,25 +286,46 @@ class TerminalWidget(QWidget):
             return
         self._append(kind, text)
 
-    def _set_pending(self, p: Optional[_Pending]) -> None:
-        self._pending = p
-        if p is None:
+    def _update_anim(self) -> None:
+        if self._pending is None and self._dev is None:
             self._anim.stop()
         elif not self._anim.isActive():
             self._frame = 0
             self._anim.start()
 
     def _animate(self) -> None:
-        """Bekleyen satırın noktalarını bir adım ilerlet (yalnızca o satır yeniden yazılır)."""
-        p = self._pending
-        if p is None:
+        """Bekleyen satırların noktalarını bir adım ilerlet (yalnızca o satırlar yeniden yazılır)."""
+        if self._pending is None and self._dev is None:
             self._anim.stop()
             return
         self._frame = (self._frame + 1) % len(DOTS)
+        now = time.monotonic()
+        for p in (self._pending, self._dev):
+            if p is not None:
+                self._rewrite(p, self._line_html(p.line, None, waited=now - p.sent_at,
+                                                 device=p.device))
+
+    @staticmethod
+    def _rewrite(p: _Pending, html_text: str) -> QTextCursor:
+        """p'nin satırını html_text ile değiştir; satır sonundaki imleci döndür."""
         cur = QTextCursor(p.cursor)
+        cur.setKeepPositionOnInsert(False)     # kopya ayarı da alır; bu imleç yazdıkça ilerlemeli
         cur.movePosition(QTextCursor.StartOfBlock)
         cur.movePosition(QTextCursor.EndOfBlock, QTextCursor.KeepAnchor)
-        cur.insertHtml(self._line_html(p.line, None, waited=time.monotonic() - p.sent_at))
+        cur.insertHtml(html_text)
+        return cur
+
+    def _start_line(self, line: str, at: float, device: bool) -> _Pending:
+        self.view.appendHtml(self._line_html(line, None, waited=time.monotonic() - at,
+                                             device=device))
+        self._last_key = None
+        p = _Pending(line, QTextCursor(self.view.document().lastBlock()), at, device)
+        if device:
+            self._dev = p
+        else:
+            self._pending = p
+        self._update_anim()
+        return p
 
     def _render_simple(self, kind: str, text: str, at: float) -> None:
         p = self._pending
@@ -296,9 +333,10 @@ class TerminalWidget(QWidget):
             return
         if kind == c.LOG_SENT:
             self._finish(None)                    # cevapsız kalan önceki satır (olmamalı)
-            self.view.appendHtml(self._line_html(text, None, waited=time.monotonic() - at))
-            self._last_key = None
-            self._set_pending(_Pending(text, QTextCursor(self.view.document().lastBlock()), at))
+            self._start_line(text, at, device=False)
+            return
+        if kind == c.LOG_DEVICE:
+            self._render_device(text, at)
             return
         if p is not None and kind == c.LOG_INFO:
             if text.startswith("T=") and text.endswith(" ms"):
@@ -318,11 +356,38 @@ class TerminalWidget(QWidget):
             return
         self._append(kind, text)
 
+    def _render_device(self, text: str, at: float) -> None:
+        """Karttan kendiliğinden gelen satır. Firmware buton/demo komutunu
+        önce yazar, sonra kendi T= / ok / ERR satırlarını basar: bunlar
+        bizim komutlarımız gibi tek satırda toplanır."""
+        d = self._dev
+        if d is not None:
+            if text == "ok":
+                self._finish(("ok", ""), device=True)
+                return
+            m = _DEVICE_ERR.match(text)
+            if m:
+                code = int(m.group(1))
+                self._finish(("err", f"ERR {code}: {error_text(code)}"), device=True)
+                return
+            if text.startswith("T=") and text.endswith(" ms") and text[2:-3].isdigit():
+                d.move_ms = int(text[2:-3])
+                return
+        if _DEVICE_CMD.match(text):
+            self._finish(None, device=True)       # sonucu gelmeyen önceki (olmamalı)
+            self._start_line(text, at, device=True)
+            return
+        if d is not None:                         # komutun bilgi satırı (M114, "DEMO")
+            d.info.append(text)
+            return
+        self._append(c.LOG_DEVICE, text)
+
     def _line_html(self, line: str, result: Optional[tuple[str, str]], move_ms=None,
-                   waited: float = 0.0) -> str:
+                   waited: float = 0.0, device: bool = False) -> str:
         # Komut sabit genişliğe tamamlanır: sonuç işaretleri alt alta hizalı
         # bir sütun oluşturur, göz taraması kolaylaşır (yazı tipi eşit genişlikli).
-        out = _span("→ " + line.ljust(RESULT_COLUMN), _color("t_sent"), True)
+        prefix, color = ("◆ ", _color("t_device")) if device else ("→ ", _color("t_sent"))
+        out = _span(prefix + line.ljust(RESULT_COLUMN), color, True)
         muted = _color("muted")
         if result is None:
             out += _span(" " + DOTS[self._frame], _color("accent_text"), True)
@@ -330,6 +395,8 @@ class TerminalWidget(QWidget):
                 out += _span(f" {int(waited)} s", muted)
             return out
         status, msg = result
+        if status == "lost":                      # cevabı hiç gelmeyecek
+            return out + _span(" …", muted)
         if status == "ok":
             out += _span(" ✓", _color("t_ok"), True)
             if move_ms is not None:
@@ -337,22 +404,23 @@ class TerminalWidget(QWidget):
             return out
         return out + _span(f" ✗ {msg}", _color("t_err"), True)
 
-    def _finish(self, result: Optional[tuple[str, str]]) -> None:
-        """Bekleyen satırı sonucuyla yeniden yaz; bilgi satırlarını altına ekle."""
-        p = self._pending
+    def _finish(self, result: Optional[tuple[str, str]], device: bool = False) -> None:
+        """Bekleyen satırı sonucuyla yeniden yaz; bilgi satırlarını altına ekle.
+        result None: cevap gelmeyecek, duran "…" kalır."""
+        p = self._dev if device else self._pending
         if p is None:
             return
-        self._set_pending(None)
-        cur = QTextCursor(p.cursor)
-        cur.movePosition(QTextCursor.StartOfBlock)
-        cur.movePosition(QTextCursor.EndOfBlock, QTextCursor.KeepAnchor)
-        if result is None:                        # sonuçsuz: duran "…" kalsın
-            cur.insertHtml(_span("→ " + p.line.ljust(RESULT_COLUMN), _color("t_sent"), True)
-                           + _span(" …", _color("muted")))
+        if device:
+            self._dev = None
+        else:
+            self._pending = None
+        self._update_anim()
+        if result is None:
+            self._rewrite(p, self._line_html(p.line, ("lost", ""), device=device))
             return
         bar = self.view.verticalScrollBar()
         at_bottom = bar.value() >= bar.maximum() - 2
-        cur.insertHtml(self._line_html(p.line, result, p.move_ms))
+        cur = self._rewrite(p, self._line_html(p.line, result, p.move_ms, device=device))
         for info in p.info:
             cur.movePosition(QTextCursor.EndOfBlock)
             cur.insertBlock()

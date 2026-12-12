@@ -169,7 +169,7 @@ def test_terminal_device_line_while_waiting(qapp):
     t.append(c.LOG_OK, "ok")
     lines = _lines(t)
     assert lines[0].startswith("→ G28") and lines[0].endswith("✓")
-    assert lines[1] == "◆ M800"
+    assert lines[1].startswith("◆ M800")               # kartın komutu, kendi sonucunu bekliyor
 
 
 def test_terminal_mode_switch_rerenders(qapp):
@@ -203,6 +203,44 @@ def test_terminal_waiting_dots_animate_and_show_elapsed(qapp):
     assert _lines(t)[-1].endswith("12 s")
     t.append(c.LOG_OK, "ok")
     assert not t._anim.isActive() and _lines(t) == ["→ G28                  ✓"]
+
+
+def test_terminal_animation_does_not_overwrite_later_lines(qapp):
+    # Hata (kullanıcı testi): animasyon karesi satırı yeniden yazınca imleç
+    # satır sonuna kayıyordu; altına uyarı gelince imleç uyarıya atlıyor,
+    # sonraki kare uyarının üstüne yazıyordu: G28 iki kez görünüyor, uyarı yok oluyordu.
+    from xyplotter import controller as c
+    t = _term(qapp)
+    t.append(c.LOG_SENT, "G28")
+    t._animate()
+    t.append(c.LOG_WARN, "Sıfırlama (G28) sürüyor; bitince tekrar deneyin")
+    t._animate()
+    t._animate()
+    t.append(c.LOG_WARN, "Sıfırlama (G28) sürüyor; bitince tekrar deneyin")
+    t._animate()
+    t.append(c.LOG_OK, "ok")
+    assert _lines(t) == ["→ G28                  ✓",
+                         "! Sıfırlama (G28) sürüyor; bitince tekrar deneyin  (×2)"]
+
+
+def test_terminal_device_commands_one_line_each(qapp):
+    # M800 demosu / kart butonları: "◆ T=..", "◆ ok" ayrı satırlar değil, komut başına tek satır.
+    from xyplotter import controller as c
+    t = _term(qapp)
+    for kind, text in ((c.LOG_SENT, "M800"), (c.LOG_INFO, "DEMO"), (c.LOG_OK, "ok"),
+                       (c.LOG_DEVICE, "G0 X5 Y5"), (c.LOG_DEVICE, "T=192 ms"), (c.LOG_DEVICE, "ok"),
+                       (c.LOG_DEVICE, "M3"), (c.LOG_DEVICE, "ok"),
+                       (c.LOG_DEVICE, "G1 X999"), (c.LOG_DEVICE, "ERR 4"),
+                       (c.LOG_DEVICE, "DEMO hata")):
+        t.append(kind, text)
+    lines = _lines(t)
+    assert lines[0].startswith("→ M800") and lines[1].strip() == "DEMO"
+    from xyplotter.ui.terminal import RESULT_COLUMN
+    assert lines[2] == "◆ " + "G0 X5 Y5".ljust(RESULT_COLUMN) + " ✓ 192 ms"
+    assert lines[3] == "◆ " + "M3".ljust(RESULT_COLUMN) + " ✓"
+    assert lines[4].startswith("◆ G1 X999") and "✗ ERR 4:" in lines[4]
+    assert lines[5] == "◆ DEMO hata"
+    assert not t._anim.isActive()
 
 
 def test_terminal_abandon_pending_stops_animation(qapp):
