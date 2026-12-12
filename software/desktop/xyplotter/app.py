@@ -13,7 +13,8 @@ from PySide6.QtWidgets import QApplication
 
 from .config import default_config_path, load_config
 from .ui.main_window import MainWindow
-from .ui.theme import apply_theme
+from .ui.icons import app_icon
+from .ui.theme import apply_theme, load_mode
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -31,7 +32,8 @@ def main(argv: list[str] | None = None) -> int:
 
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("XY Plotter Kontrol")
-    apply_theme(app)
+    app.setWindowIcon(app_icon())                 # diyaloglar da aynı ikonu alsın
+    apply_theme(app, load_mode())                 # son seçilen tema ya da Windows'unki
     window = MainWindow(cfg, config_path, warnings)
     window.show()
     return app.exec()

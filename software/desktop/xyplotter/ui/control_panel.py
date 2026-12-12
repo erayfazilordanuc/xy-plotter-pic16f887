@@ -20,8 +20,8 @@ from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, Q
 from ..config import MachineConfig
 from ..controller import PlotterController
 from ..gcode import MachineState
-from .icons import icon
-from .theme import set_role
+from .icons import bind_icon
+from .theme import set_role, style_menu
 
 # (komut, ikon, etiket, ipucu). Sıra = ekrandaki sıra; ilki tam genişlikte.
 QUICK_COMMANDS = [
@@ -151,7 +151,7 @@ class ControlPanel(QWidget):
                                          ("jog_ym", "arrow-down", 0, -1, 2, 1)):
             btn = QPushButton()
             btn.setObjectName(name)
-            btn.setIcon(icon(ic, size=20))
+            bind_icon(btn, ic, 20)
             btn.setIconSize(QSize(20, 20))
             axis = "X" if dx else "Y"
             sign = "+" if dx + dy > 0 else "−"
@@ -164,12 +164,12 @@ class ControlPanel(QWidget):
 
         origin = QToolButton()
         origin.setObjectName("jog_origin")
-        origin.setIcon(icon("locate-fixed", size=20))
+        bind_icon(origin, "locate-fixed", 20)
         origin.setIconSize(QSize(20, 20))
         origin.setToolTip("Konumu tanımla (G92): taşıyıcının şu anki yerine koordinat ver")
         origin.setPopupMode(QToolButton.InstantPopup)
         origin.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        menu = QMenu(origin)
+        menu = style_menu(QMenu(origin))
         menu.addAction("Burası (0, 0)  —  G92", lambda: self.ctrl.set_position(0, 0))
         cx, cy = self.cfg.area.width_mm / 2, self.cfg.area.height_mm / 2
         menu.addAction(f"Burası alanın ortası ({cx:g}, {cy:g})  —  G92",
@@ -203,7 +203,7 @@ class ControlPanel(QWidget):
         for i, (cmd, ic, text, tip) in enumerate(QUICK_COMMANDS):
             btn = QPushButton(text)
             btn.setObjectName(f"quick_{cmd}")
-            btn.setIcon(icon(ic, size=18))
+            bind_icon(btn, ic, 18)
             btn.setIconSize(QSize(18, 18))
             btn.setToolTip(tip)
             set_role(btn, "action")

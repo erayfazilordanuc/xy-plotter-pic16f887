@@ -8,14 +8,18 @@ yüzdürme düğmesi kalabalık yapıyordu, ölçekli ekranda (Windows %125-150)
 iki kaydırma çubuğu çıkıyordu. Şimdi panel yalnızca dikeyde, gerekirse
 kayıyor. Konum sol panelde büyük gösterildiği için alttaki durum çubuğu
 kaldırıldı.
+
+Menü satırı ve bağlantı çubuğu aynı zemindedir; ikisi tek bir başlık gibi
+görünür. Menü satırının sağ üst köşesinde açık/koyu tema düğmesi var
+(Ayarlar menüsünde de, Ctrl+Shift+T).
 """
 from __future__ import annotations
 
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QUrl
-from PySide6.QtGui import QAction, QDesktopServices
-from PySide6.QtWidgets import (QComboBox, QFrame, QLabel, QMainWindow, QPushButton,
+from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
+from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QLabel, QMainWindow, QPushButton,
                                QScrollArea, QSizePolicy, QSplitter, QToolBar, QToolButton,
                                QWidget)
 
@@ -24,9 +28,10 @@ from ..config import MachineConfig
 from ..controller import LOG_SYSTEM, LOG_WARN, PlotterController
 from .about import AboutDialog
 from .control_panel import ControlPanel
-from .icons import icon
+from . import theme
+from .icons import ON_ACCENT, app_icon, bind_icon
 from .terminal import TerminalWidget
-from .theme import ACCENT, set_role
+from .theme import set_role, style_menu
 
 BAUD_RATES = [9600, 19200, 38400, 57600, 115200]
 
@@ -47,7 +52,7 @@ class MainWindow(QMainWindow):
         self.cfg = cfg
         self.config_path = config_path
         self.setWindowTitle("XY Plotter Kontrol")
-        self.setWindowIcon(icon("pen-tool", ACCENT, 64))
+        self.setWindowIcon(app_icon())
         self.resize(1200, 760)
 
         self.ctrl = PlotterController(cfg, self)
@@ -103,10 +108,14 @@ class MainWindow(QMainWindow):
 
         tb.addWidget(QLabel("Port"))
         self.port_combo = QComboBox()
-        self.port_combo.setMinimumWidth(260)
+        # Dar pencerede sağdaki durum rozeti kırpılmasın: kutu küçülebilir.
+        self.port_combo.setMinimumWidth(170)
+        self.port_combo.setMaximumWidth(300)
+        self.port_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.port_combo.setMinimumContentsLength(28)
         tb.addWidget(self.port_combo)
         refresh = QToolButton()
-        refresh.setIcon(icon("refresh-cw", size=18))
+        bind_icon(refresh, "refresh-cw", 18)
         refresh.setToolTip("Port listesini yenile")
         set_role(refresh, "icon")
         refresh.clicked.connect(self.refresh_ports)
@@ -131,7 +140,7 @@ class MainWindow(QMainWindow):
         gap2.setFixedWidth(10)
         tb.addWidget(gap2)
         self.connect_btn = QPushButton("Bağlan")
-        self.connect_btn.setMinimumWidth(130)
+        self.connect_btn.setMinimumWidth(120)
         self.connect_btn.setIconSize(QSize(18, 18))
         self.connect_btn.clicked.connect(self._toggle_connection)
         tb.addWidget(self.connect_btn)
@@ -144,27 +153,59 @@ class MainWindow(QMainWindow):
         tb.addWidget(self.state_pill)
         self.refresh_ports()
 
+    def _action(self, menu, text: str, icon_name: str, slot, shortcut=None) -> QAction:
+        act = QAction(text, self)
+        bind_icon(act, icon_name, 16)
+        if shortcut:
+            act.setShortcut(QKeySequence(shortcut))
+        act.triggered.connect(slot)
+        menu.addAction(act)
+        return act
+
     def _build_menus(self) -> None:
-        file_menu = self.menuBar().addMenu("&Dosya")
-        quit_act = QAction("Çıkış", self)
-        quit_act.triggered.connect(self.close)
-        file_menu.addAction(quit_act)
+        bar = self.menuBar()
+        file_menu = style_menu(bar.addMenu("&Dosya"))
+        self._action(file_menu, "Çıkış", "log-out", self.close, QKeySequence.Quit)
 
-        settings = self.menuBar().addMenu("&Ayarlar")
-        open_cfg = QAction("Makine ayar dosyasını aç", self)
-        open_cfg.triggered.connect(self._open_config)
-        settings.addAction(open_cfg)
-        show_dir = QAction("Ayar klasörünü göster", self)
-        show_dir.triggered.connect(self._open_config_dir)
-        settings.addAction(show_dir)
+        settings = style_menu(bar.addMenu("&Ayarlar"))
+        self._action(settings, "Makine ayar dosyasını aç", "file-cog", self._open_config)
+        self._action(settings, "Ayar klasörünü göster", "folder-open", self._open_config_dir)
+        settings.addSeparator()
+        self.theme_action = self._action(settings, "", "moon", self.toggle_theme, "Ctrl+Shift+T")
 
-        help_menu = self.menuBar().addMenu("&Yardım")
-        proto = QAction("Protokol dokümanı", self)
-        proto.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(PROTOCOL_URL)))
-        help_menu.addAction(proto)
-        about = QAction("Hakkında", self)
-        about.triggered.connect(lambda: AboutDialog(self.cfg, self).exec())
-        help_menu.addAction(about)
+        help_menu = style_menu(bar.addMenu("&Yardım"))
+        self._action(help_menu, "Protokol dokümanı", "book-open",
+                     lambda: QDesktopServices.openUrl(QUrl(PROTOCOL_URL)), "F1")
+        self._action(help_menu, "Hakkında", "info", lambda: AboutDialog(self.cfg, self).exec())
+
+        # Sağ üst köşe: tema düğmesi (ay = koyuya geç, güneş = açığa geç)
+        self.theme_btn = QToolButton()
+        self.theme_btn.setObjectName("theme_toggle")
+        self.theme_btn.setIconSize(QSize(18, 18))
+        self.theme_btn.setCursor(Qt.PointingHandCursor)
+        set_role(self.theme_btn, "icon")
+        self.theme_btn.clicked.connect(self.toggle_theme)
+        bar.setCornerWidget(self.theme_btn, Qt.TopRightCorner)
+        self._show_theme()
+
+    # ------------------------------------------------------------ tema
+    def toggle_theme(self) -> None:
+        new = theme.LIGHT if theme.current_name() == theme.DARK else theme.DARK
+        theme.apply_theme(QApplication.instance(), new)
+        theme.save_mode(new)
+        self._show_theme()
+
+    def _show_theme(self) -> None:
+        dark = theme.current_name() == theme.DARK
+        text = "Açık temaya geç" if dark else "Koyu temaya geç"
+        bind_icon(self.theme_btn, "sun" if dark else "moon", 18)
+        self.theme_btn.setToolTip(f"{text}  (Ctrl+Shift+T)")
+        self.theme_action.setText(text)
+        bind_icon(self.theme_action, "sun" if dark else "moon", 16)
+
+    def showEvent(self, event) -> None:  # noqa: N802 (Qt adı)
+        super().showEvent(event)
+        theme.set_title_bar_dark(self, theme.current_name() == theme.DARK)
 
     # ------------------------------------------------------------ olaylar
     def refresh_ports(self) -> None:
@@ -188,12 +229,13 @@ class MainWindow(QMainWindow):
         self._conn_info = info
         if connected:
             self.connect_btn.setText("Bağlantıyı kes")
-            self.connect_btn.setIcon(icon("unplug", size=18))
+            bind_icon(self.connect_btn, "unplug", 18)
             set_role(self.connect_btn, "")
         else:
             # Bağlı değilken "Bağlan" öne çıkar (sayfadaki tek mavi buton).
             self.connect_btn.setText("Bağlan")
-            self.connect_btn.setIcon(icon("plug", "#ffffff", 18))
+            bind_icon(self.connect_btn, "plug", 18, ON_ACCENT)
+            self.terminal.abandon_pending()          # cevap artık gelmeyecek
             set_role(self.connect_btn, "primary")
         self.port_combo.setEnabled(not connected)
         self.baud_combo.setEnabled(not connected)
