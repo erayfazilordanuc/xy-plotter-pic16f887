@@ -186,3 +186,31 @@ def test_terminal_mode_switch_rerenders(qapp):
     assert len(_lines(t)) == 1
     t.clear()
     assert t.plain_text() == ""
+
+
+def test_connect_survives_arduino_style_reset(qapp):
+    # Uno gibi port açılınca resetlenen kart: ilk M114'ü kaçırır, açılış
+    # mesajını basar. Uygulama M114'ü tekrar göndermeli, zaman aşımı olmamalı.
+    from xyplotter.controller import PlotterController
+
+    class LossyTransport(MockTransport):
+        """İlk satırı yutar (bootloader), sonra açılış mesajı basar."""
+        def __init__(self):
+            super().__init__(MockDevice(), threaded=False, banner_on_open=False)
+            self.swallowed = False
+
+        def write(self, data: bytes) -> None:
+            if not self.swallowed:
+                self.swallowed = True
+                self.device.power_on()             # reset: açılış mesajı basılır
+                return
+            super().write(data)
+
+    c = PlotterController(MachineConfig())
+    logs = []
+    c.log.connect(lambda k, t: logs.append((k, t)))
+    c.connect_to(MOCK_PORT_NAME, transport=LossyTransport())
+    assert any("tekrar gönderildi" in t for _, t in logs)
+    assert not c._syncing                        # M114 cevabı geldi
+    assert c.streamer.state.value == "hazır"
+    c.disconnect()

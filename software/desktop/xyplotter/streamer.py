@@ -80,7 +80,7 @@ class Item:
 
 @dataclass
 class JobResult:
-    status: str                          # "done" | "stopped" | "error" | "timeout" | "disconnected"
+    status: str                          # "done" | "stopped" | "error" | "timeout" | "disconnected" | "reset"
     done: int                            # cevabı alınan iş satırı sayısı
     total: int
     item: Optional[Item] = None          # hatayı veren satır
@@ -212,6 +212,44 @@ class Streamer:
         # M5 elle gönderilenlerin de önüne geçer: kalem bir an önce kalksın.
         self._manual.appendleft(Item(line=self.STOP_LINE, source=Source.STOP))
         self._pump()
+
+    #: Kart yeniden başlarsa kaybolan satırı tekrar göndermek güvenli olan
+    #: komutlar: makinenin konumunu ya da kalemi değiştirmeyen sorgular.
+    #: Hareket komutları eski konuma göre hesaplandığı için tekrar gönderilmez.
+    SAFE_TO_RESEND = ("M114", "M119")
+
+    def device_restarted(self) -> tuple[str, Optional[Item]]:
+        """Kart yeniden başladı (açılış mesajı geldi). Ne olduğunu döndürür.
+
+        Neden: Arduino Uno port açılınca kendini resetler (USB'nin DTR hattı);
+        PIC'te de reset butonu ya da besleme düşmesi aynı şeyi yapar. Reset
+        anında hatta olan satır firmware'e ulaşmamış olabilir; beklemek yalnızca
+        zaman aşımı üretir.
+          "resent"      : satırın echo'su gelmemişti ve sorgu komutuydu ->
+                          firmware görmedi, aynı satır yeniden gönderildi.
+          "interrupted" : satır yarıda kaldı ya da hareket komutuydu; düşürüldü.
+                          Bekleyen elle komutlar da silindi (eski konuma göre
+                          hesaplanmışlardı). İş varsa "reset" ile bitti.
+          "idle"        : hatta bir şey yoktu.
+        """
+        item = self._inflight
+        echo_seen = self._exchange.echo_seen if self._exchange is not None else False
+        if (item is not None and not echo_seen and not self._job_active
+                and item.line in self.SAFE_TO_RESEND):
+            self._inflight = None
+            self._exchange = None
+            self._send(item)
+            return "resent", item
+        if item is None and not self._job_active and not self._manual:
+            return "idle", None
+        self._inflight = None
+        self._exchange = None
+        self._manual.clear()
+        if self._job_active:
+            self._end_job_with("reset", item, None)
+        else:
+            self._update_state()
+        return "interrupted", item
 
     def clear_error(self) -> None:
         self._error = False

@@ -17,6 +17,7 @@ Arayüz yalnızca bu sınıfın metotlarını çağırır ve sinyallerini dinler
 """
 from __future__ import annotations
 
+import time
 from dataclasses import replace
 from typing import Optional
 
@@ -35,6 +36,7 @@ LOG_SENT, LOG_ECHO, LOG_INFO, LOG_OK, LOG_ERR = "sent", "echo", "info", "ok", "e
 LOG_DEVICE, LOG_SYSTEM, LOG_WARN, LOG_ERROR = "device", "system", "warn", "error"
 
 POLL_MS = 100            # zaman aşımı kontrol aralığı
+BOOT_GRACE_S = 3.0       # bağlanınca kartın açılması için tanınan süre (Arduino Uno resetlenir)
 
 
 class PlotterController(QObject):
@@ -63,6 +65,7 @@ class PlotterController(QObject):
         self.planned = self.confirmed
         self.firmware_version: Optional[str] = None
         self._syncing = False                 # bağlanınca M114 cevabı bekleniyor
+        self._boot_grace_until = 0.0          # bu ana kadar zaman aşımına açılış payı eklenir
         self._last_device_cmd: Optional[str] = None   # buton komutunu izlemek için
 
         self._bytes_from_port.connect(self._on_bytes)
@@ -119,7 +122,11 @@ class PlotterController(QObject):
         self.log.emit(LOG_SYSTEM, f"Bağlandı: {transport.name}")
         self.connection_changed.emit(True, transport.name)
         # Firmware'in bildiği konumu öğren. Port açmak PIC'i resetlemediği için
-        # firmware daha önceki bir konumda olabilir.
+        # firmware daha önceki bir konumda olabilir. Arduino Uno ise port açılınca
+        # resetlenir: açılış ~1-2 s sürer. Bu süre içinde gönderilen satır
+        # kaybolur; açılış mesajı gelince yeniden gönderilir (_on_unsolicited).
+        # Zaman aşımı da bu süre kadar uzatılır, yoksa mesajdan önce dolabilir.
+        self._boot_grace_until = time.monotonic() + BOOT_GRACE_S
         self._syncing = True
         self._submit("M114")
         self.machine_changed.emit(self.confirmed)
@@ -226,6 +233,7 @@ class PlotterController(QObject):
         except GCodeSyntaxError:
             cmd = None
         est = command_time(cmd, self.confirmed, self.cfg, worst_case=True) if cmd else 0.0
+        est += max(0.0, self._boot_grace_until - time.monotonic())   # bağlanırken açılış payı
         # Hatta: giden satır + echo + bilgi satırları ve sonuç için ~40 karakter.
         line_s = serial_time(2 * (len(line) + 2) + 40, self.cfg.serial.baud)
         return est * self.cfg.stream.timeout_factor + self.cfg.stream.timeout_margin_s + line_s
@@ -293,6 +301,14 @@ class PlotterController(QObject):
             if version != "B12":
                 self.log.emit(LOG_WARN, f"Uygulama firmware B12 için yazıldı, bu kart {version}")
             self.machine_changed.emit(self.confirmed)
+            what, item = self.streamer.device_restarted()
+            if what == "resent":
+                self.log.emit(LOG_SYSTEM, f"Kart yeniden başladığı için {item.line} tekrar gönderildi")
+            elif what == "interrupted" and item is not None:
+                self.log.emit(LOG_WARN, f"Kart yeniden başladı; {item.line} yarıda kaldı ya da "
+                              "hiç çalışmadı. Bekleyen komutlar silindi.")
+            elif what == "interrupted":
+                self.log.emit(LOG_WARN, "Kart yeniden başladı; bekleyen komutlar silindi.")
             return
         self.log.emit(LOG_DEVICE, rx)
         # Karttaki buton komutlarını izle: "G28" / "M3" / "M5" satırı, ardından "ok".

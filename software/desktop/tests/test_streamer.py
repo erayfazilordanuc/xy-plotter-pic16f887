@@ -215,3 +215,44 @@ def test_long_job_on_sync_transport_no_recursion():
     s.start_job(lines)
     assert rec.finished[-1].status == "done"
     assert rec.sent == lines
+
+
+# ------------------------------------------------- kart yeniden başlarsa
+def test_restart_before_echo_resends_query():
+    # Arduino Uno port açılınca resetlenir: M114 firmware'e ulaşmadan kaybolur,
+    # ardından açılış mesajı gelir. Satır yeniden gönderilmeli.
+    s, rec, _, written = make_manual()
+    s.submit("M114")
+    s.feed_line("XY Plotter B12 hazir")          # echo'dan önce: yabancı satır
+    what, item = s.device_restarted()
+    assert what == "resent" and item.line == "M114"
+    assert written == [b"M114\r", b"M114\r"]
+    for rx in ("M114", "X:0.00 Y:0.00", "ok"):
+        s.feed_line(rx)
+    assert rec.replies[-1][1].ok and s.state is State.IDLE
+
+
+def test_restart_does_not_resend_motion():
+    # Hareket eski konuma göre hesaplanmıştı; resetten sonra tekrar gönderilmez.
+    s, rec, _, written = make_manual()
+    s.submit("G1 X10 Y10")
+    s.submit("M3")
+    what, item = s.device_restarted()
+    assert what == "interrupted" and item.line == "G1 X10 Y10"
+    assert written == [b"G1 X10 Y10\r"]          # M3 de silindi
+    assert s.state is State.IDLE and s.pending_manual == 0
+
+
+def test_restart_during_job_ends_job():
+    s, rec, _, written = make_manual()
+    s.start_job(["G0 X10 Y10", "G1 X20 Y20"])
+    s.feed_line("G0 X10 Y10")                    # echo geldi, firmware çalıştırıyordu
+    what, _ = s.device_restarted()
+    assert what == "interrupted"
+    assert rec.finished[-1].status == "reset"
+    assert s.state is State.ERROR
+
+
+def test_restart_when_idle():
+    s, _, _, _ = make_manual()
+    assert s.device_restarted() == ("idle", None)
