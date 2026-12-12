@@ -9,12 +9,22 @@ import argparse
 import sys
 from pathlib import Path
 
+from PySide6.QtCore import QLibraryInfo, QTranslator
 from PySide6.QtWidgets import QApplication
 
 from .config import default_config_path, load_config
 from .ui.main_window import MainWindow
 from .ui.icons import app_icon
 from .ui.theme import apply_theme, load_mode
+
+
+def install_turkish(app: QApplication) -> bool:
+    """Qt'nin kendi yazıları (Evet/Hayır, Kopyala/Yapıştır menüsü) Türkçe olsun.
+    Çeviri dosyası PySide6 ile geliyor; bulunamazsa yazılar İngilizce kalır."""
+    tr = QTranslator(app)
+    if not tr.load("qtbase_tr", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        return False
+    return app.installTranslator(tr)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
 
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("XY Plotter Kontrol")
+    install_turkish(app)
     app.setWindowIcon(app_icon())                 # diyaloglar da aynı ikonu alsın
     apply_theme(app, load_mode())                 # son seçilen tema ya da Windows'unki
     window = MainWindow(cfg, config_path, warnings)

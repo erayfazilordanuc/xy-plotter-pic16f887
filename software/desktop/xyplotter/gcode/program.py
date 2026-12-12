@@ -93,6 +93,10 @@ class Program:
     bbox: Optional[tuple[float, float, float, float]] = None  # hareketlerin kapladığı alan
     draw_mm: float = 0.0                                   # kalem aşağıdayken gidilen yol
     homes_first: bool = False    # ilk hareketten önce G28 ya da G92 var mı
+    #: Konum bilinmeden yapılacak G28'lerin satır indeksleri. Süreleri taşıyıcının
+    #: o anki yerine bağlı; times içinde en kötü durum (~94 s) yazar, ama toplam
+    #: tahmine katılmaz (yoksa 35 saniyelik dosya "2 dk" görünüyor).
+    uncertain: list[int] = field(default_factory=list)
 
     @property
     def errors(self) -> list[Issue]:
@@ -114,11 +118,16 @@ class Program:
 
     @property
     def total_time(self) -> float:
-        return sum(self.times)
+        """Tahmini süre, süresi bilinemeyen G28 hariç."""
+        return self.time_before(len(self.times))
 
     def time_before(self, index: int) -> float:
-        """index. satıra kadar (o hariç) tahmini süre."""
-        return sum(self.times[:index])
+        """index. satıra kadar (o hariç) tahmini süre (bilinemeyen G28 hariç)."""
+        return sum(self.times[:index]) - sum(self.times[i] for i in self.uncertain if i < index)
+
+    def describe_total(self) -> str:
+        """Örnek: "35 s", konum bilinmiyorsa "33 s + G28"."""
+        return describe_time(self.total_time) + (" + G28" if self.uncertain else "")
 
 
 class _Builder:
@@ -177,6 +186,8 @@ class _Builder:
                     self.p.draw_mm += arc_length(out, before, self.cfg)
                 else:
                     self.p.draw_mm += math.hypot(after.x - before.x, after.y - before.y)
+        if cmd.name == "G28" and not before.position_known:
+            self.p.uncertain.append(len(self.p.lines))
         self.p.lines.append(text)
         self.p.source_lines.append(line_no)
         self.p.states.append(before)

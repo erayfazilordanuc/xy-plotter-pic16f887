@@ -258,7 +258,7 @@ class PlotterController(QObject):
         self.job = program
         self._job_started_at = time.monotonic()
         self.log.emit(LOG_SYSTEM, f"Gönderim başladı: {program.name or 'dosya'} — "
-                      f"{len(program.lines)} satır, tahmini {describe_time(program.total_time)}")
+                      f"{len(program.lines)} satır, tahmini {program.describe_total()}")
         self.job_started.emit(program)
         self.streamer.start_job(program.lines)
         return True
