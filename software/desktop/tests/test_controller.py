@@ -140,7 +140,7 @@ def test_terminal_simple_mode_one_line_per_command(qapp):
     from xyplotter import controller as c
     t = _term(qapp)
     t.append(c.LOG_SENT, "G1 X10 Y0 F1500")
-    assert _lines(t)[-1].endswith("…")                 # cevap beklenirken görünür
+    assert _lines(t)[-1].endswith(".")                 # cevap beklenirken nokta animasyonu
     for kind, text in ((c.LOG_ECHO, "G1 X10 Y0 F1500"), (c.LOG_INFO, "T=436 ms"), (c.LOG_OK, "ok")):
         t.append(kind, text)
     assert _lines(t) == ["→ G1 X10 Y0 F1500      ✓ 436 ms"]
@@ -186,6 +186,93 @@ def test_terminal_mode_switch_rerenders(qapp):
     assert len(_lines(t)) == 1
     t.clear()
     assert t.plain_text() == ""
+
+
+def test_terminal_waiting_dots_animate_and_show_elapsed(qapp):
+    from xyplotter import controller as c
+    t = _term(qapp)
+    t.append(c.LOG_SENT, "G28")
+    assert t._anim.isActive()
+    frames = []
+    for _ in range(4):
+        frames.append(_lines(t)[-1].split("G28")[1].strip())
+        t._animate()
+    assert frames == [".", "..", "...", ".."]          # . .. ... .. gidip gelir
+    t._pending.sent_at -= 12                          # 12 s önce gönderilmiş gibi
+    t._animate()
+    assert _lines(t)[-1].endswith("12 s")
+    t.append(c.LOG_OK, "ok")
+    assert not t._anim.isActive() and _lines(t) == ["→ G28                  ✓"]
+
+
+def test_terminal_abandon_pending_stops_animation(qapp):
+    from xyplotter import controller as c
+    t = _term(qapp)
+    t.append(c.LOG_SENT, "G28")
+    t.abandon_pending()
+    assert not t._anim.isActive() and _lines(t)[-1].endswith("…")
+    t._rerender()                                     # yeniden çizilince de bekliyor görünmez
+    assert not t._anim.isActive() and _lines(t)[-1].endswith("…")
+
+
+def test_terminal_collapses_repeated_warnings(qapp):
+    from xyplotter import controller as c
+    t = _term(qapp)
+    for _ in range(4):
+        t.append(c.LOG_WARN, "Çalışma alanının kenarındasınız")
+    t.append(c.LOG_WARN, "başka")
+    assert _lines(t) == ["! Çalışma alanının kenarındasınız  (×4)", "! başka"]
+
+
+def test_terminal_single_spaces_stay_breakable(qapp):
+    # Tek boşluklar bölünmez boşluğa çevrilmemeli; yoksa satır kelime ortasından kırılır.
+    from xyplotter.ui.terminal import _span
+    html = _span("! X 0–420, Y 0–360 mm)", "#000")
+    assert "X 0–420, Y 0–360 mm)" in html
+    assert _span("    girinti", "#000").count("&nbsp;") == 4
+
+
+def test_jog_refused_while_homing(ctrl):
+    ctrl.mock.device.mute_results = True              # G28 cevabı gelmesin: sürüyor say
+    ctrl.send_line("G28")
+    assert not ctrl.jog(10, 0)
+    assert any("G28" in t and "sürüyor" in t for t in kinds(ctrl, LOG_WARN))
+
+
+def test_jog_queue_is_limited(ctrl):
+    ctrl.set_position(100, 100)
+    ctrl.mock.device.mute_results = True              # hareketler bitmesin
+    assert ctrl.jog(10, 0)                            # çalışıyor
+    assert ctrl.jog(10, 0)                            # sırada bekliyor
+    assert not ctrl.jog(10, 0)                        # fazlası birikmez
+    assert any("sıraya" in t for t in kinds(ctrl, LOG_WARN))
+
+
+def test_dark_theme_switch_repaints(qapp, monkeypatch):
+    from PySide6.QtWidgets import QToolButton
+    from xyplotter.ui import theme
+    from xyplotter.ui.icons import bind_icon
+    from xyplotter.ui.main_window import MainWindow
+    saved = []
+    monkeypatch.setattr(theme, "save_mode", saved.append)   # kullanıcının ayarına yazma
+    theme.apply_theme(qapp, theme.LIGHT)
+    btn = QToolButton()
+    bind_icon(btn, "house", 18)
+    before = btn.icon().cacheKey()
+    w = MainWindow(MachineConfig())
+    assert w.theme_action.text() == "Koyu temaya geç"
+    w.toggle_theme()
+    try:
+        assert theme.current_name() == theme.DARK and saved == [theme.DARK]
+        assert theme.PALETTES[theme.DARK].bg in qapp.styleSheet()
+        assert btn.icon().cacheKey() != before        # ikon yeni renkle boyandı
+        assert w.theme_action.text() == "Açık temaya geç"
+        w.terminal.append("warn", "deneme")             # terminal koyu renklerle çizer
+        assert w.terminal.plain_text().endswith("! deneme")
+    finally:
+        w.toggle_theme()
+        w.close()
+    assert theme.current_name() == theme.LIGHT
 
 
 def test_connect_survives_arduino_style_reset(qapp):

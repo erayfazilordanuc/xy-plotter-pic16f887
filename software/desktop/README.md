@@ -21,6 +21,10 @@ tanımlı (firmware sürümü **B12**).
 
 ![Ana pencere: sanal cihaza bağlı, G28 ve jog sonrası](docs/screenshots/stage1-main.png)
 
+Koyu tema:
+
+![Ana pencere, koyu tema](docs/screenshots/stage1-main-dark.png)
+
 ## Kurulum
 
 Gerekenler: Windows 10/11, Python 3.11–3.13 (vpype 3.14'ü desteklemiyor).
@@ -50,8 +54,12 @@ bir dosya kullanmak için: `python -m xyplotter --config yol\machine.toml`.
 ## Kullanım (aşama 1)
 
 Ekran üç bölümden oluşuyor: üstte bağlantı çubuğu, solda kontrol paneli,
-sağda terminal. Sağ üstteki rozet makinenin durumunu gösterir: Bağlı değil,
+sağda terminal. Sağdaki rozet makinenin durumunu gösterir: Bağlı değil,
 Hazır, Çalışıyor, Duraklatıldı, Hata.
+
+**Açık / koyu tema:** menü satırının sağ üst köşesindeki ay / güneş ikonu,
+**Ayarlar** menüsü ya da `Ctrl+Shift+T`. Seçim hatırlanır; hiç seçilmediyse
+Windows'un açık/koyu ayarına uyulur.
 
 1. **Bağlantı:** **Port** listesinden plotterın COM portunu seçin. Port
    görünmüyorsa yanındaki yenile ikonuna basın. Baud 9600 kalmalı. Ardından
@@ -65,6 +73,9 @@ Hazır, Çalışıyor, Duraklatıldı, Hata.
    - Adım boyunu çiplerden seçin (0,1 / 1 / 10 / 50 mm), sonra yön oklarına basın.
    - Ortadaki hedef ikonu **Konumu tanımla** menüsünü açar (G92).
    - Hedef çalışma alanının dışına düşerse kenara kırpılır.
+   - Hareket sürerken en fazla bir jog sıraya girer, fazlası uyarıyla
+     reddedilir; G28 sürerken jog yapılamaz. Böylece uzun bir komut sırasında
+     basılan düğmeler birikip sonradan arka arkaya çalışmaz.
    - Açılışta konum bilinmez ve firmware o noktayı (0, 0) sayar. Bu yüzden önce
      **Sıfırla** (G28) yapın ya da konumu tanımlayın. Yoksa eksi yöne
      gidilemez (firmware ERR 4 verir).
@@ -77,7 +88,7 @@ Hazır, Çalışıyor, Duraklatıldı, Hata.
 
    | Görünüm | Ne gösterir |
    |---|---|
-   | Sade (varsayılan) | Her komut tek satır: `→ G1 X10 Y0 F1500   ✓ 436 ms`. Cevap beklenirken `…`, hata olursa kırmızı `✗ ERR 4: Çalışma alanı dışında`. Bilgi satırları (M114, M119) altında girintili. |
+   | Sade (varsayılan) | Her komut tek satır: `→ G1 X10 Y0 F1500   ✓ 436 ms`. Cevap beklenirken yanında noktalar gidip gelir (`. .. ... ..`), 1 s'yi geçen komutlarda geçen süre de yazar (G28 ~30 s sürebilir). Hata olursa kırmızı `✗ ERR 4: Çalışma alanı dışında`. Bilgi satırları (M114, M119) altında girintili. |
    | Ayrıntılı | Cihazdan gelen her satır ayrı ve renkli: mavi gönderilen, yeşil `ok`, kırmızı `ERR`, camgöbeği bilgi, mor (◆) karttan kendiliğinden gelen satır, turuncu uyarı. |
    | Ham | Ayrıntılı + firmware'in karakter karakter geri yansıttığı echo (hata ayıklamak için). |
 

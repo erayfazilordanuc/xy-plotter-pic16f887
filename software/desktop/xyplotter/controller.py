@@ -37,6 +37,10 @@ LOG_DEVICE, LOG_SYSTEM, LOG_WARN, LOG_ERROR = "device", "system", "warn", "error
 
 POLL_MS = 100            # zaman aşımı kontrol aralığı
 BOOT_GRACE_S = 3.0       # bağlanınca kartın açılması için tanınan süre (Arduino Uno resetlenir)
+# Elle harekette kuyruk sınırı: çalışan komut + en fazla bu kadar bekleyen.
+# Sınırsız olunca uzun bir komut (G28 ~30 s) sürerken basılan her jog birikiyor,
+# komut bitince hepsi arka arkaya çalışıyordu: makine "gecikmeli" görünüyordu.
+JOG_QUEUE_MAX = 1
 
 
 class PlotterController(QObject):
@@ -179,6 +183,13 @@ class PlotterController(QObject):
             return False
         if self._syncing:
             self.log.emit(LOG_WARN, "Konum okunuyor, biraz bekleyin")
+            return False
+        busy = self.streamer.inflight
+        if busy is not None and busy.line.strip().upper().startswith("G28"):
+            self.log.emit(LOG_WARN, "Sıfırlama (G28) sürüyor; bitince tekrar deneyin")
+            return False
+        if self.streamer.pending_manual > JOG_QUEUE_MAX:
+            self.log.emit(LOG_WARN, "Önceki hareket bitmedi; en fazla bir hareket sıraya girer")
             return False
         base = self.planned
         w, h = self.cfg.area.width_mm, self.cfg.area.height_mm
