@@ -9,6 +9,10 @@ Bulunan değerler (servo darbeleri, motor yönü, sıfırlama mesafesi) doğruda
 firmware'ine (`firmware_css/inc/config.h`) taşınır. Bu yüzden sabitler PIC ile
 aynı tutuldu.
 
+Bu firmware yalnızca donanımı tek tek denemek içindir; masaüstü uygulamasıyla
+konuşmaz. Uygulamayı Uno ile denemek için `../arduino_plotter` yüklenir (PIC'le
+aynı protokol). Hangisi ne zaman: [`../README.md`](../README.md).
+
 ## Neden tek firmware + terminal komutları?
 
 Üç yol vardı:
@@ -26,7 +30,7 @@ seferinde kart yüklemek zaman kaybı. Kod da test grubuna göre ayrı dosyalard
 ```
 arduino_test/
 ├── platformio.ini
-├── include/config.h      pinler ve sabitler (PIC ile aynı değerler)
+├── include/config.h      teste özel hızlar (pinler: ../arduino_common/include/board.h)
 └── src/
     ├── main.cpp          komut tablosu, ana döngü
     ├── cli.cpp/.h        satır okuma, sayı okuma
@@ -38,9 +42,10 @@ arduino_test/
 
 ## Bağlantı
 
-Pinler `include/config.h` dosyasının başında. Varsayılanlar CNC Shield V3
-düzeniyle aynı. Breadboard'da da bu pinlerle bağlarsan hiçbir şey
-değiştirmen gerekmez. Başka pin kullanırsan yalnızca o satırları değiştir.
+Pinler `../arduino_common/include/board.h` dosyasında; `arduino_plotter` de
+aynı dosyayı kullanır, yani kablolama iki firmware için aynı. Varsayılanlar CNC
+Shield V3 düzeniyle aynı. Breadboard'da da bu pinlerle bağlarsan hiçbir şey
+değiştirmen gerekmez. Başka pin kullanırsan yalnızca `board.h`'yi değiştir.
 
 | İşlev | Uno pini | Nereye |
 |---|---|---|
@@ -50,6 +55,7 @@ değiştirmen gerekmez. Başka pin kullanırsan yalnızca o satırları değişt
 | X limit anahtarı | D9 | Anahtarın bir ucu D9, öbürü GND |
 | Y limit anahtarı | D10 | Anahtarın bir ucu D10, öbürü GND |
 | Servo sinyali (turuncu kablo) | D11 | SG90 sinyal |
+| BTN1 / BTN2 (isteğe bağlı) | A0 / A1 | Buton, öbür ucu GND. Yalnızca `arduino_plotter` kullanır |
 
 ### Breadboard'da A4988 bağlantısı (her sürücü için)
 
@@ -76,8 +82,9 @@ değiştirmen gerekmez. Başka pin kullanırsan yalnızca o satırları değişt
   oluşan gerilim sıçraması A4988'i yakabilir.
 - **Bobin çiftleri:** motorun 4 kablosundan aynı bobine ait olanlar arasında
   multimetre birkaç ohm gösterir. Bir çifti 1A/1B'ye, öbürünü 2A/2B'ye bağla.
-  Motor ters dönerse bir bobinin iki ucunu yer değiştir ya da `config.h`'deki
-  `X_DIR_PLUS_LEVEL` / `Y_DIR_PLUS_LEVEL` değerini değiştir.
+  Motor ters dönerse bir bobinin iki ucunu yer değiştir. (`board.h`'deki
+  `X_DIR_PLUS_LEVEL` / `Y_DIR_PLUS_LEVEL` de çevrilebilir ama PIC firmware'i
+  "+ yön = DIR yüksek" varsayar; PIC'e geçince yine ters gider.)
 - **Akım ayarı (Vref):** `Vref = motor akımı × 8 × Rsense`. Rsense, karttaki
   küçük dirençlerin üzerinde yazar: "R100" = 0,1 Ω, "R068" = 0,068 Ω.
   Örneğin 1 A ve R100 için Vref = 0,8 V. Vref, potansiyometrenin metal kısmı
@@ -89,7 +96,7 @@ değiştirmen gerekmez. Başka pin kullanırsan yalnızca o satırları değişt
 ### Limit anahtarları ve servo
 
 - **Limit anahtarı (NO):** COM ucu GND'ye, NO ucu pine. Basılı değilken pin
-  dahili pull-up ile HIGH, basılıyken LOW. NC kullanırsan `config.h`'deki
+  dahili pull-up ile HIGH, basılıyken LOW. NC kullanırsan `board.h`'deki
   `LIMIT_PRESSED_LEVEL` değerini `HIGH` yap.
 - **Servo beslemesi:** SG90'ın kırmızı kablosunu Uno'nun 5V'una değil, ayrı
   bir 5V kaynağa bağla (kahverengi = GND, ortak). Servo hareket ederken
@@ -157,7 +164,7 @@ Kayma varsa: hızı düşür, Vref'i kontrol et, kayışı ger.
 | `pensweep 20` | 20 kez indir/kaldır: her seferinde değmeli ve kalkmalı |
 
 Bulduğun değerleri PIC'te `config.h` dosyasındaki `SERVO_UP_US` ve
-`SERVO_DOWN_US`'a, bu projede de `include/config.h`'ye yaz. PIC firmware'i
+`SERVO_DOWN_US`'a, Arduino tarafında da `../arduino_common/include/board.h`'ye yaz. PIC firmware'i
 yalnızca 1000–2000 us üretebilir.
 
 ### 5. Limit anahtarları
