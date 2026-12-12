@@ -186,6 +186,13 @@ class TerminalWidget(QWidget):
         self.view.setUndoRedoEnabled(False)
         self.view.setFrameShape(QFrame.NoFrame)
         cl.addWidget(self.view, 1)
+        # En alttayken alta yapışık kal: dosya kartı büyüyüp terminal
+        # kısaldığında son satırlar görünmez olmasın. Kullanıcı yukarı
+        # kaydırdıysa yerinde bırak.
+        bar = self.view.verticalScrollBar()
+        self._stick = True
+        bar.valueChanged.connect(lambda v: setattr(self, "_stick", v >= bar.maximum() - 2))
+        bar.rangeChanged.connect(lambda _lo, hi: bar.setValue(hi) if self._stick else None)
 
         # --- komut satırı
         self.input = HistoryLineEdit()
