@@ -145,6 +145,18 @@ def test_plane_transform_matches_point_projection(top):
     assert cam.project((0, 360, 0))[1] < cam.project((0, 0, 0))[1]  # Y yukarı/ileri
 
 
+@pytest.mark.parametrize("size", [(540, 240), (560, 420)])
+def test_machine_stays_in_view_from_every_angle(size):
+    cam = Camera(CFG)
+    cam.resize(*size)
+    for az in range(-180, 180, 30):
+        cam.reset()
+        cam.orbit(az, 0)
+        for x, y, z in ((-40, -96, 96), (460, -96, 60), (0, 386, 70), (420, 386, 70)):
+            px, py, _ = cam.project((x, y, z))
+            assert 0 <= px <= size[0] and 0 <= py <= size[1], (az, x, y)
+
+
 # ---------------------------------------------------------------- kart
 @pytest.fixture(scope="module")
 def qapp():

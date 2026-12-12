@@ -67,7 +67,7 @@ class Camera:
         self.az = (self.az + daz + 180) % 360 - 180
         self.el = min(max(self.el + del_, EL_MIN), EL_MAX)
         self.touched = True
-        self._update()
+        self.fit()                    # hangi açıdan bakılırsa bakılsın makine pencereye sığsın
 
     def zoom_by(self, factor: float) -> None:
         self.zoom = min(max(self.zoom * factor, ZOOM_MIN), ZOOM_MAX)
