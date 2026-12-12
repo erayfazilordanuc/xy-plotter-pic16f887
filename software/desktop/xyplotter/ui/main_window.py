@@ -65,7 +65,19 @@ class AdaptiveSplitter(QSplitter):
         if want != now:
             self.setOrientation(want)
             self.share()
+            self.updateGeometry()                # en küçük boyut düzene göre değişir
         super().resizeEvent(event)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 (Qt adı)
+        """Yan yanayken genişliklerin toplamını isteseydik pencere bir kez
+        genişleyince daraltılamaz, alt alta düzene dönülemezdi."""
+        hints = [w.minimumSizeHint().expandedTo(w.minimumSize())
+                 for w in (self.widget(i) for i in range(self.count())) if not w.isHidden()]
+        if not hints:
+            return super().minimumSizeHint()
+        heights = [h.height() for h in hints]
+        beside = self.width() >= self.MIN_WIDE
+        return QSize(max(h.width() for h in hints), max(heights) if beside else sum(heights))
 
     def share(self) -> None:
         """Yeri paylaştır; görünüme biraz daha fazla."""

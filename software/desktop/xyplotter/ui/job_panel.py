@@ -37,7 +37,7 @@ from .theme import set_role
 
 FILE_FILTER = "G-code (*.gcode *.nc *.ngc *.gc *.g *.txt);;Tüm dosyalar (*)"
 MAX_ISSUES_SHOWN = 200          # çok bozuk dosyada liste binlerce satır olmasın
-ISSUE_ROWS_VISIBLE = 5          # liste en çok bu kadar satır boyu; fazlası kaydırılır
+ISSUE_ROWS_VISIBLE = 3          # liste en çok bu kadar satır boyu; fazlası kaydırılır
 EXAMPLES_DIR = Path(__file__).resolve().parents[2] / "examples"
 
 
@@ -381,6 +381,7 @@ class JobPanel(QWidget):
         self.progress.setRange(0, max(1, len(program.lines)))
         self.progress.setValue(0)
         self.progress.show()
+        self.issues.hide()                 # gönderilirken yer 3B görünüm ve terminalin
         self.lbl_result.setText("")
         self._tick.start()
         self._update_progress_text()
@@ -458,5 +459,6 @@ class JobPanel(QWidget):
         self._result_tone = color
         self._color_result()
         self._set_progress_text(f"{result.done} / {result.total} satır  ·  {_clock(elapsed)}")
+        self.issues.setVisible(self.issues.count() > 0)
         self._update_buttons()
         self._fit_later()

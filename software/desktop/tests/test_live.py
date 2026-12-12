@@ -260,7 +260,7 @@ def test_view_sits_beside_the_terminal_only_when_there_is_room(qapp, monkeypatch
         for _ in range(4):
             qapp.processEvents()
         assert w.lower.orientation() == want, size
-        assert w.live_panel.canvas.height() >= 150 and w.terminal.view.height() > 40
+        assert w.live_panel.canvas.height() >= 100 and w.terminal.view.height() > 40
     w.close()
 
 

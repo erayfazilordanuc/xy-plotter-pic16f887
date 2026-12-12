@@ -78,7 +78,7 @@ class LiveCanvas(QWidget):
         super().__init__(parent)
         self.cfg = cfg
         self.cam = Camera(cfg)
-        self.setMinimumSize(260, 150)
+        self.setMinimumSize(260, 100)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setCursor(Qt.OpenHandCursor)
         self.draw_plan, self.travel_plan, self.bad_plan = Ink(), Ink(), Ink()
@@ -219,8 +219,9 @@ class LiveCanvas(QWidget):
         # Ölçek yazıları (kağıdın arka ve sol kenarı: öndeki çubuklar örtmesin)
         p.setFont(QFont("Segoe UI", 8))
         p.setPen(QColor(c.muted))
+        every = 100 if 100 * cam.scale() > 60 else 300     # küçükken üst üste binmesin
         for axis, length in (("X", w), ("Y", h)):
-            for k in range(0, int(length) + 1, 100):
+            for k in range(0, int(length) + 1, every):
                 at = flat.map(QPointF(k, h + 18) if axis == "X" else QPointF(-24, k))
                 p.drawText(QRectF(at.x() - 30, at.y() - 9, 60, 18), Qt.AlignCenter, f"{axis} {k}")
         # Plan
