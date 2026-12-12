@@ -44,9 +44,12 @@ _CHECKSUM = re.compile(r"\*\d+\s*$")
 
 
 def strip_comment(line: str) -> str:
-    """Yorumları ve checksum'ı sil, kenar boşluklarını kırp."""
-    line = line.split(";", 1)[0]
+    """Yorumları ve checksum'ı sil, kenar boşluklarını kırp.
+
+    Parantez yorumları önce silinir: "(kare; 40 mm)" içindeki ';' satırı
+    ortadan bölmesin."""
     line = _PAREN_COMMENT.sub(" ", line)
+    line = line.split(";", 1)[0]
     line = _CHECKSUM.sub("", line)
     return line.strip()
 
