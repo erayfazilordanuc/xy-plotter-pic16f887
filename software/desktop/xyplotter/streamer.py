@@ -13,7 +13,10 @@ Kurallar (docs/protocol.md §9):
 İki kuyruk var:
   * manual : terminal, hızlı butonlar, jog. Önceliklidir.
   * job    : dosyadan gönderilen satırlar. Duraklatılabilir. ERR ya da zaman
-             aşımında iş durur ve kalan satırlar silinir.
+             aşımında iş durur ve kalan satırlar silinir. ERR'de firmware
+             cevap verdiğine göre ayaktadır: kalem M5 ile kaldırılır (kağıtta
+             mürekkep yayılmasın). Zaman aşımında kartın durumu bilinmediği
+             için bir şey gönderilmez.
 
 Durumlar:
   DISCONNECTED -> bağlantı yok
@@ -66,6 +69,7 @@ class Source(Enum):
     MANUAL = "manual"      # terminal, hızlı buton, jog
     JOB = "job"            # dosyadan gönderim
     STOP = "stop"          # durdurunca gönderilen kalem kaldırma (M5)
+    LIFT = "lift"          # iş ERR ile durunca gönderilen kalem kaldırma (M5)
 
 
 @dataclass
@@ -136,6 +140,15 @@ class Streamer:
     @property
     def job_counts(self) -> tuple[int, int]:
         return self._job_done, self._job_total
+
+    @property
+    def paused(self) -> bool:
+        return self._paused
+
+    @property
+    def next_job_index(self) -> int:
+        """Sıradaki (henüz gönderilmemiş) iş satırının numarası."""
+        return self._job[0].index if self._job else self._job_total
 
     @property
     def pending_manual(self) -> int:
@@ -360,6 +373,8 @@ class Streamer:
 
     def _end_job_with(self, status: str, item: Item, reply: Optional[Reply]) -> None:
         self._job.clear()
+        if status == "error" and self._write is not None:
+            self._manual.appendleft(Item(line=self.STOP_LINE, source=Source.LIFT))
         self._job_active = False
         self._paused = False
         self._stopping = False

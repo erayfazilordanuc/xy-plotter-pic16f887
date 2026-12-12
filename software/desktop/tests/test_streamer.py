@@ -115,7 +115,8 @@ def test_job_stops_on_err():
     assert res.status == "error"
     assert res.item.index == 1 and res.item.line == "G1 X999 Y10"
     assert res.reply.code == 4
-    assert rec.sent == ["G0 X10 Y10", "G1 X999 Y10"]      # 3. satır gönderilmedi
+    # 3. satır gönderilmedi; firmware ayakta olduğu için kalem kaldırıldı
+    assert rec.sent == ["G0 X10 Y10", "G1 X999 Y10", "M5"]
     assert s.state is State.ERROR
     s.clear_error()
     assert s.state is State.IDLE
