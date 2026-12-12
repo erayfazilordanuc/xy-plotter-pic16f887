@@ -29,49 +29,77 @@ MUTED = "#6b7280"
 _QSS = """
 QMainWindow, QDialog {{ background: {BG}; }}
 QWidget {{ color: {TEXT}; }}
-QToolTip {{ background: {TEXT}; color: white; border: none; padding: 4px 6px; }}
+QToolTip {{ background: {TEXT}; color: white; border: none; padding: 5px 8px; }}
 
 QToolBar {{
     background: {CARD}; border: none; border-bottom: 1px solid {BORDER};
-    padding: 6px 8px; spacing: 6px;
+    padding: 8px 12px; spacing: 8px;
 }}
-QMenuBar {{ background: {CARD}; }}
-QStatusBar {{ background: {CARD}; border-top: 1px solid {BORDER}; color: {MUTED}; }}
-QStatusBar QLabel {{ color: {MUTED}; }}
+QToolBar QLabel {{ color: {MUTED}; }}
+QMenuBar {{ background: {CARD}; padding: 2px 6px; }}
+QMenuBar::item {{ padding: 4px 8px; border-radius: 5px; }}
+QMenuBar::item:selected {{ background: {ACCENT_SOFT}; }}
+QMenu {{ background: {CARD}; border: 1px solid {BORDER}; padding: 4px; }}
+QMenu::item {{ padding: 6px 18px; border-radius: 5px; }}
+QMenu::item:selected {{ background: {ACCENT_SOFT}; color: {TEXT}; }}
 
-QDockWidget {{ titlebar-close-icon: none; }}
-QDockWidget::title {{
-    background: {BG}; padding: 8px 10px; font-weight: 600; text-align: left;
-}}
-QScrollArea, QScrollArea > QWidget > QWidget {{ background: {BG}; border: none; }}
+QScrollArea#sidebar, QScrollArea#sidebar > QWidget > QWidget {{ background: {BG}; border: none; }}
+QSplitter::handle {{ background: transparent; width: 4px; }}
 
-QGroupBox {{
-    background: {CARD}; border: 1px solid {BORDER}; border-radius: 10px;
-    margin-top: 18px; padding: 8px 8px 8px 8px; font-weight: 600;
+/* Kart: beyaz, ince kenarlık, yuvarlak köşe (ekrandaki bölümler) */
+QFrame#card {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 12px; }}
+QLabel[role="section"] {{ color: {MUTED}; font-size: 8pt; font-weight: 700; letter-spacing: 1px; }}
+QLabel[role="muted"] {{ color: {MUTED}; }}
+QLabel[role="axis"] {{ color: {MUTED}; font-weight: 700; }}
+QLabel[role="dro"] {{
+    font-family: "Cascadia Mono", Consolas, monospace; font-size: 20pt; font-weight: 600;
+    color: {TEXT};
 }}
-QGroupBox::title {{
-    subcontrol-origin: margin; left: 4px; top: 2px; padding: 0 2px;
-    color: {MUTED};
+QLabel[role="chip"] {{
+    background: #f1f3f6; color: #374151; border-radius: 9px; padding: 2px 9px;
 }}
-QGroupBox QLabel {{ font-weight: normal; }}
+QLabel[role="chip-warn"] {{
+    background: #fff4e5; color: #b45309; border-radius: 9px; padding: 2px 9px; font-weight: 600;
+}}
 
+/* Durum rozeti (araç çubuğunun sağı) */
+QLabel[role="pill"] {{ border-radius: 11px; padding: 4px 12px; font-weight: 600; }}
+QLabel[role="pill"][state="off"]  {{ background: #eef0f3; color: {MUTED}; }}
+QLabel[role="pill"][state="ok"]   {{ background: #dcfce7; color: #166534; }}
+QLabel[role="pill"][state="busy"] {{ background: {ACCENT_SOFT}; color: {ACCENT_HOVER}; }}
+QLabel[role="pill"][state="warn"] {{ background: #fef3c7; color: #92400e; }}
+QLabel[role="pill"][state="err"]  {{ background: #fee2e2; color: #991b1b; }}
+
+/* Butonlar */
 QPushButton, QToolButton {{
-    background: {CARD}; border: 1px solid {BORDER}; border-radius: 7px;
-    padding: 6px 12px; font-weight: normal;
+    background: {CARD}; border: 1px solid {BORDER}; border-radius: 8px;
+    padding: 6px 12px;
 }}
 QPushButton:hover, QToolButton:hover {{ background: {ACCENT_SOFT}; border-color: {ACCENT}; }}
 QPushButton:pressed, QToolButton:pressed {{ background: #d6e2ff; }}
 QPushButton:disabled, QToolButton:disabled {{ color: #a3a8b3; background: #f7f7f9; border-color: #e6e8ec; }}
+QToolButton::menu-indicator {{ image: none; width: 0; }}
 
 QPushButton[role="primary"] {{
     background: {ACCENT}; color: white; border: 1px solid {ACCENT}; font-weight: 600;
 }}
-QPushButton[role="primary"]:hover {{ background: {ACCENT_HOVER}; }}
-QPushButton[role="danger"] {{ background: #dc2626; color: white; border: 1px solid #dc2626; font-weight: 600; }}
-QPushButton[role="jog"] {{ font-size: 11pt; font-weight: 600; min-height: 34px; }}
+QPushButton[role="primary"]:hover {{ background: {ACCENT_HOVER}; border-color: {ACCENT_HOVER}; }}
+QPushButton[role="primary"]:disabled {{ background: #9db7f5; border-color: #9db7f5; color: #f1f5ff; }}
+QPushButton[role="action"] {{ text-align: left; padding: 7px 10px; }}
+QPushButton[role="jog"], QToolButton[role="jog"] {{
+    min-height: 40px; font-weight: 600; padding: 4px 6px;
+}}
+QToolButton[role="icon"] {{ border: none; background: transparent; padding: 5px; border-radius: 6px; }}
+QToolButton[role="icon"]:hover {{ background: {ACCENT_SOFT}; }}
+/* Segmentli seçici (jog adımı): seçili olan mavi çerçeveli */
+QPushButton[role="seg"] {{ padding: 5px 0; border-radius: 7px; }}
+QPushButton[role="seg"]:checked {{
+    background: {ACCENT_SOFT}; border: 1px solid {ACCENT}; color: {ACCENT_HOVER}; font-weight: 700;
+}}
 
+/* Giriş kutuları */
 QLineEdit, QComboBox, QSpinBox {{
-    background: {CARD}; border: 1px solid {BORDER}; border-radius: 7px;
+    background: {CARD}; border: 1px solid {BORDER}; border-radius: 8px;
     padding: 5px 8px; selection-background-color: {ACCENT};
 }}
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{ border-color: {ACCENT}; }}
@@ -83,7 +111,7 @@ QComboBox::down-arrow {{ image: url("{down}"); width: 10px; height: 6px; }}
 QComboBox::down-arrow:disabled {{ image: url("{down_off}"); }}
 QComboBox QAbstractItemView {{
     background: {CARD}; border: 1px solid {BORDER}; selection-background-color: {ACCENT_SOFT};
-    selection-color: {TEXT}; outline: none;
+    selection-color: {TEXT}; outline: none; padding: 4px;
 }}
 QSpinBox {{ padding-right: 22px; }}
 QSpinBox::up-button, QSpinBox::down-button {{
@@ -97,10 +125,17 @@ QSpinBox::down-arrow {{ image: url("{down}"); width: 9px; height: 5px; }}
 QSpinBox::up-arrow:disabled {{ image: url("{up_off}"); }}
 QSpinBox::down-arrow:disabled {{ image: url("{down_off}"); }}
 
-QPlainTextEdit, QTextBrowser {{
-    background: {CARD}; border: 1px solid {BORDER}; border-radius: 10px; padding: 6px;
-}}
-QLabel[role="muted"] {{ color: {MUTED}; }}
+QPlainTextEdit#log {{ background: {CARD}; border: none; }}
+QTextBrowser {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 10px; padding: 6px; }}
+
+/* İnce kaydırma çubukları: ok düğmesi yok, üzerine gelince koyulaşır */
+QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
+QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}
+QScrollBar::handle:vertical {{ background: #cfd3da; border-radius: 3px; min-height: 32px; }}
+QScrollBar::handle:horizontal {{ background: #cfd3da; border-radius: 3px; min-width: 32px; }}
+QScrollBar::handle:hover {{ background: #a9afba; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; border: none; background: none; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: none; }}
 """
 
 

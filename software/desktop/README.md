@@ -49,31 +49,39 @@ bir dosya kullanmak için: `python -m xyplotter --config yol\machine.toml`.
 
 ## Kullanım (aşama 1)
 
-1. **Port** listesinden plotterın COM portunu seçin. Port görünmüyorsa
-   **Yenile**'ye basın. Baud 9600 kalmalı. Ardından **Bağlan**'a basın.
-   Uygulama bağlanınca `M114` ile firmware'in bildiği konumu okur.
-2. **Terminal:** alttaki kutuya komut yazıp Enter'a basın (`G1 X10 Y20 F1500`).
-   Yukarı/aşağı ok tuşları önceki komutları getirir. Renkler:
+Ekran üç bölümden oluşuyor: üstte bağlantı çubuğu, solda kontrol paneli,
+sağda terminal. Sağ üstteki rozet makinenin durumunu gösterir: Bağlı değil,
+Hazır, Çalışıyor, Duraklatıldı, Hata.
 
-   | Renk | Anlamı |
-   |---|---|
-   | Mavi | Gönderilen satır |
-   | Yeşil | `ok` |
-   | Kırmızı | `ERR n` ve açıklaması |
-   | Camgöbeği | Bilgi satırı (`T=`, konum) |
-   | Mor (◆) | Karttan kendiliğinden gelen satır (buton, açılış mesajı) |
-   | Turuncu | Uyarı |
-
-   Echo varsayılan olarak gizlidir, **Echo'yu göster** ile açılır.
-3. **Hızlı komutlar:** G28, M3, M5, M114, M119, M17, M18. Her butonun üzerinde
-   açıklaması var.
-4. **Elle hareket:** adım boyunu (0,1 / 1 / 10 / 50 mm) ve hızı seçip yön
-   butonlarına basın.
+1. **Bağlantı:** **Port** listesinden plotterın COM portunu seçin. Port
+   görünmüyorsa yanındaki yenile ikonuna basın. Baud 9600 kalmalı. Ardından
+   **Bağlan**'a basın. Uygulama bağlanınca `M114` ile firmware'in bildiği
+   konumu okur.
+2. **Konum (sol üst):** X ve Y büyük rakamlarla gösterilir. Altındaki çipler
+   kalemin durumunu, sıfır noktasının nasıl bulunduğunu (G28 / G92) ve hızı
+   gösterir. Turuncu **Sıfır yok** çipi konumun henüz bilinmediği anlamına
+   gelir. Anahtarların durumu **Anahtarlar** butonundan (M119) sonra görünür.
+3. **Elle hareket:**
+   - Adım boyunu çiplerden seçin (0,1 / 1 / 10 / 50 mm), sonra yön oklarına basın.
+   - Ortadaki hedef ikonu **Konumu tanımla** menüsünü açar (G92).
    - Hedef çalışma alanının dışına düşerse kenara kırpılır.
    - Açılışta konum bilinmez ve firmware o noktayı (0, 0) sayar. Bu yüzden önce
-     **G28** yapın ya da **Konumu tanımla** menüsünden G92 verin. Yoksa eksi
-     yöne gidilemez (firmware ERR 4 verir).
-5. Donanım yoksa port listesinden **Sanal cihaz**'ı seçin. Bilgisayarda firmware
+     **Sıfırla** (G28) yapın ya da konumu tanımlayın. Yoksa eksi yöne
+     gidilemez (firmware ERR 4 verir).
+4. **Makine:** Sıfırla (G28), Kalem aşağı / yukarı (M3 / M5), Konumu sor
+   (M114), Anahtarlar (M119), Motorları kilitle / Serbest bırak (M17 / M18).
+   Butonun G-code karşılığı ve ne yaptığı üzerine gelince yazar.
+5. **Terminal:** alttaki kutuya komut yazıp Enter'a basın (`G1 X10 Y20 F1500`).
+   Yukarı/aşağı ok tuşları önceki komutları getirir. Sağ üstteki seçiciyle
+   görünüm değişir:
+
+   | Görünüm | Ne gösterir |
+   |---|---|
+   | Sade (varsayılan) | Her komut tek satır: `→ G1 X10 Y0 F1500   ✓ 436 ms`. Cevap beklenirken `…`, hata olursa kırmızı `✗ ERR 4: Çalışma alanı dışında`. Bilgi satırları (M114, M119) altında girintili. |
+   | Ayrıntılı | Cihazdan gelen her satır ayrı ve renkli: mavi gönderilen, yeşil `ok`, kırmızı `ERR`, camgöbeği bilgi, mor (◆) karttan kendiliğinden gelen satır, turuncu uyarı. |
+   | Ham | Ayrıntılı + firmware'in karakter karakter geri yansıttığı echo (hata ayıklamak için). |
+
+6. Donanım yoksa port listesinden **Sanal cihaz**'ı seçin. Bilgisayarda firmware
    B12'yi taklit eden bir cihaz çalışır (aşağıda "Gerçek donanım olmadan").
 
 ### Uygulamanın uyguladığı protokol kuralları
@@ -94,7 +102,7 @@ Ayrıntılar [docs/protocol.md](../../docs/protocol.md) dosyasında.
 
 ```mermaid
 flowchart TB
-    UI["ui (PySide6)<br/>ana pencere, terminal, jog, Hakkında"]
+    UI["ui (PySide6)<br/>ana pencere, konum, jog, terminal, tema, ikonlar"]
     C["controller (Qt köprüsü)<br/>thread → ana thread, makine durumu, jog hedefi, zaman aşımı"]
     S["streamer<br/>tek satırlık kuyruk, durum makinesi"]
     P["protocol<br/>satır biçimi, echo ayıklama, ok/ERR, hata kodları"]
@@ -120,7 +128,7 @@ flowchart TB
 | [xyplotter/gcode/](xyplotter/gcode/) | Ayrıştırma, makine durumu, firmware'in hız profiliyle süre tahmini. | Hayır |
 | [xyplotter/mock_device.py](xyplotter/mock_device.py) | Firmware B12 taklidi: echo, ok/ERR, sınırlar, 31 baytlık tampon, butonlar, demo. Süreler firmware'in tik döngüsüyle hesaplanır. | Hayır |
 | [xyplotter/controller.py](xyplotter/controller.py) | Arayüz ile alt katmanlar arasındaki köprü. | Evet |
-| [xyplotter/ui/](xyplotter/ui/) | PySide6 pencereleri. Görünüm (renkler, köşeler, oklar) tek yerde: [theme.py](xyplotter/ui/theme.py). | Evet |
+| [xyplotter/ui/](xyplotter/ui/) | PySide6 pencereleri. Görünüm (renkler, köşeler, kaydırma çubukları) tek yerde: [theme.py](xyplotter/ui/theme.py). İkonlar: [icons.py](xyplotter/ui/icons.py) + `icons/` klasörü. | Evet |
 | [xyplotter/config.py](xyplotter/config.py) | Makine ayarları (TOML). | Hayır |
 
 Thread düzeni: seri port okuma ve yazma thread'lerinde çalışır. Gelen baytlar
@@ -140,7 +148,7 @@ demek; bu yük arayüzü yavaşlatmaz.
 | `tests/test_gcode.py` | Ayrıştırıcı, makine durumu, süre tahmini. Süre tahmini iki bağımsız kaynağa karşı sınanır: `simulation/plotter_sim.py` sonuçları ve firmware'in tik tik modeli. |
 | `tests/test_mock_device.py` | Sahte cihazın firmware gibi davranması: hata kodları, uzun satır, sayı kesme, G28, yay sınırı, butonlar, demo |
 | `tests/test_streamer.py` | Tek satır kuralı, butondan araya giren satırlar, iş akışı, ERR'de durma, zaman aşımı, duraklat/devam, durdur + M5 |
-| `tests/test_controller.py` | Bağlanınca konum okuma, jog ve alan kırpma, hata metinleri, buton takibi, ana pencere duman testi (ekransız) |
+| `tests/test_controller.py` | Bağlanınca konum okuma, jog ve alan kırpma, hata metinleri, buton takibi, terminal görünümleri (Sade satır birleştirme, görünüm değiştirme), tema, ana pencere duman testi (ekransız) |
 
 ## Gerçek donanım olmadan
 
@@ -202,6 +210,7 @@ Proteus derlenmiş `main.cof`/`main.hex` dosyasını simüle edilmiş PIC'te
 |---|---|---|
 | [PySide6-Essentials](https://pypi.org/project/PySide6-Essentials/) (Qt for Python) | Arayüz. Tam PySide6 yerine yalnızca temel modüller (QtCore, QtGui, QtWidgets); indirme ve exe daha küçük | LGPLv3 / GPLv2 / GPLv3 (biz LGPLv3 koşullarıyla kullanıyoruz) |
 | [pyserial](https://github.com/pyserial/pyserial) | Seri port | BSD |
+| [Lucide](https://lucide.dev) ikonları (lucide-static 1.90.0) | Buton ikonları. Yalnızca kullanılan SVG dosyaları [xyplotter/ui/icons/](xyplotter/ui/icons/) klasörüne kopyalandı; bağımlılık değil. | ISC (bazı ikonlar Feather'dan, MIT). Metin: [LICENSE-lucide.txt](xyplotter/ui/icons/LICENSE-lucide.txt) |
 | [pytest](https://pytest.org) | Testler (yalnızca geliştirme) | MIT |
 
 Sonraki aşamalarda eklenecekler: vpype (MIT), vpype-gcode (MIT), PyInstaller

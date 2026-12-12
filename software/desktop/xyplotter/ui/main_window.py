@@ -1,24 +1,43 @@
 """
-ui/main_window.py - ana pencere: bağlantı çubuğu, kontrol paneli, terminal.
+ui/main_window.py - ana pencere: bağlantı çubuğu, sol kontrol paneli, terminal.
+
+Düzen: üstte tek satır bağlantı çubuğu (port, baud, Bağlan) ve sağında makine
+durumu rozeti; altında sol panel | terminal, aralarında sürüklenebilir
+bölücü. Eskiden sol panel kayan bir "dock" içindeydi: başlık çubuğu ve
+yüzdürme düğmesi kalabalık yapıyordu, ölçekli ekranda (Windows %125-150)
+iki kaydırma çubuğu çıkıyordu. Şimdi panel yalnızca dikeyde, gerekirse
+kayıyor. Konum sol panelde büyük gösterildiği için alttaki durum çubuğu
+kaldırıldı.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtGui import QAction, QDesktopServices
-from PySide6.QtWidgets import (QComboBox, QDockWidget, QLabel, QMainWindow, QPushButton,
-                               QScrollArea, QToolBar, QWidget)
+from PySide6.QtWidgets import (QComboBox, QFrame, QLabel, QMainWindow, QPushButton,
+                               QScrollArea, QSizePolicy, QSplitter, QToolBar, QToolButton,
+                               QWidget)
 
 from .. import PROTOCOL_URL
 from ..config import MachineConfig
 from ..controller import LOG_SYSTEM, LOG_WARN, PlotterController
 from .about import AboutDialog
 from .control_panel import ControlPanel
+from .icons import icon
 from .terminal import TerminalWidget
-from .theme import set_role
+from .theme import ACCENT, set_role
 
 BAUD_RATES = [9600, 19200, 38400, 57600, 115200]
+
+# streamer durumu (State.value) -> (rozet yazısı, rozet rengi)
+STATE_PILL = {
+    "bağlı değil": ("Bağlı değil", "off"),
+    "hazır": ("Hazır", "ok"),
+    "çalışıyor": ("Çalışıyor", "busy"),
+    "duraklatıldı": ("Duraklatıldı", "warn"),
+    "hata": ("Hata", "err"),
+}
 
 
 class MainWindow(QMainWindow):
@@ -28,36 +47,43 @@ class MainWindow(QMainWindow):
         self.cfg = cfg
         self.config_path = config_path
         self.setWindowTitle("XY Plotter Kontrol")
-        self.resize(1100, 720)
+        self.setWindowIcon(icon("pen-tool", ACCENT, 64))
+        self.resize(1200, 760)
 
         self.ctrl = PlotterController(cfg, self)
-
-        # Terminal ortada; ileriki aşamalarda önizleme ve çizim sekmeleri gelecek.
-        self.terminal = TerminalWidget()
-        self.setCentralWidget(self.terminal)
+        self._conn_info = ""
 
         self.panel = ControlPanel(self.ctrl, cfg)
         scroll = QScrollArea()
+        scroll.setObjectName("sidebar")
         scroll.setWidget(self.panel)
         scroll.setWidgetResizable(True)
-        scroll.setMinimumWidth(330)
-        dock = QDockWidget("Kontrol", self)
-        dock.setObjectName("dock_control")
-        dock.setWidget(scroll)
-        dock.setFeatures(QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetFloatable)
-        self.addDockWidget(Qt.LeftDockWidgetArea, dock)
+        scroll.setFrameShape(QFrame.NoFrame)
+        # Yatay kaydırma hiç olmasın: panel genişliği içeriğe göre ayarlanır.
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setMinimumWidth(self.panel.sizeHint().width() + 14)
+
+        # Terminal sağda; ileriki aşamalarda önizleme ve çizim sekmeleri gelecek.
+        self.terminal = TerminalWidget()
+
+        split = QSplitter(Qt.Horizontal)
+        split.addWidget(scroll)
+        split.addWidget(self.terminal)
+        split.setCollapsible(0, False)
+        split.setCollapsible(1, False)
+        split.setStretchFactor(0, 0)
+        split.setStretchFactor(1, 1)
+        split.setSizes([scroll.minimumWidth(), 900])
+        self.setCentralWidget(split)
 
         self._build_toolbar()
         self._build_menus()
-        self._build_statusbar()
 
         # Sinyaller
         self.terminal.send_requested.connect(self.ctrl.send_line)
         self.ctrl.log.connect(self.terminal.append)
         self.ctrl.connection_changed.connect(self._on_connection)
-        self.ctrl.state_changed.connect(lambda s: self.lbl_state.setText(f"Durum: {s}"))
-        self.ctrl.machine_changed.connect(
-            lambda st: self.lbl_pos.setText(f"X {st.x:.2f}  Y {st.y:.2f} mm"))
+        self.ctrl.state_changed.connect(self._show_state)
 
         self._on_connection(False, "")
         self.terminal.append(LOG_SYSTEM, "Bir port seçip Bağlan'a basın. Donanım yoksa "
@@ -72,16 +98,24 @@ class MainWindow(QMainWindow):
         tb = QToolBar("Bağlantı")
         tb.setObjectName("toolbar_connection")
         tb.setMovable(False)
+        tb.setIconSize(QSize(18, 18))
         self.addToolBar(tb)
-        tb.addWidget(QLabel(" Port: "))
+
+        tb.addWidget(QLabel("Port"))
         self.port_combo = QComboBox()
-        self.port_combo.setMinimumWidth(280)
+        self.port_combo.setMinimumWidth(260)
         tb.addWidget(self.port_combo)
-        refresh = QPushButton("Yenile")
+        refresh = QToolButton()
+        refresh.setIcon(icon("refresh-cw", size=18))
         refresh.setToolTip("Port listesini yenile")
+        set_role(refresh, "icon")
         refresh.clicked.connect(self.refresh_ports)
         tb.addWidget(refresh)
-        tb.addWidget(QLabel("  Baud: "))
+
+        gap = QWidget()
+        gap.setFixedWidth(10)
+        tb.addWidget(gap)
+        tb.addWidget(QLabel("Baud"))
         self.baud_combo = QComboBox()
         for b in BAUD_RATES:
             self.baud_combo.addItem(str(b), b)
@@ -92,12 +126,22 @@ class MainWindow(QMainWindow):
         self.baud_combo.setCurrentIndex(idx)
         self.baud_combo.setToolTip("Firmware 9600 baud kullanıyor")
         tb.addWidget(self.baud_combo)
-        tb.addWidget(QLabel("  "))
+
+        gap2 = QWidget()
+        gap2.setFixedWidth(10)
+        tb.addWidget(gap2)
         self.connect_btn = QPushButton("Bağlan")
-        self.connect_btn.setMinimumWidth(90)
+        self.connect_btn.setMinimumWidth(130)
+        self.connect_btn.setIconSize(QSize(18, 18))
         self.connect_btn.clicked.connect(self._toggle_connection)
-        set_role(self.connect_btn, "primary")
         tb.addWidget(self.connect_btn)
+
+        spacer = QWidget()
+        spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        tb.addWidget(spacer)
+        self.state_pill = QLabel()
+        self.state_pill.setObjectName("state_pill")
+        tb.addWidget(self.state_pill)
         self.refresh_ports()
 
     def _build_menus(self) -> None:
@@ -122,16 +166,6 @@ class MainWindow(QMainWindow):
         about.triggered.connect(lambda: AboutDialog(self.cfg, self).exec())
         help_menu.addAction(about)
 
-    def _build_statusbar(self) -> None:
-        sb = self.statusBar()
-        self.lbl_conn = QLabel()
-        self.lbl_state = QLabel("Durum: bağlı değil")
-        self.lbl_pos = QLabel("X 0.00  Y 0.00 mm")
-        sb.addWidget(self.lbl_conn, 1)
-        sb.addPermanentWidget(self.lbl_state)
-        sb.addPermanentWidget(QLabel("  |  "))
-        sb.addPermanentWidget(self.lbl_pos)
-
     # ------------------------------------------------------------ olaylar
     def refresh_ports(self) -> None:
         current = self.port_combo.currentData()
@@ -151,15 +185,32 @@ class MainWindow(QMainWindow):
                 self.ctrl.connect_to(port, int(self.baud_combo.currentData()))
 
     def _on_connection(self, connected: bool, info: str) -> None:
-        self.connect_btn.setText("Bağlantıyı kes" if connected else "Bağlan")
-        # Bağlı değilken "Bağlan" öne çıkar; bağlıyken sade buton.
-        set_role(self.connect_btn, "" if connected else "primary")
+        self._conn_info = info
+        if connected:
+            self.connect_btn.setText("Bağlantıyı kes")
+            self.connect_btn.setIcon(icon("unplug", size=18))
+            set_role(self.connect_btn, "")
+        else:
+            # Bağlı değilken "Bağlan" öne çıkar (sayfadaki tek mavi buton).
+            self.connect_btn.setText("Bağlan")
+            self.connect_btn.setIcon(icon("plug", "#ffffff", 18))
+            set_role(self.connect_btn, "primary")
         self.port_combo.setEnabled(not connected)
         self.baud_combo.setEnabled(not connected)
         self.panel.set_enabled(connected)
         self.terminal.set_input_enabled(connected)
-        self.lbl_conn.setText(f"Bağlı: {info}" if connected else
-                              (f"Bağlantı yok ({info})" if info else "Bağlantı yok"))
+        self._show_state(self.ctrl.state.value if connected else "bağlı değil")
+
+    def _show_state(self, state: str) -> None:
+        text, kind = STATE_PILL.get(state, (state, "off"))
+        self.state_pill.setText(f"●  {text}")
+        self.state_pill.setProperty("state", kind)
+        set_role(self.state_pill, "pill")
+        if self._conn_info:
+            self.state_pill.setToolTip(("Bağlı: " if self.ctrl.connected else "Son durum: ")
+                                       + self._conn_info)
+        else:
+            self.state_pill.setToolTip("")
 
     def _open_config(self) -> None:
         if self.config_path:

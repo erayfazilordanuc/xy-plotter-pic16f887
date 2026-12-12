@@ -107,7 +107,7 @@ def test_main_window_smoke(qapp):
     w.panel.findChild(QPushButton, "quick_G28").click()
     w.panel.findChild(QPushButton, "jog_xp").click()        # X+ 10 mm
     text = w.terminal.plain_text()
-    assert "→ G28" in text and "ok" in text
+    assert "→ G28" in text and "✓" in text      # Sade görünüm: komut + sonuç tek satır
     assert w.ctrl.confirmed.x == 10
     w.close()
     assert not w.ctrl.connected
@@ -124,3 +124,65 @@ def test_theme_applies_and_arrow_images_exist(qapp):
     apply_theme(qapp)
     from xyplotter.ui.theme import ACCENT
     assert ACCENT in qapp.styleSheet()
+
+
+# ---------------------------------------------------------------- terminal
+def _term(qapp):
+    from xyplotter.ui.terminal import TerminalWidget
+    return TerminalWidget()
+
+
+def _lines(term):
+    return [l.rstrip() for l in term.plain_text().splitlines()]
+
+
+def test_terminal_simple_mode_one_line_per_command(qapp):
+    from xyplotter import controller as c
+    t = _term(qapp)
+    t.append(c.LOG_SENT, "G1 X10 Y0 F1500")
+    assert _lines(t)[-1].endswith("…")                 # cevap beklenirken görünür
+    for kind, text in ((c.LOG_ECHO, "G1 X10 Y0 F1500"), (c.LOG_INFO, "T=436 ms"), (c.LOG_OK, "ok")):
+        t.append(kind, text)
+    assert _lines(t) == ["→ G1 X10 Y0 F1500      ✓ 436 ms"]
+
+
+def test_terminal_simple_mode_info_and_error(qapp):
+    from xyplotter import controller as c
+    t = _term(qapp)
+    for kind, text in ((c.LOG_SENT, "M114"), (c.LOG_INFO, "X:1.00 Y:2.00"), (c.LOG_OK, "ok"),
+                       (c.LOG_SENT, "G1 X500"),
+                       (c.LOG_ERR, "ERR 4: Çalışma alanı dışında  ← G1 X500")):
+        t.append(kind, text)
+    lines = _lines(t)
+    assert lines[0].startswith("→ M114") and lines[0].endswith("✓")
+    assert lines[1].strip() == "X:1.00 Y:2.00"        # bilgi satırı altında, girintili
+    assert lines[2].endswith("✗ ERR 4: Çalışma alanı dışında")
+    assert "←" not in lines[2]                         # satır zaten solda yazıyor
+
+
+def test_terminal_device_line_while_waiting(qapp):
+    # Cevap beklenirken karttaki buton satırı gelirse bekleyen satır yine güncellenir.
+    from xyplotter import controller as c
+    t = _term(qapp)
+    t.append(c.LOG_SENT, "G28")
+    t.append(c.LOG_DEVICE, "M800")
+    t.append(c.LOG_OK, "ok")
+    lines = _lines(t)
+    assert lines[0].startswith("→ G28") and lines[0].endswith("✓")
+    assert lines[1] == "◆ M800"
+
+
+def test_terminal_mode_switch_rerenders(qapp):
+    from xyplotter import controller as c
+    from xyplotter.ui.terminal import MODE_DETAIL, MODE_RAW, MODE_SIMPLE
+    t = _term(qapp)
+    for kind, text in ((c.LOG_SENT, "M3"), (c.LOG_ECHO, "M3"), (c.LOG_OK, "ok")):
+        t.append(kind, text)
+    t.set_mode(MODE_DETAIL)
+    assert _lines(t) == ["→ M3", "  ok"]
+    t.set_mode(MODE_RAW)
+    assert _lines(t) == ["→ M3", "  M3", "  ok"]
+    t.set_mode(MODE_SIMPLE)
+    assert len(_lines(t)) == 1
+    t.clear()
+    assert t.plain_text() == ""

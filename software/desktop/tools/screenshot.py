@@ -40,6 +40,7 @@ def main() -> None:
 
     w = MainWindow(cfg)
     w.resize(1280, 820)                    # 1080p ekranda tipik pencere boyu
+    w.show()                               # gösterilmeden yakalanırsa yerleşim eksik kalıyor
     # Port kutusunda sanal cihaz görünsün (bilgisayardaki gerçek portlar değil).
     w.port_combo.setCurrentIndex(w.port_combo.findData(MOCK_PORT_NAME))
     w.ctrl.connect_to(MOCK_PORT_NAME, transport=MockTransport(MockDevice(), threaded=False))
@@ -58,6 +59,8 @@ def main() -> None:
 
     about = AboutDialog(cfg)
     about.resize(640, 760)
+    about.show()
+    app.processEvents()
     about.grab().save(str(out_dir / "about.png"))
     w.close()
     print("kaydedildi:", out_dir)
