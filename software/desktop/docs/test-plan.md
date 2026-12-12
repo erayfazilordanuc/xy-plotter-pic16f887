@@ -62,7 +62,10 @@ Sanal cihazla şimdi, kartla donanım gelince aynı liste.
 | Sıfır yokken X− | Uyarı (konum bilinmiyor), alan dışına çıkmaz |
 | Kenardayken dışarı doğru | "Kenardasınız" uyarısı ya da hedef kenara kırpılır; `ERR 4` gelmez |
 | Hız kutusunu 300 ve 3000 yap, 100 mm git | `T=` süresi değişir (300'de ~20 s, 3000'de ~2 s) |
-| Hareket sürerken birkaç kez daha bas | Komutlar sıraya girer, sırayla çalışır; hiçbiri kaybolmaz |
+| Hareket sürerken birkaç kez daha bas | En fazla bir jog sıraya girer, fazlası için "Önceki hareket bitmedi" uyarısı; uyarı tekrarlanırsa tek satırda (×N) |
+| G28 sürerken jog'a bas | "Sıfırlama (G28) sürüyor" uyarısı; G28 bitince hiçbir hareket kendiliğinden çalışmaz |
+| G28 beklerken terminal | Satırın yanında noktalar gidip gelir (. .. ... ..), 1 s'den sonra geçen süre artar |
+| Ayarlar → Koyu temaya geç (ya da sağ üstteki ay ikonu) | Bütün pencere koyu olur; uygulama kapatılıp açılınca koyu kalır |
 | ⌖ menüsü → (0, 0) / alanın ortası | Konum o değere geçer, "Sıfır: G92" |
 
 ### Terminal
