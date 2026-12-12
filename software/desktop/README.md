@@ -19,15 +19,13 @@ tanımlı (firmware sürümü **B12**).
 
 ## Ekran görüntüsü
 
-![Ana pencere: sanal cihaza bağlı, G28 ve jog sonrası](docs/screenshots/stage1-main.png)
+Dosya gönderilirken: ilerleme, 3B canlı görünüm ve terminal (sanal cihazla):
 
-Koyu tema:
+![Uygulama çalışırken: 02_yildiz.gcode gönderiliyor, 3B görünümde plotter çiziyor](docs/screenshots/app-live.png)
 
-![Ana pencere, koyu tema](docs/screenshots/stage1-main-dark.png)
+Açık tema:
 
-Aşama 2, dosya gönderimi sürerken (koyu tema):
-
-![Uzun dosya gönderilirken: ilerleme, sıradaki satır, kalan süre](docs/screenshots/stage2-send-dark.png)
+![Ana pencere, açık tema](docs/screenshots/stage1-main.png)
 
 Başka bir programın dosyası açıldığında uyarılar, firmware'in ERR'inde durma:
 
