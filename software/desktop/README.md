@@ -204,6 +204,15 @@ Proteus derlenmiş `main.cof`/`main.hex` dosyasını simüle edilmiş PIC'te
    uyarıları alırsanız `machine.toml` dosyasında `[stream] timeout_factor`
    değerini büyütün (örneğin 5).
 
+### 3. PIC yoksa Arduino Uno
+
+`firmware/arduino_plotter` PIC firmware'inin Uno'ya taşınmış hali. Protokol
+aynı, uygulama farkı anlamaz: Uno'nun portunu seçip 9600 ile bağlanın. Hangi
+firmware'in ne zaman kullanıldığı: [firmware/README.md](../../firmware/README.md).
+
+Her aşamada sanal cihaz, PIC ve Arduino ile ne denenecek:
+[docs/test-plan.md](docs/test-plan.md).
+
 ## Kullanılan kütüphaneler ve lisansları
 
 | Kütüphane | Ne için | Lisans |
