@@ -30,6 +30,7 @@ from .about import AboutDialog
 from .control_panel import ControlPanel
 from . import theme
 from .icons import ON_ACCENT, app_icon, bind_icon
+from .job_panel import JobPanel
 from .terminal import TerminalWidget
 from .theme import set_role, style_menu
 
@@ -68,12 +69,22 @@ class MainWindow(QMainWindow):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setMinimumWidth(self.panel.sizeHint().width() + 14)
 
-        # Terminal sağda; ileriki aşamalarda önizleme ve çizim sekmeleri gelecek.
+        # Sağda: üstte dosya kartı, altta terminal (gönderim sırasında da görünür).
+        # Aşama 3'te önizleme dosya kartına, aşama 4'te çizim ayrı sekmeye gelecek.
         self.terminal = TerminalWidget()
+        self.job_panel = JobPanel(self.ctrl, cfg)
+        right = QSplitter(Qt.Vertical)
+        right.setObjectName("right_split")
+        right.addWidget(self.job_panel)
+        right.addWidget(self.terminal)
+        right.setCollapsible(0, False)
+        right.setCollapsible(1, False)
+        right.setStretchFactor(0, 0)
+        right.setStretchFactor(1, 1)
 
         split = QSplitter(Qt.Horizontal)
         split.addWidget(scroll)
-        split.addWidget(self.terminal)
+        split.addWidget(right)
         split.setCollapsible(0, False)
         split.setCollapsible(1, False)
         split.setStretchFactor(0, 0)
@@ -165,6 +176,9 @@ class MainWindow(QMainWindow):
     def _build_menus(self) -> None:
         bar = self.menuBar()
         file_menu = style_menu(bar.addMenu("&Dosya"))
+        self._action(file_menu, "G-code dosyası aç…", "folder-open",
+                     lambda: self.job_panel.open_dialog(), QKeySequence.Open)
+        file_menu.addSeparator()
         self._action(file_menu, "Çıkış", "log-out", self.close, QKeySequence.Quit)
 
         settings = style_menu(bar.addMenu("&Ayarlar"))

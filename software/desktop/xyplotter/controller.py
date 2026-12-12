@@ -12,6 +12,10 @@ Görevleri:
                   için; arka arkaya basılan jog'lar doğru hedefe gitsin)
   * Her satırın zaman aşımını, satırın tahmini süresinden hesaplar.
   * Jog hedefini hesaplar ve çalışma alanı dışına çıkmasını engeller.
+  * Dosya gönderimini (iş) başlatır, duraklatır, sürdürür, durdurur.
+    Gönderim sürerken elle komut gönderilmez (çizimin ortasına satır
+    girmesin); duraklatınca elle komut ve jog serbesttir, devam edince
+    kalem ve konum dosyanın beklediği hale getirilir (gcode.resume_lines).
 
 Arayüz yalnızca bu sınıfın metotlarını çağırır ve sinyallerini dinler.
 """
@@ -25,8 +29,8 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from . import protocol
 from .config import MachineConfig
-from .gcode import (GCodeSyntaxError, MachineState, apply, clamp_feed, command_time,
-                    parse_line, quantize, serial_time)
+from .gcode import (GCodeSyntaxError, MachineState, Program, apply, clamp_feed, command_time,
+                    describe_time, parse_line, quantize, resume_lines, serial_time)
 from .streamer import Item, JobResult, Source, State, Streamer
 from .transport import (MOCK_PORT_NAME, MockTransport, SerialTransport, Transport,
                         list_serial_ports)
@@ -54,6 +58,7 @@ class PlotterController(QObject):
     line_done = Signal(object, object)       # (Item, Reply)
     job_progress = Signal(int, int)          # (biten, toplam)
     job_finished = Signal(object)            # JobResult
+    job_started = Signal(object)             # Program
 
     # Taşıyıcı thread'inden ana thread'e (Qt sinyali kuyruklu bağlantıyla taşır)
     _bytes_from_port = Signal(bytes)
@@ -71,6 +76,8 @@ class PlotterController(QObject):
         self._syncing = False                 # bağlanınca M114 cevabı bekleniyor
         self._boot_grace_until = 0.0          # bu ana kadar zaman aşımına açılış payı eklenir
         self._last_device_cmd: Optional[str] = None   # buton komutunu izlemek için
+        self.job: Optional[Program] = None    # gönderilen (ya da en son gönderilen) dosya
+        self._job_started_at = 0.0
 
         self._bytes_from_port.connect(self._on_bytes)
         self._closed_from_port.connect(self._on_closed)
@@ -165,6 +172,9 @@ class PlotterController(QObject):
         if not self.connected:
             self.log.emit(LOG_ERROR, "Önce bir porta bağlanın")
             return False
+        if self._job_running():
+            self.log.emit(LOG_WARN, "Dosya gönderiliyor; komut göndermek için önce duraklatın")
+            return False
         try:
             cmd = parse_line(text)
         except GCodeSyntaxError:
@@ -178,8 +188,8 @@ class PlotterController(QObject):
         if not self.connected:
             self.log.emit(LOG_ERROR, "Önce bir porta bağlanın")
             return False
-        if self.streamer.job_active:
-            self.log.emit(LOG_WARN, "Gönderim sürerken elle hareket yapılamaz")
+        if self._job_running():
+            self.log.emit(LOG_WARN, "Dosya gönderilirken elle hareket yapılamaz; önce duraklatın")
             return False
         if self._syncing:
             self.log.emit(LOG_WARN, "Konum okunuyor, biraz bekleyin")
@@ -211,9 +221,79 @@ class PlotterController(QObject):
 
     def set_position(self, x: float = 0.0, y: float = 0.0) -> bool:
         """G92: bulunulan noktayı (x, y) kabul et."""
+        if self._job_running():
+            self.log.emit(LOG_WARN, "Dosya gönderilirken konum tanımlanamaz; önce duraklatın")
+            return False
         return self._submit(protocol.build_line("G92", X=x, Y=y))
 
+    # ================================================================ iş
+    def _job_running(self) -> bool:
+        return self.streamer.job_active and not self.streamer.paused
+
+    def start_job(self, program: Program, force: bool = False) -> bool:
+        """Dosyayı göndermeye başla. force: firmware'in de reddedeceği hatalar
+        varken yine de gönder (ERR'de durmayı denemek için)."""
+        if not self.connected:
+            self.log.emit(LOG_ERROR, "Önce bir porta bağlanın")
+            return False
+        if self.streamer.job_active:
+            self.log.emit(LOG_WARN, "Zaten bir dosya gönderiliyor")
+            return False
+        if program.errors and not (force and program.sendable_anyway):
+            self.log.emit(LOG_ERROR, f"Dosyada {len(program.errors)} hata var; gönderilmedi")
+            return False
+        if not program.lines:
+            self.log.emit(LOG_ERROR, "Dosyada gönderilecek satır yok")
+            return False
+        if self._syncing or self.streamer.inflight is not None or self.streamer.pending_manual:
+            self.log.emit(LOG_WARN, "Önce bekleyen komutlar bitsin")
+            return False
+        if not program.homes_first and not self.planned.position_known:
+            # Dosyanın koordinatları mutlak: konum bilinmeden başlarsa çizim
+            # kalem neredeyse oradan (0, 0) sayılarak kayar, alan dışına taşabilir.
+            self.log.emit(LOG_WARN, "Konum bilinmiyor: önce Sıfırla (G28) ya da 'Konumu tanımla' "
+                          "(G92). Dosya G28 ile başlasaydı gerekmezdi.")
+            return False
+        self.streamer.clear_error()
+        self.job = program
+        self._job_started_at = time.monotonic()
+        self.log.emit(LOG_SYSTEM, f"Gönderim başladı: {program.name or 'dosya'} — "
+                      f"{len(program.lines)} satır, tahmini {describe_time(program.total_time)}")
+        self.job_started.emit(program)
+        self.streamer.start_job(program.lines)
+        return True
+
+    def pause_job(self) -> None:
+        if self._job_running():
+            self.streamer.pause()
+            self.log.emit(LOG_SYSTEM, "Duraklatıldı: çalışan satır bitince durur. "
+                          "Elle komut ve jog serbest.")
+
+    def resume_job(self) -> None:
+        if not (self.streamer.job_active and self.streamer.paused) or self.job is None:
+            return
+        prep = resume_lines(self.job, self.streamer.next_job_index, self.planned, self.cfg)
+        if prep:
+            self.log.emit(LOG_SYSTEM, "Devam: kalem ve konum dosyanın kaldığı yere getiriliyor ("
+                          + ", ".join(prep) + ")")
+        for line in prep:
+            if not self._submit(line):
+                return
+        self.streamer.resume()
+
+    def stop_job(self) -> None:
+        if self.streamer.job_active:
+            self.streamer.stop()
+
+    def job_source_line(self, index: Optional[int]) -> Optional[int]:
+        """İş satırının dosyadaki satır numarası (0 = uygulamanın eklediği)."""
+        if self.job is None or index is None or not 0 <= index < len(self.job.source_lines):
+            return None
+        return self.job.source_lines[index]
+
     def _submit(self, line: str) -> bool:
+        if self.streamer.state is State.ERROR:
+            self.streamer.clear_error()           # yeni komut: önceki işin hatası görüldü sayılır
         # Plan, kuyruğa vermeden ÖNCE güncellenir: cevap submit() içinden
         # gelebilir (senkron taşıyıcı) ve ERR'de plan 'confirmed'e geri alınır;
         # sonra güncellense hatalı hedef plana geri yazılırdı.
@@ -257,6 +337,8 @@ class PlotterController(QObject):
     def _on_sent(self, item: Item) -> None:
         if item.source is Source.STOP:
             self.log.emit(LOG_SYSTEM, "Durduruldu, kalem kaldırılıyor (M5)")
+        elif item.source is Source.LIFT:
+            self.log.emit(LOG_SYSTEM, "Hata yüzünden gönderim durdu, kalem kaldırılıyor (M5)")
         self.log.emit(LOG_SENT, item.line)
         self.line_sent.emit(item)
 
@@ -282,6 +364,8 @@ class PlotterController(QObject):
                 cmd = None
             if cmd is not None and cmd.name != "M114":
                 self.confirmed = apply(self.confirmed, cmd, self.cfg)
+                if item.source is Source.JOB and self.streamer.pending_manual == 0:
+                    self.planned = self.confirmed     # iş satırları planı _submit'ten geçmiyor
                 self.machine_changed.emit(self.confirmed)
         else:
             self.log.emit(LOG_ERR, f"ERR {reply.code}: {protocol.error_text(reply.code or 0)}"
@@ -348,6 +432,27 @@ class PlotterController(QObject):
         self._syncing = False
 
     def _on_job_finished(self, result: JobResult) -> None:
+        if self.streamer.pending_manual == 0:
+            self.planned = self.confirmed
+        took = describe_time(time.monotonic() - self._job_started_at)
+        n = f"{result.done}/{result.total} satır"
+        if result.status == "done":
+            self.log.emit(LOG_SYSTEM, f"Gönderim bitti: {n}, {took}")
+        elif result.status == "stopped":
+            self.log.emit(LOG_WARN, f"Gönderim durduruldu: {n}")
+        elif result.status == "error" and result.item is not None:
+            src = self.job_source_line(result.item.index)
+            where = f"dosyanın {src}. satırı" if src else "uygulamanın eklediği satır"
+            code = result.reply.code if result.reply else None
+            self.log.emit(LOG_ERROR, f"Gönderim durdu: {where} ({result.item.line}) "
+                          f"ERR {code}: {protocol.error_text(code or 0)}")
+        elif result.status == "timeout":
+            self.log.emit(LOG_ERROR, f"Gönderim zaman aşımıyla durdu ({n}). Konumu M114 ile "
+                          "doğrulayın, gerekirse G28 yapın.")
+        elif result.status in ("disconnected", "reset"):
+            self.log.emit(LOG_ERROR, f"Gönderim yarıda kaldı ({n}): "
+                          + ("bağlantı koptu" if result.status == "disconnected"
+                             else "kart yeniden başladı"))
         self.job_finished.emit(result)
 
     # ============================================================ yardımcı

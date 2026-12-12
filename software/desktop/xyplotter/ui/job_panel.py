@@ -1,0 +1,451 @@
+"""
+ui/job_panel.py - "Dosya" kartı: G-code dosyası açma, kontrol, gönderme.
+
+Akış:
+  1. Aç (ya da dosyayı karta sürükle) -> gcode.load_program dosyayı okur,
+     firmware biçimine çevirir ve kontrol eder. Özet (satır, tahmini süre,
+     kapladığı alan) ve sorun listesi gösterilir.
+  2. Hata yoksa Gönder etkin olur. Firmware'in de reddedeceği hatalar
+     varsa (alan dışı, bilinmeyen komut) "Yine de gönder" çıkar: firmware o
+     satırda ERR verir, gönderim durur, kalem kalkar. Gerçek bir ERR'de
+     durmayı denemenin yolu bu.
+  3. Gönderim sırasında: ilerleme, sıradaki satır (dosyadaki numarasıyla),
+     geçen ve kalan süre. Kalan süre tahmini, o ana kadarki gerçek hız ile
+     düzeltilir (Proteus ya da yavaş bir bağlantıda tahmin şaşmasın diye).
+  4. Duraklat / Devam / Durdur. Bittiğinde sonuç kartta kalır.
+
+Arayüz yalnızca controller'ı çağırır; dosya okuma mantığı gcode/program.py'de.
+"""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Optional
+
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QListWidget,
+                               QListWidgetItem, QMessageBox, QProgressBar, QPushButton,
+                               QSizePolicy, QSplitter, QToolButton, QVBoxLayout, QWidget)
+
+from ..config import MachineConfig
+from ..controller import PlotterController
+from ..gcode.program import ERROR, INFO, WARNING, Program, describe_time, load_program
+from ..streamer import JobResult, State
+from . import theme
+from .icons import ON_ACCENT, bind_icon, icon
+from .theme import set_role
+
+FILE_FILTER = "G-code (*.gcode *.nc *.ngc *.gc *.g *.txt);;Tüm dosyalar (*)"
+MAX_ISSUES_SHOWN = 200          # çok bozuk dosyada liste binlerce satır olmasın
+ISSUE_ROWS_VISIBLE = 5          # liste en çok bu kadar satır boyu; fazlası kaydırılır
+EXAMPLES_DIR = Path(__file__).resolve().parents[2] / "examples"
+
+
+def _clock(seconds: float) -> str:
+    s = int(seconds)
+    h, rem = divmod(s, 3600)
+    m, s = divmod(rem, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
+
+
+class JobPanel(QWidget):
+    def __init__(self, ctrl: PlotterController, cfg: MachineConfig, parent=None) -> None:
+        super().__init__(parent)
+        self.ctrl = ctrl
+        self.cfg = cfg
+        self.path: Optional[Path] = None
+        self.program: Optional[Program] = None
+        self._sending: Optional[Program] = None    # gönderilen sürüm (başlarken yeniden okunur)
+        self._done = 0
+        self._active_s = 0.0                       # duraklatmalar hariç geçen süre
+        self._run_since: Optional[float] = None
+        self.setAcceptDrops(True)
+
+        card = QFrame()
+        card.setObjectName("card")
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(14, 10, 12, 12)
+        lay.setSpacing(8)
+
+        # --- başlık: DOSYA  ad.gcode            [yenile] [Aç]
+        head = QHBoxLayout()
+        title = QLabel("DOSYA")
+        set_role(title, "section")
+        head.addWidget(title)
+        head.addSpacing(8)
+        self.lbl_name = QLabel("G-code dosyası açın ya da buraya sürükleyin")
+        set_role(self.lbl_name, "muted")
+        self.lbl_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        head.addWidget(self.lbl_name, 1)
+        self.btn_reload = QToolButton()
+        self.btn_reload.setObjectName("job_reload")
+        bind_icon(self.btn_reload, "rotate-ccw", 18)
+        self.btn_reload.setToolTip("Dosyayı yeniden oku (başka programda değiştirdiyseniz)")
+        set_role(self.btn_reload, "icon")
+        self.btn_reload.clicked.connect(self.reload)
+        head.addWidget(self.btn_reload)
+        self.btn_open = QPushButton("Aç")
+        self.btn_open.setObjectName("job_open")
+        bind_icon(self.btn_open, "folder-open", 18)
+        self.btn_open.setIconSize(QSize(18, 18))
+        self.btn_open.setToolTip("G-code dosyası aç (Ctrl+O)")
+        self.btn_open.clicked.connect(self.open_dialog)
+        head.addWidget(self.btn_open)
+        lay.addLayout(head)
+
+        # --- özet çipleri
+        self.summary = QHBoxLayout()
+        self.summary.setSpacing(6)
+        self.chips: list[QLabel] = []
+        self.summary.addStretch(1)
+        lay.addLayout(self.summary)
+
+        # --- sorunlar
+        self.issues = QListWidget()
+        self.issues.setObjectName("issues")
+        self.issues.setFocusPolicy(Qt.NoFocus)
+        self.issues.setWordWrap(True)
+        lay.addWidget(self.issues)
+
+        # --- ilerleme
+        self.progress = QProgressBar()
+        self.progress.setTextVisible(False)
+        self.progress.setFixedHeight(8)
+        lay.addWidget(self.progress)
+        self.lbl_progress = QLabel("")
+        set_role(self.lbl_progress, "muted")
+        self.lbl_progress.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(self.lbl_progress)
+        # Boşken yer kaplamasın (yoksa sorun listesiyle düğmeler arasında boşluk kalıyor).
+        self.lbl_progress.setVisible(False)
+
+        # --- düğmeler                       sonuç yazısı
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.btn_send = QPushButton("Gönder")
+        self.btn_send.setObjectName("job_send")
+        bind_icon(self.btn_send, "play", 18, ON_ACCENT)
+        self.btn_send.setIconSize(QSize(18, 18))
+        set_role(self.btn_send, "primary")
+        self.btn_send.clicked.connect(lambda: self.send(force=False))
+        self.btn_pause = QPushButton("Duraklat")
+        self.btn_pause.setObjectName("job_pause")
+        bind_icon(self.btn_pause, "pause", 18)
+        self.btn_pause.setIconSize(QSize(18, 18))
+        self.btn_pause.setToolTip("Çalışan satır bitince durur. Duraklatınca elle komut ve jog "
+                                  "serbest; devam edince kalem ve konum geri getirilir.")
+        self.btn_pause.clicked.connect(self._pause_or_resume)
+        self.btn_stop = QPushButton("Durdur")
+        self.btn_stop.setObjectName("job_stop")
+        bind_icon(self.btn_stop, "square", 18)
+        self.btn_stop.setIconSize(QSize(18, 18))
+        self.btn_stop.setToolTip("Kalan satırlar silinir, çalışan satır bitince kalem kalkar (M5)")
+        set_role(self.btn_stop, "danger")
+        self.btn_stop.clicked.connect(self.ctrl.stop_job)
+        self.btn_force = QPushButton("Yine de gönder…")
+        self.btn_force.setObjectName("job_force")
+        set_role(self.btn_force, "link")
+        self.btn_force.setToolTip("Firmware hatalı satırda ERR verip durur; ERR'de durmayı "
+                                  "denemek için")
+        self.btn_force.clicked.connect(self._confirm_force)
+        for b in (self.btn_send, self.btn_pause, self.btn_stop, self.btn_force):
+            row.addWidget(b)
+        row.addStretch(1)
+        self.lbl_result = QLabel("")
+        self.lbl_result.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        row.addWidget(self.lbl_result)
+        lay.addLayout(row)
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(6, 12, 12, 0)
+        outer.addWidget(card)
+
+        self._tick = QTimer(self)
+        self._tick.setInterval(500)
+        self._tick.timeout.connect(self._update_progress_text)
+
+        ctrl.connection_changed.connect(lambda *_: self._update_buttons())
+        ctrl.state_changed.connect(self._on_state)
+        ctrl.job_started.connect(self._on_started)
+        ctrl.job_progress.connect(self._on_progress)
+        ctrl.job_finished.connect(self._on_finished)
+        self._result_tone = "ok_text"              # sonuç yazısının renk adı (temaya göre)
+        theme.signals.changed.connect(lambda *_: self._on_theme())
+        self._show_program()
+
+    # ============================================================ dosya
+    def open_dialog(self) -> None:
+        if self.ctrl.streamer.job_active:
+            return
+        settings = theme.app_settings()
+        start = settings.value("job/last_dir", "")
+        if not start and EXAMPLES_DIR.is_dir():
+            start = str(EXAMPLES_DIR)
+        path, _ = QFileDialog.getOpenFileName(self, "G-code dosyası aç", start, FILE_FILTER)
+        if path:
+            settings.setValue("job/last_dir", str(Path(path).parent))
+            self.load_file(Path(path))
+
+    def load_file(self, path: Path) -> bool:
+        try:
+            # Başka programların dosyalarında Türkçe yorum ya da Windows-1254
+            # olabilir: yorumlar atılacağı için çözülemeyen bayt sorun değil.
+            text = path.read_bytes().decode("utf-8", errors="replace")
+        except OSError as exc:
+            QMessageBox.warning(self, "Dosya açılamadı", f"{path}\n\n{exc}")
+            return False
+        self.path = path
+        self.program = load_program(text, self.cfg, self.ctrl.planned, name=path.name)
+        self.lbl_result.setText("")
+        self._done = 0
+        self._show_program()
+        return True
+
+    def reload(self) -> None:
+        if self.path is not None and not self.ctrl.streamer.job_active:
+            self.load_file(self.path)
+
+    # Sürükle-bırak
+    def dragEnterEvent(self, event) -> None:  # noqa: N802 (Qt adı)
+        urls = event.mimeData().urls()
+        if len(urls) == 1 and urls[0].isLocalFile() and not self.ctrl.streamer.job_active:
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:  # noqa: N802 (Qt adı)
+        self.load_file(Path(event.mimeData().urls()[0].toLocalFile()))
+
+    # ============================================================ gönderim
+    def send(self, force: bool = False) -> bool:
+        if self.program is None or self.path is None:
+            return False
+        # Başlarken yeniden oku: makinenin şimdiki konumu ilk hareketin süresini
+        # ve "konum biliniyor mu" kontrolünü etkiliyor; dosya da değişmiş olabilir.
+        self.load_file(self.path)
+        assert self.program is not None
+        return self.ctrl.start_job(self.program, force=force)
+
+    def _confirm_force(self) -> None:
+        if self.program is None or not self.program.sendable_anyway:
+            return
+        first = self.program.errors[0]
+        ans = QMessageBox.question(
+            self, "Hatalı dosyayı gönder",
+            f"Dosyada {len(self.program.errors)} hata var (ilki satır {first.line_no}: "
+            f"{first.message}).\n\nFirmware o satıra gelince ERR verecek ve gönderim orada "
+            "duracak, kalem kalkacak. Hatalı satır çalışmaz, makine alan dışına gitmez.\n\n"
+            "Göndermek istiyor musunuz?")
+        if ans == QMessageBox.Yes:
+            self.send(force=True)
+
+    def _pause_or_resume(self) -> None:
+        if self.ctrl.streamer.paused:
+            self.ctrl.resume_job()
+        else:
+            self.ctrl.pause_job()
+
+    # ============================================================ görünüm
+    def _set_chips(self, chips: list[tuple[str, str, str]]) -> None:
+        for c in self.chips:
+            # deleteLater tek başına yetmiyor: aynı olay içinde dosya iki kez
+            # okununca (send) eski çipler silinene kadar yanlarında duruyordu.
+            self.summary.removeWidget(c)
+            c.setParent(None)
+            c.deleteLater()
+        self.chips = []
+        for text, role, tip in chips:
+            lbl = QLabel(text)
+            set_role(lbl, role)
+            lbl.setToolTip(tip)
+            self.summary.insertWidget(len(self.chips), lbl)
+            self.chips.append(lbl)
+
+    def _show_program(self) -> None:
+        p = self.program
+        self.issues.clear()
+        if p is None:
+            self._set_chips([])
+            self.issues.hide()
+            self.progress.setValue(0)
+            self.progress.hide()
+            self._set_progress_text("Örnek dosyalar: software/desktop/examples/")
+            self._update_buttons()
+            self._fit_later()
+            return
+        self.lbl_name.setText(p.name)
+        self.lbl_name.setToolTip(str(self.path) if self.path else "")
+        chips = [(f"{len(p.lines)} satır", "chip", "Firmware'e gidecek satır sayısı"),
+                 (f"~{describe_time(p.total_time)}", "chip",
+                  "Tahmini süre: firmware'in hız ve ivme hesabıyla (seri hat hariç)")]
+        if p.bbox:
+            x0, y0, x1, y1 = p.bbox
+            chips.append((f"X {x0:.0f}–{x1:.0f} · Y {y0:.0f}–{y1:.0f} mm", "chip",
+                          f"Hareketlerin kapladığı alan: X {x0:g}–{x1:g}, Y {y0:g}–{y1:g} mm"))
+        if p.draw_mm:
+            chips.append((f"çizgi {p.draw_mm / 1000:.2f} m" if p.draw_mm >= 1000
+                          else f"çizgi {p.draw_mm:.0f} mm", "chip", "Kalem aşağıdayken gidilen yol"))
+        if p.errors:
+            chips.append((f"{len(p.errors)} hata", "chip-err", "Hata varken gönderilmez"))
+        if p.warnings:
+            chips.append((f"{len(p.warnings)} uyarı", "chip-warn",
+                          "Satır değiştirildi ya da atlandı; listeye bakın"))
+        if p.ok and not p.warnings:
+            chips.append(("gönderilmeye hazır", "chip-ok", ""))
+        self._set_chips(chips)
+
+        c = theme.current()
+        look = {ERROR: ("circle-x", c.err_text), WARNING: ("triangle-alert", c.warn_text),
+                INFO: ("info", c.muted)}
+        for issue in p.issues[:MAX_ISSUES_SHOWN]:
+            where = f"Satır {issue.line_no}" if issue.line_no else "Dosya"
+            more = f"  (×{issue.count}, ilki burada)" if issue.count > 1 else ""
+            item = QListWidgetItem(f"{where}: {issue.message}{more}")
+            name, color = look[issue.level]
+            item.setIcon(icon(name, color, 16))
+            self.issues.addItem(item)
+        if len(p.issues) > MAX_ISSUES_SHOWN:
+            self.issues.addItem(f"… ve {len(p.issues) - MAX_ISSUES_SHOWN} sorun daha")
+        self.issues.setVisible(bool(p.issues))
+        self._size_issue_list()
+        if not self.ctrl.streamer.job_active:
+            self.progress.hide()
+            self._set_progress_text("")
+        self._update_buttons()
+        self._fit_later()
+
+    def _set_progress_text(self, text: str) -> None:
+        self.lbl_progress.setText(text)
+        self.lbl_progress.setVisible(bool(text))
+
+    def _size_issue_list(self) -> None:
+        # Tek uyarı için koca bir kutu boş durmasın, çok uyarıda da terminali
+        # ezmesin: satır sayısı kadar, en çok ISSUE_ROWS_VISIBLE satır.
+        rows = min(self.issues.count(), ISSUE_ROWS_VISIBLE)
+        if rows == 0:
+            return
+        h = sum(max(self.issues.sizeHintForRow(i), 20) for i in range(rows))
+        self.issues.setFixedHeight(h + 2 * self.issues.frameWidth() + 6)
+
+    def _fit_later(self) -> None:
+        # Düzen yeni içeriğe göre hesaplandıktan sonra boyutla.
+        QTimer.singleShot(0, self._fit)
+
+    def _fit(self) -> None:
+        """Kartı içeriği kadar uzat ya da kısalt; kalan yer terminalin.
+
+        Kart bir QSplitter içinde. Splitter, içerik sonradan büyüyünce (ilerleme
+        çubuğu, sorun listesi) kartı kendiliğinden büyütmüyor ve düğmeler
+        eziliyordu. Kullanıcı ayırıcıyı sürükleyebilir; içerik değişince yine
+        içeriğe göre ayarlanır.
+        """
+        split = self.parentWidget()
+        if not isinstance(split, QSplitter):
+            return
+        sizes = split.sizes()
+        if len(sizes) != 2 or sum(sizes) <= 0:
+            return
+        need = self.sizeHint().height()
+        total = sum(sizes)
+        top = min(need, total - split.widget(1).minimumSizeHint().height())
+        if top > 0 and top != sizes[0]:
+            split.setSizes([top, total - top])
+
+    def _update_buttons(self) -> None:
+        connected = self.ctrl.connected
+        active = self.ctrl.streamer.job_active
+        p = self.program
+        self.btn_open.setEnabled(not active)
+        self.btn_reload.setEnabled(not active and self.path is not None)
+        self.btn_send.setVisible(not active)
+        self.btn_send.setEnabled(connected and p is not None and p.ok)
+        self.btn_send.setToolTip("" if connected else "Önce bağlanın")
+        self.btn_force.setVisible(not active and p is not None and p.sendable_anyway)
+        self.btn_force.setEnabled(connected)
+        self.btn_pause.setVisible(active)
+        self.btn_stop.setVisible(active)
+        paused = self.ctrl.streamer.paused
+        self.btn_pause.setText("Devam" if paused else "Duraklat")
+        bind_icon(self.btn_pause, "play" if paused else "pause", 18)
+
+    # ============================================================ olaylar
+    def _on_started(self, program: Program) -> None:
+        self._sending = program
+        self._done = 0
+        self._active_s = 0.0
+        self._run_since = time.monotonic()
+        self.progress.setRange(0, max(1, len(program.lines)))
+        self.progress.setValue(0)
+        self.progress.show()
+        self.lbl_result.setText("")
+        self._tick.start()
+        self._update_progress_text()
+        self._update_buttons()
+        self._fit_later()
+
+    def _on_state(self, state: str) -> None:
+        now = time.monotonic()
+        if state == State.PAUSED.value and self._run_since is not None:
+            self._active_s += now - self._run_since
+            self._run_since = None
+        elif state != State.PAUSED.value and self._run_since is None and self.ctrl.streamer.job_active:
+            self._run_since = now
+        self._update_buttons()
+        self._update_progress_text()
+
+    def _active_elapsed(self) -> float:
+        extra = time.monotonic() - self._run_since if self._run_since is not None else 0.0
+        return self._active_s + extra
+
+    def _on_progress(self, done: int, total: int) -> None:
+        self._done = done
+        self.progress.setValue(done)
+        self._update_progress_text()
+
+    def _update_progress_text(self) -> None:
+        p = self._sending
+        if p is None or not self.ctrl.streamer.job_active:
+            return
+        done, total = self._done, len(p.lines)
+        elapsed = self._active_elapsed()
+        est_done = p.time_before(done)
+        est_left = p.total_time - est_done
+        # Gerçek hız tahminden farklıysa (seri hat, Proteus) kalan süreyi düzelt.
+        factor = min(max(elapsed / est_done, 0.5), 3.0) if est_done > 3 else 1.0
+        nxt = min(done, total - 1)
+        src = p.source_lines[nxt] if total else 0
+        where = f"dosyada {src}. satır" if src else "eklenen satır"
+        state = "  ·  DURAKLATILDI" if self.ctrl.streamer.paused else ""
+        self._set_progress_text(
+            f"{done} / {total} satır  ·  sıradaki: {p.lines[nxt]} ({where})  ·  "
+            f"geçen {_clock(elapsed)}  ·  kalan ~{_clock(est_left * factor)}{state}")
+
+    def _on_theme(self) -> None:
+        self._show_program()                       # sorun ikonlarının rengi
+        self._color_result()
+
+    def _color_result(self) -> None:
+        color = getattr(theme.current(), self._result_tone)
+        self.lbl_result.setStyleSheet(f"color: {color}; font-weight: 600;")
+
+    def _on_finished(self, result: JobResult) -> None:
+        self._tick.stop()
+        elapsed = self._active_elapsed()
+        self._run_since = None
+        if result.status == "done":
+            text, color = f"✓ Bitti — {_clock(elapsed)}", "ok_text"
+            self.progress.setValue(self.progress.maximum())
+        elif result.status == "stopped":
+            text, color = f"■ Durduruldu ({result.done}/{result.total})", "warn_text"
+        elif result.status == "error" and result.item is not None:
+            src = self.ctrl.job_source_line(result.item.index)
+            code = result.reply.code if result.reply else "?"
+            text, color = f"✗ Satır {src}: ERR {code} — gönderim durdu, kalem kalktı", "err_text"
+        elif result.status == "timeout":
+            text, color = "✗ Zaman aşımı — gönderim durdu", "err_text"
+        else:
+            text, color = "✗ Yarıda kaldı (bağlantı / kart)", "err_text"
+        self.lbl_result.setText(text)
+        self._result_tone = color
+        self._color_result()
+        self._set_progress_text(f"{result.done} / {result.total} satır  ·  {_clock(elapsed)}")
+        self._update_buttons()
+        self._fit_later()

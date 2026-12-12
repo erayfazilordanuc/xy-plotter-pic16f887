@@ -176,6 +176,12 @@ QLabel[role="chip"] {{
 QLabel[role="chip-warn"] {{
     background: {warn_bg}; color: {warn_text}; border-radius: 9px; padding: 2px 9px; font-weight: 600;
 }}
+QLabel[role="chip-err"] {{
+    background: {err_bg}; color: {err_text}; border-radius: 9px; padding: 2px 9px; font-weight: 600;
+}}
+QLabel[role="chip-ok"] {{
+    background: {ok_bg}; color: {ok_text}; border-radius: 9px; padding: 2px 9px; font-weight: 600;
+}}
 
 /* Durum rozeti (araç çubuğunun sağı) */
 QLabel[role="pill"] {{ border-radius: 11px; padding: 4px 12px; font-weight: 600; }}
@@ -203,6 +209,10 @@ QPushButton[role="primary"]:disabled {{
     background: {primary_off_bg}; border-color: {primary_off_bg}; color: {primary_off_text};
 }}
 QPushButton[role="action"] {{ text-align: left; padding: 7px 10px; }}
+QPushButton[role="danger"] {{ color: {err_text}; }}
+QPushButton[role="danger"]:hover {{ background: {err_bg}; border-color: {err_text}; }}
+QPushButton[role="link"] {{ border: none; background: transparent; color: {accent_text}; padding: 6px 4px; }}
+QPushButton[role="link"]:hover {{ text-decoration: underline; background: transparent; }}
 QPushButton[role="jog"], QToolButton[role="jog"] {{
     min-height: 40px; font-weight: 600; padding: 4px 6px;
 }}
@@ -242,6 +252,15 @@ QSpinBox::up-arrow {{ image: url("{up}"); width: 9px; height: 5px; }}
 QSpinBox::down-arrow {{ image: url("{down}"); width: 9px; height: 5px; }}
 QSpinBox::up-arrow:disabled {{ image: url("{up_off}"); }}
 QSpinBox::down-arrow:disabled {{ image: url("{down_off}"); }}
+
+/* Dosya kartı: ilerleme çubuğu ve sorun listesi */
+QProgressBar {{ background: {chip_bg}; border: none; border-radius: 4px; }}
+QProgressBar::chunk {{ background: {accent}; border-radius: 4px; }}
+QListWidget#issues {{
+    background: {bg}; border: 1px solid {border}; border-radius: 8px; padding: 4px; color: {text};
+}}
+QListWidget#issues::item {{ padding: 2px 4px; border: none; }}
+QListWidget#issues::item:selected {{ background: {accent_soft}; color: {text}; }}
 
 QPlainTextEdit#log {{ background: {card}; border: none; color: {text}; }}
 QTextBrowser {{ background: {card}; border: 1px solid {border}; border-radius: 10px; padding: 6px; }}
@@ -358,6 +377,11 @@ def load_mode() -> str:
 
 def save_mode(mode: str) -> None:
     QSettings(*_SETTINGS).setValue("ui/theme", mode)
+
+
+def app_settings() -> QSettings:
+    """Uygulamanın küçük tercihleri (tema, son klasör): Windows'ta kayıt defteri."""
+    return QSettings(*_SETTINGS)
 
 
 def set_title_bar_dark(widget, dark: bool) -> None:
