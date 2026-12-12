@@ -82,14 +82,61 @@ Sanal cihazla şimdi, kartla donanım gelince aynı liste.
 | `G2 X60 Y10 I10 J0` (X40 Y10'dan) | Yarım daire, ✓ |
 | `M800` | Demo: birkaç satır kendiliğinden gelir, "DEMO son" |
 
-## Aşama 2: dosya gönderimi (henüz yazılmadı)
+## Aşama 2: dosya gönderimi
 
-Planlanan denemeler (üç yolda da aynı):
-- Küçük bir G-code dosyası (kare + daire), ilerleme çubuğu, kalan süre
-- Duraklat / devam et; Durdur → kuyruk temizlenir, kalem kalkar (M5)
-- Dosyanın ortasında hatalı satır → gönderim durur, satır numarası gösterilir
-- Uzun dosya (birkaç bin satır), kopmadan biter
-- Kartla: gönderim sürerken kabloyu çek → uygulama durur, donmaz
+Dosyalar `software/desktop/examples/` klasöründe; her birinin neyi sınadığı
+[examples/README.md](../examples/README.md) içinde. **Aç** düğmesi (ya da
+`Ctrl+O`) bu klasörde açılır; dosyayı karta sürüklemek de olur.
+
+### Sanal cihazla (şimdi)
+
+Port: "Sanal cihaz", Bağlan. Sanal cihaz her hareketi firmware'in hesapladığı
+süre kadar bekleyerek yapar (G28 dahil). Bu yüzden ilerleme, kalan süre ve
+Duraklat / Devam / Durdur kartsız da denenir. Kağıttaki sonuç (iz kopuyor mu,
+ölçü doğru mu) yalnızca kartla görülür.
+
+| # | Ne yapılır | Beklenen |
+|---|---|---|
+| 1 | Bağlanmadan `01_kare_daire` aç | Özet çipleri (13 satır, süre, alan, çizgi boyu), yeşil "gönderilmeye hazır". Gönder soluk, üzerine gelince "Önce bağlanın" |
+| 2 | Bağlan, Gönder | Terminalde "Gönderim başladı…", satırlar ✓ ile akar, kartta "✓ Bitti". Konum kartı X 0 Y 0'da (dosya başa döner), kalem yukarı |
+| 3 | Bağlantıyı kes, yeniden bağlan (konum bilinmez). `02_yildiz` aç, Gönder | Gönderilmez; terminalde "Konum bilinmiyor: önce Sıfırla (G28)…" |
+| 4 | Sıfırla (G28), sonra yine Gönder | Gönderilir, biter |
+| 5 | `04_hatali` aç | 4 kırmızı hata (G91, Z, E, X500), 1 uyarı. Gönder kapalı, "Yine de gönder" yok |
+| 6 | `05_err_testi` aç | 1 hata (satır 11, X450). Gönder kapalı, mavi "Yine de gönder…" var |
+| 7 | "Yine de gönder…" → Evet | 6 satır çalışır. Terminalde `G1 X450 Y90 ✗ ERR 4`, "Gönderim durdu: dosyanın 11. satırı", ardından `M5 ✓`. Kartta kırmızı "Satır 11: ERR 4 — gönderim durdu, kalem kalktı". Satır 12 ve sonrası gönderilmez |
+| 8 | ERR'den sonra bir jog düğmesi | Çalışır (ERR durumu yeni komutla temizlenir) |
+| 9 | `06_baska_program` aç | Hata yok, 3 uyarı (M3 S, yay bölündü, G4), gri bilgi satırları (G21, G90, G17, G94, M2 atlandı). G28 yoksa önce Sıfırla, sonra Gönder → biter |
+| 10 | `03_spiral_uzun` aç, Gönder | İlerleme çubuğu ve alttaki satır: "n / 1011 satır · sıradaki: … (dosyada k. satır) · geçen · kalan" |
+| 11 | Gönderim sürerken terminale komut yazmak ya da jog | Reddedilir: "Dosya gönderiliyor; komut göndermek için önce duraklatın" / "…elle hareket yapılamaz…" |
+| 12 | **Duraklat** | Çalışan satır bitince durur; rozet "Duraklatıldı", düğme "Devam" olur, geçen süre durur |
+| 13 | Duraklatılmışken 10 mm jog ve Kalem yukarı | İkisi de çalışır |
+| 14 | **Devam** | Terminalde "Devam: kalem ve konum dosyanın kaldığı yere getiriliyor (M5, G0 X.. Y.., M3)", sonra dosya sürer |
+| 15 | **Durdur** | Kalan satırlar silinir, çalışan satır bitince `M5`; kartta "■ Durduruldu (n/1011)" |
+| 16 | Açık bir dosyayı not defterinde değiştir, kaydet, ↻ (yeniden oku) | Özet yeni içeriğe göre değişir |
+| 17 | Koyu temaya geç | Kart, çipler ve sorun listesi okunur kalır; sonuç yazısının rengi temaya uyar |
+
+### Kartla (PIC ya da Arduino) / Proteus
+
+Önce aşama 1 listesi geçmiş olmalı (motor yönü, G28 ya da anahtarsız G92).
+**Anahtar takılı değilse** dosyaları G28'siz (02, 06) kullanın. 01 ve 03
+G28 ile başlıyor: anahtarsız makinede G28 450 mm arar ve ERR 5 ile biter.
+Onları denemek için baştaki `G28` satırını silin ve önce
+"Burası alanın ortası" ile konum verin. Bu durumda çizimler alanın ortasından
+sayılır (01 sağa, 03 sağ üste uzar): kağıdı ona göre koyun.
+
+| # | Ne yapılır | Beklenen |
+|---|---|---|
+| K1 | `01_kare_daire`, kalem kağıtta | Kare 60 × 60 mm, daire Ø 60 mm (cetvelle ölçün). Süre kartta tahminden çok sapmamalı |
+| K2 | `03_spiral_uzun`: Duraklat → jog → Devam (12–14. adımlar) | Kalem kaldığı yere gider, iner; spiral kağıtta kesintisiz sürer (iz kopmamalı, kaymamalı) |
+| K3 | Birkaç saniye sonra **Durdur** | Kalem gerçekten kalkar, motorlar durur |
+| K4 | `05_err_testi` → Yine de gönder | 7. adımla aynı; kalem gerçekten kalkmalı, makine X450'ye gitmemeli |
+| K5 | Gönderim sürerken USB kablosunu çek | Uygulama donmaz; "Gönderim yarıda kaldı: bağlantı koptu", rozet "Bağlı değil" |
+| K6 | Gönderim sürerken karttaki reset (PIC: MCLR, Uno: RESET) | "Gönderim yarıda kaldı: kart yeniden başladı". Konum bilinmez olur, yeniden G28 / G92 gerekir |
+| K7 | Proteus ile 03 | Proteus gerçek zamandan yavaş çalışabilir; kalan süre gerçek hıza göre düzeltilmeli (zaman aşımı olmamalı) |
+
+Kartla yapılan denemelerin hiçbiri henüz yapılmadı (donanım yok).
+Süre tahmininin kartta ne kadar tuttuğu ve K5'te pyserial'ın kopmayı ne kadar
+sürede fark ettiği **doğrulanmadı**.
 
 ## Sonraki aşamalar
 

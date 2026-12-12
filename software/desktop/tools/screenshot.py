@@ -3,7 +3,7 @@ tools/screenshot.py - README için ekran görüntüsü üretir.
 
 Pencereyi ekransız açar, sanal cihaza bağlar, birkaç komut gönderir ve
 pencerenin görüntüsünü docs/screenshots/ altına kaydeder. Ekranda pencere
-açılmaz.
+açılmaz. Aşama 2 görüntüleri examples/ altındaki örnek dosyalarla çekilir.
 
 Çalıştırma:  .venv\\Scripts\\python tools\\screenshot.py
 """
@@ -39,6 +39,7 @@ def main() -> None:
     for mode, suffix in ((LIGHT, ""), (DARK, "-dark")):
         apply_theme(app, mode)             # app.py ile aynı görünüm
         shoot(app, cfg, out_dir, suffix)
+        shoot_job(app, cfg, out_dir, suffix)
     print("kaydedildi:", out_dir)
 
 
@@ -80,6 +81,63 @@ def shoot(app: QApplication, cfg: MachineConfig, out_dir: Path, suffix: str) -> 
     app.processEvents()
     about.grab().save(str(out_dir / f"about{suffix}.png"))
     about.close()
+    w.close()
+
+
+class StallingDevice(MockDevice):
+    """Belli sayıda komuttan sonra cevap vermeyi bırakan sanal cihaz.
+
+    Senkron sanal cihaz bütün dosyayı bir anda bitirir; gönderimin ortasını
+    göstermek için cihazı N. komuttan sonra susturuyoruz.
+    """
+
+    def __init__(self, stall_after: int) -> None:
+        super().__init__()
+        self.stall_after = stall_after
+
+    def _execute(self) -> int:
+        if len(self.executed) >= self.stall_after:
+            self.mute_results = True
+        return super()._execute()
+
+
+def _window(cfg: MachineConfig, device: MockDevice) -> MainWindow:
+    w = MainWindow(cfg)
+    w.resize(1280, 820)
+    w.show()
+    w.port_combo.setCurrentIndex(w.port_combo.findData(MOCK_PORT_NAME))
+    w.ctrl.connect_to(MOCK_PORT_NAME, transport=MockTransport(device, threaded=False))
+    return w
+
+
+def shoot_job(app: QApplication, cfg: MachineConfig, out_dir: Path, suffix: str) -> None:
+    examples = ROOT / "examples"
+
+    # 1) Başka programın dosyası: dönüştürmeler ve uyarılar listede.
+    w = _window(cfg, MockDevice())
+    w.panel.findChild(QPushButton, "quick_G28").click()
+    w.job_panel.load_file(examples / "06_baska_program.gcode")
+    app.processEvents()
+    w.grab().save(str(out_dir / f"stage2-load{suffix}.png"))
+    w.close()
+
+    # 2) Uzun dosya gönderilirken: ilerleme, sıradaki satır, kalan süre.
+    w = _window(cfg, StallingDevice(stall_after=420))
+    w.job_panel.load_file(examples / "03_spiral_uzun.gcode")
+    w.job_panel.send()
+    w.job_panel._run_since -= 58            # görüntüde "geçen" süre gerçekçi dursun
+    w.job_panel._update_progress_text()
+    app.processEvents()
+    w.grab().save(str(out_dir / f"stage2-send{suffix}.png"))
+    w.close()
+
+    # 3) Hatalı dosya "yine de" gönderildi: ERR'de durdu, kalem kalktı.
+    w = _window(cfg, MockDevice())
+    w.panel.findChild(QPushButton, "quick_G28").click()
+    w.job_panel.load_file(examples / "05_err_testi.gcode")
+    w.job_panel.send(force=True)
+    app.processEvents()
+    w.grab().save(str(out_dir / f"stage2-err{suffix}.png"))
     w.close()
 
 

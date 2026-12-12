@@ -11,7 +11,7 @@ tanımlı (firmware sürümü **B12**).
 | Aşama | İçerik | Durum |
 |---|---|---|
 | 1 | Bağlantı, ham terminal, hızlı butonlar, elle hareket (jog), sanal cihaz | ✅ tamamlandı |
-| 2 | G-code dosyası gönderme (ilerleme, süre, duraklat/durdur, hata, zaman aşımı) | ⏳ |
+| 2 | G-code dosyası gönderme (kontrol, ilerleme, süre, duraklat/devam/durdur, ERR'de durma) | ✅ sanal cihazla test edildi, kartta denenmedi |
 | 3 | Önizleme (yol planı, çalışma alanı, sınır uyarısı, süre) | ⏳ |
 | 4 | Uygulama içinde çizim (serbest, çizgi, dikdörtgen, daire, yazı; RDP) | ⏳ |
 | 5 | SVG içe aktarma (vpype + vpype-gcode) | ⏳ |
@@ -24,6 +24,15 @@ tanımlı (firmware sürümü **B12**).
 Koyu tema:
 
 ![Ana pencere, koyu tema](docs/screenshots/stage1-main-dark.png)
+
+Aşama 2, dosya gönderimi sürerken (koyu tema):
+
+![Uzun dosya gönderilirken: ilerleme, sıradaki satır, kalan süre](docs/screenshots/stage2-send-dark.png)
+
+Başka bir programın dosyası açıldığında uyarılar, firmware'in ERR'inde durma:
+
+![Dosya açıldı: özet ve uyarılar](docs/screenshots/stage2-load.png)
+![Hatalı satırda ERR 4, gönderim durdu, kalem kalktı](docs/screenshots/stage2-err.png)
 
 ## Kurulum
 
@@ -95,6 +104,51 @@ Windows'un açık/koyu ayarına uyulur.
 6. Donanım yoksa port listesinden **Sanal cihaz**'ı seçin. Bilgisayarda firmware
    B12'yi taklit eden bir cihaz çalışır (aşağıda "Gerçek donanım olmadan").
 
+## Kullanım (aşama 2): G-code dosyası gönderme
+
+Sağ üstteki **Dosya** kartı. Örnek dosyalar `examples/` klasöründe; her birinin
+neyi denediği [examples/README.md](examples/README.md) içinde.
+
+1. **Aç** (ya da `Ctrl+O`, ya da dosyayı karta sürükleyin). Uygulama dosyayı
+   okur, firmware'in anlayacağı biçime çevirir ve kontrol eder. Çipler satır
+   sayısını, tahmini süreyi, kapladığı alanı ve kalem aşağıdayken gidilen yolu
+   gösterir.
+2. **Sorun listesi** üç renkte:
+   - kırmızı **hata**: gönderilmez (alan dışı hedef, G91 göreli koordinat, Z
+     ekseni, E parametresi gibi);
+   - turuncu **uyarı**: satır değiştirildi ya da atlandı (G4, anlamsız
+     parametre, firmware'in yay alanına sığmayan yayın G1 parçalarına
+     bölünmesi);
+   - gri **bilgi**: zararsız atlamalar (G21, G90, G17, M2…).
+3. **Gönder**: dosya satır satır gider. Dosya G28 ile başlamıyorsa önce makinenin
+   konumu bilinmeli (Sıfırla ya da Konumu tanımla); bilinmiyorsa uygulama
+   göndermez, çünkü dosyanın koordinatları mutlaktır.
+4. Gönderim sürerken: ilerleme çubuğu, sıradaki satır (dosyadaki satır
+   numarasıyla), geçen ve kalan süre. Kalan süre gerçek hıza göre düzeltilir.
+   Elle komut ve jog bu sırada kapalıdır.
+5. **Duraklat**: çalışan satır bitince durur. Duraklatınca elle komut ve jog
+   serbest. **Devam**: uygulama önce kalemi kaldırır, dosyanın kaldığı yere
+   gider, kalem aşağıdaysa indirir, sonra devam eder.
+6. **Durdur**: kalan satırlar silinir, çalışan satır bitince kalem kalkar (M5).
+7. Firmware bir satıra `ERR` verirse gönderim durur, kalem kalkar ve kartta
+   hatanın dosyadaki satır numarası yazar. Firmware'in de reddedeceği hatalar
+   (alan dışı, bilinmeyen komut) varsa **Yine de gönder…** çıkar: ERR'de
+   durmayı denemek için.
+8. Dosyayı başka bir programda değiştirdiyseniz ↻ ile yeniden okuyun.
+
+Dosyadan firmware'e yapılan çeviriler:
+
+| Dosyada | Firmware'e giden |
+|---|---|
+| `N10 G1 X10.0000 Y5 F1200.5*47` | `G1 X10 Y5 F1200` (satır numarası, sağlama toplamı, F'nin küsuratı atılır) |
+| `X20 Y30` (komutsuz satır) | Önceki hareket komutuyla: `G1 X20 Y30` |
+| `G0 X1 Y2 M3` gibi tek satırda birden çok komut | Ayrı satırlar |
+| `M84`, `M4` | `M18`, `M3` |
+| `G21`, `G90`, `G17`, `G94`, `M2`, `M30`, `%`, yorumlar `;` ve `( )` | Atlanır |
+| `G4` | Atlanır (uyarı): firmware'de yok |
+| Yayın tam dairesi X 409,575 mm'yi aşıyorsa | G1 parçaları (uyarı). Firmware'in yay hesabı 16 bit olduğu için |
+| Dosya kalem aşağıda biterse | Sona `M5` eklenir |
+
 ### Uygulamanın uyguladığı protokol kuralları
 
 Ayrıntılar [docs/protocol.md](../../docs/protocol.md) dosyasında.
@@ -113,12 +167,12 @@ Ayrıntılar [docs/protocol.md](../../docs/protocol.md) dosyasında.
 
 ```mermaid
 flowchart TB
-    UI["ui (PySide6)<br/>ana pencere, konum, jog, terminal, tema, ikonlar"]
+    UI["ui (PySide6)<br/>ana pencere, konum, jog, dosya kartı, terminal, tema, ikonlar"]
     C["controller (Qt köprüsü)<br/>thread → ana thread, makine durumu, jog hedefi, zaman aşımı"]
     S["streamer<br/>tek satırlık kuyruk, durum makinesi"]
     P["protocol<br/>satır biçimi, echo ayıklama, ok/ERR, hata kodları"]
     T["transport<br/>SerialTransport (pyserial, okuma/yazma thread'leri) · MockTransport"]
-    G["gcode (saf fonksiyonlar)<br/>ayrıştırma, makine durumu, süre tahmini"]
+    G["gcode (saf fonksiyonlar)<br/>ayrıştırma, makine durumu, süre tahmini, dosya kontrolü"]
     M["mock_device<br/>firmware B12 taklidi"]
     HW[("PIC16F887<br/>firmware B12")]
 
@@ -136,7 +190,7 @@ flowchart TB
 | [xyplotter/protocol.py](xyplotter/protocol.py) | Firmware'e özgü her şey: satır biçimi, echo, cevaplar, hata kodları. Protokol değişirse yalnızca bu dosya değişir. | Hayır |
 | [xyplotter/transport/](xyplotter/transport/) | Bayt taşıyan bağlantılar. Okuma ayrı thread'de yapılır. Bluetooth (HC-05) da bir COM portu olduğu için `SerialTransport` ile çalışır. HM-10 (BLE) için aynı arayüzle yeni bir sınıf yazılabilir. | Hayır |
 | [xyplotter/streamer.py](xyplotter/streamer.py) | Gönderim kuyruğu ve durum makinesi: bağlı değil / hazır / çalışıyor / duraklatıldı / hata. | Hayır |
-| [xyplotter/gcode/](xyplotter/gcode/) | Ayrıştırma, makine durumu, firmware'in hız profiliyle süre tahmini. | Hayır |
+| [xyplotter/gcode/](xyplotter/gcode/) | Ayrıştırma, makine durumu, firmware'in hız profiliyle süre tahmini. [program.py](xyplotter/gcode/program.py): dosyayı firmware biçimine çevirme, kontrol, devam satırları. | Hayır |
 | [xyplotter/mock_device.py](xyplotter/mock_device.py) | Firmware B12 taklidi: echo, ok/ERR, sınırlar, 31 baytlık tampon, butonlar, demo. Süreler firmware'in tik döngüsüyle hesaplanır. | Hayır |
 | [xyplotter/controller.py](xyplotter/controller.py) | Arayüz ile alt katmanlar arasındaki köprü. | Evet |
 | [xyplotter/ui/](xyplotter/ui/) | PySide6 pencereleri. Görünüm (renkler, köşeler, kaydırma çubukları) tek yerde: [theme.py](xyplotter/ui/theme.py). İkonlar: [icons.py](xyplotter/ui/icons.py) + `icons/` klasörü. | Evet |
@@ -159,6 +213,8 @@ demek; bu yük arayüzü yavaşlatmaz.
 | `tests/test_gcode.py` | Ayrıştırıcı, makine durumu, süre tahmini. Süre tahmini iki bağımsız kaynağa karşı sınanır: `simulation/plotter_sim.py` sonuçları ve firmware'in tik tik modeli. |
 | `tests/test_mock_device.py` | Sahte cihazın firmware gibi davranması: hata kodları, uzun satır, sayı kesme, G28, yay sınırı, butonlar, demo |
 | `tests/test_streamer.py` | Tek satır kuralı, butondan araya giren satırlar, iş akışı, ERR'de durma, zaman aşımı, duraklat/devam, durdur + M5 |
+| `tests/test_program.py` | Dosya çevirisi ve kontrolü: komutsuz satırlar, N/sağlama toplamı, alan dışı (tek hata, sonraki satırlara taşmaz), yay bölme, I/J yuvarlama, desteklenmeyenler, devam satırları; örnek dosyalar açıklamalarına uyuyor ve temizler sanal cihazda ERR'siz çalışıyor |
+| `tests/test_job.py` | Dosya gönderimi uçtan uca: sonuna kadar gönderme, konum bilinmezken reddetme, ERR'de durma + kalem kaldırma + doğru satır numarası, gönderim sırasında elle komut engeli, duraklat → jog → devam (konum ve kalem geri gelir), durdur, dosya kartı |
 | `tests/test_controller.py` | Bağlanınca konum okuma, jog ve alan kırpma, hata metinleri, buton takibi, terminal görünümleri (Sade satır birleştirme, görünüm değiştirme), tema, ana pencere duman testi (ekransız) |
 
 ## Gerçek donanım olmadan
