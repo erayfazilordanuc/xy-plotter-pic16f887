@@ -90,9 +90,10 @@ def refresh_bound_icons() -> None:
 
 # ------------------------------------------------------------ uygulama ikonu
 def app_icon() -> QIcon:
-    """Pencere ve görev çubuğu ikonu: mavi yuvarlak kare içinde beyaz
-    "pen-tool". Çizgi ikon tek başına görev çubuğunda soluk ve küçük
-    kalıyordu; dolu zemin her boyutta ve iki temada da seçilir."""
+    """Pencere ve görev çubuğu ikonu: mavi yuvarlak kare içinde beyaz ekran
+    ve ekranda çizen kalem (icons/app-monitor-pen.svg): bilgisayardan
+    plottera çizim. Dolu zemin görev çubuğunda her boyutta ve iki temada da
+    seçilir; çizgi ikon tek başına soluk kalıyordu."""
     ic = QIcon()
     for size in (16, 24, 32, 48, 64, 128, 256):
         pm = QPixmap(size, size)
@@ -103,8 +104,8 @@ def app_icon() -> QIcon:
         p.setBrush(QColor(theme.ACCENT))
         r = size * 0.22
         p.drawRoundedRect(QRectF(0, 0, size, size), r, r)
-        m = size * 0.2                       # ikonun kenar boşluğu
-        _renderer("pen-tool", "#ffffff").render(p, QRectF(m, m, size - 2 * m, size - 2 * m))
+        m = size * 0.16                      # ikonun kenar boşluğu
+        _renderer("app-monitor-pen", "#ffffff").render(p, QRectF(m, m, size - 2 * m, size - 2 * m))
         p.end()
         ic.addPixmap(pm)
     return ic
