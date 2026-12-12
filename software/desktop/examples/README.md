@@ -13,7 +13,7 @@ değiştirmek için betiği düzenleyip yeniden çalıştırın:
 
 | Dosya | Ne sınar | Beklenen |
 |---|---|---|
-| `01_kare_daire.gcode` | İlk gönderim. G28 ile başlar, kare + tam daire (G2). 13 satır | "gönderilmeye hazır". Sıfırlanmış makinede ~35 s, sonunda "✓ Bitti" |
+| `01_kare_daire.gcode` | İlk gönderim. G28 ile başlar, kare + tam daire (G2). 13 satır | "gönderilmeye hazır". Süre çipi "~26 s + G28" (G28'in süresi taşıyıcının yerine bağlı), sonunda "✓ Bitti" |
 | `02_yildiz.gcode` | Konum bilinmeden gönderme. G28 **yok**. 42 satır | Bağlanır bağlanmaz Gönder'e basınca gönderilmez, terminalde "Konum bilinmiyor: önce Sıfırla (G28) ya da 'Konumu tanımla'" uyarısı çıkar. G28'den sonra gönderilir |
 | `03_spiral_uzun.gcode` | Uzun dosya: ilerleme, kalan süre, Duraklat / Devam / Durdur. G28 ile başlar. 1011 satır | ~3–4 dk. Duraklatıp jog yapınca Devam kalemi ve konumu geri getirir; Durdur kalemi kaldırır |
 | `04_hatali.gcode` | Gönderilemeyen dosya: G91, Z, E (3B yazıcı dosyası), alan dışı hedef | 4 hata, 1 uyarı. Gönder kapalı, "Yine de gönder" de yok |

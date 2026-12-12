@@ -138,8 +138,38 @@ Kartla yapılan denemelerin hiçbiri henüz yapılmadı (donanım yok).
 Süre tahmininin kartta ne kadar tuttuğu ve K5'te pyserial'ın kopmayı ne kadar
 sürede fark ettiği **doğrulanmadı**.
 
+## Aşama 3: 3B görünüm ve önizleme
+
+### Sanal cihazla (şimdi)
+
+| # | Ne yapılır | Beklenen |
+|---|---|---|
+| 1 | Sağ üstteki küp ikonuna, sonra kartın **x**'ine, sonra `Ctrl+3`'e bas | Kart açılır / kapanır; terminal boşalan yeri alır. Uygulamayı kapatıp açınca son hali hatırlanır |
+| 2 | Bağlanmadan `02_yildiz` aç, ▶ | "ÖNİZLEME" yazar, makine yıldızı ve kareleri çizer. Terminale hiçbir satır düşmez |
+| 3 | Hızı 5× ve 20× yap; kaydırıcıyı ileri geri sürükle | Hız değişir; geri sarınca iz de geri gider |
+| 4 | Bağlan | Makine soluk, "konum bilinmiyor" |
+| 5 | Sıfırla (G28) | "sıfırlanıyor…", bitince makine (0, 0)'da net, "CANLI" |
+| 6 | Elle hareket X+ / Y+ (50 mm) | Taşıyıcı X'te, kalem kızağı kol üzerinde Y'de akıcı gider |
+| 7 | Kalem aşağı, birkaç jog, Kalem yukarı | Kalem iner, jog'lar kağıtta koyu iz bırakır |
+| 8 | `01_kare_daire` gönder | İz planın üstünden gider; daire yuvarlak. Süre çipi "~26 s + G28" |
+| 9 | `03_spiral_uzun` gönder, **Duraklat**, jog, **Devam** | Duraklatınca kalem durur, jog'u izler, Devam'da kaldığı yere dönüp sürer |
+| 10 | `05_err_testi` aç, "Yine de gönder…" → **Evet** | X450 satırı planda kırmızı; makine oraya gitmez, kalem kalkar. Düğmeler "Evet / Hayır" |
+| 11 | Sürükle, sağ tuşla sürükle, tekerlek, çift tık; "üstten bak" | Döner, kayar, yakınlaşır, başa döner |
+| 12 | Pencereyi genişlet / daralt, temayı değiştir | Genişte terminalle yan yana, darda alt alta; iki temada da okunur |
+
+### Kartla (PIC ya da Arduino) / Proteus
+
+| # | Ne yapılır | Beklenen |
+|---|---|---|
+| L1 | Makineye ve ekrana aynı anda bakarak 50 mm jog | Yönler aynı: ekranda X+ giderken gerçek taşıyıcı da X+ gider |
+| L2 | `01_kare_daire` | Ekrandaki kalem gerçeğiyle yaklaşık birlikte başlar ve biter |
+| L3 | Proteus ile `01` | İlk bir iki hareketten sonra animasyon Proteus'un hızına uyar |
+
+Kartla hiçbiri denenmedi. Ekranla makine arasındaki zaman farkı ölçülmedi:
+**doğrulanmadı**.
+
 ## Sonraki aşamalar
 
-3 (önizleme), 4 (uygulamada çizim) ve 5 (SVG) aynı dosya gönderimini
-kullanır. Kartla denemeleri aşama 2'nin listesiyle aynıdır, ek olarak çizimin
-kağıtta ölçüsü kontrol edilir.
+4 (uygulamada çizim) ve 5 (SVG) aynı dosya gönderimini ve önizlemeyi kullanır.
+Kartla denemeleri aşama 2'nin listesiyle aynıdır, ek olarak çizimin kağıtta
+ölçüsü kontrol edilir.

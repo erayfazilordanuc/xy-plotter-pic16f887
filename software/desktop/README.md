@@ -12,7 +12,7 @@ tanımlı (firmware sürümü **B12**).
 |---|---|---|
 | 1 | Bağlantı, ham terminal, hızlı butonlar, elle hareket (jog), sanal cihaz | ✅ tamamlandı |
 | 2 | G-code dosyası gönderme (kontrol, ilerleme, süre, duraklat/devam/durdur, ERR'de durma) | ✅ sanal cihazla test edildi, kartta denenmedi |
-| 3 | Önizleme (yol planı, çalışma alanı, sınır uyarısı, süre) | ⏳ |
+| 3 | 3B canlı görünüm ve önizleme (yol planı, çalışma alanı, alan dışı satırlar, oynatma) | ✅ sanal cihazla test edildi, kartta denenmedi |
 | 4 | Uygulama içinde çizim (serbest, çizgi, dikdörtgen, daire, yazı; RDP) | ⏳ |
 | 5 | SVG içe aktarma (vpype + vpype-gcode) | ⏳ |
 | 6 | Resimden G-code (sonraki sürüm; şimdilik DrawingBotV3 ile) | ⏳ |
@@ -149,6 +149,32 @@ Dosyadan firmware'e yapılan çeviriler:
 | Yayın tam dairesi X 409,575 mm'yi aşıyorsa | G1 parçaları (uyarı). Firmware'in yay hesabı 16 bit olduğu için |
 | Dosya kalem aşağıda biterse | Sona `M5` eklenir |
 
+## Kullanım (aşama 3): 3B görünüm
+
+![Dosyanın önizlemesi](docs/screenshots/stage3-preview-dark.png)
+
+Dosya kartının altındaki **3B görünüm** kartı. Sağ üstteki küp ikonu, Ayarlar
+menüsü ya da `Ctrl+3` ile açılıp kapanır; seçim hatırlanır. Kapalıyken çizim
+yapılmaz. Yatık pencerede terminalle yan yana, dar pencerede alt altadır.
+
+- **CANLI:** gönderilen her hareket (dosya, elle hareket, terminal) süresi
+  boyunca oynatılır, kalemin kağıtta bıraktığı iz görünür. Firmware konumu
+  yalnızca hareket bitince bildirdiği için aradaki yer, firmware'in hız ve ivme
+  hesabından **tahmindir**; her satırın `ok`'uyla kesin değere oturur.
+- **Konum bilinmiyor:** G28 ya da G92'den önce makine soluk çizilir.
+- **Önizleme:** dosya açıkken alttaki ▶ dosyayı makineye hiçbir şey göndermeden
+  oynatır (1×, 5×, 20×). Kaydırıcıyla istenen ana gidilir. Makineye bir komut
+  gidince görünüm canlıya döner.
+- **Kağıttaki çizgiler:** soluk mavi = dosyanın planı, kesikli = kalem yukarıda
+  gidiş, kırmızı = alan dışı satır, koyu mavi = çizilen iz.
+- **Fare:** sürükle = döndür, sağ tuşla sürükle = kaydır, tekerlek =
+  yakınlaştır, çift tık = başa dön. Başlıktaki düğmeler: kağıdı temizle, üstten
+  bak, 3B açı, kapat.
+
+Çalışma alanı gerçek ölçüdedir (420 × 360 mm). Makinenin parça ölçüleri
+temsilîdir; düzeni proje tarifinden: X çubukları üzerinde giden taşıyıcı,
+kağıdın üstüne uzanan kol ve kolda giden kalem kızağı.
+
 ### Uygulamanın uyguladığı protokol kuralları
 
 Ayrıntılar [docs/protocol.md](../../docs/protocol.md) dosyasında.
@@ -167,7 +193,7 @@ Ayrıntılar [docs/protocol.md](../../docs/protocol.md) dosyasında.
 
 ```mermaid
 flowchart TB
-    UI["ui (PySide6)<br/>ana pencere, konum, jog, dosya kartı, terminal, tema, ikonlar"]
+    UI["ui (PySide6)<br/>ana pencere, konum, jog, dosya kartı, 3B görünüm, terminal, tema, ikonlar"]
     C["controller (Qt köprüsü)<br/>thread → ana thread, makine durumu, jog hedefi, zaman aşımı"]
     S["streamer<br/>tek satırlık kuyruk, durum makinesi"]
     P["protocol<br/>satır biçimi, echo ayıklama, ok/ERR, hata kodları"]
@@ -190,10 +216,11 @@ flowchart TB
 | [xyplotter/protocol.py](xyplotter/protocol.py) | Firmware'e özgü her şey: satır biçimi, echo, cevaplar, hata kodları. Protokol değişirse yalnızca bu dosya değişir. | Hayır |
 | [xyplotter/transport/](xyplotter/transport/) | Bayt taşıyan bağlantılar. Okuma ayrı thread'de yapılır. Bluetooth (HC-05) da bir COM portu olduğu için `SerialTransport` ile çalışır. HM-10 (BLE) için aynı arayüzle yeni bir sınıf yazılabilir. | Hayır |
 | [xyplotter/streamer.py](xyplotter/streamer.py) | Gönderim kuyruğu ve durum makinesi: bağlı değil / hazır / çalışıyor / duraklatıldı / hata. | Hayır |
-| [xyplotter/gcode/](xyplotter/gcode/) | Ayrıştırma, makine durumu, firmware'in hız profiliyle süre tahmini. [program.py](xyplotter/gcode/program.py): dosyayı firmware biçimine çevirme, kontrol, devam satırları. | Hayır |
+| [xyplotter/gcode/](xyplotter/gcode/) | Ayrıştırma, makine durumu, firmware'in hız profiliyle süre tahmini. [program.py](xyplotter/gcode/program.py): dosyayı firmware biçimine çevirme, kontrol, devam satırları. [motion.py](xyplotter/gcode/motion.py): bir komut çalışırken kalem t. saniyede nerede. | Hayır |
+| [xyplotter/live.py](xyplotter/live.py) | Canlı takip: gönderilen satırın neresinde olunduğunu tahmin eder, yavaş bağlantıda (Proteus) kendini ölçülen hıza ayarlar. | Hayır |
 | [xyplotter/mock_device.py](xyplotter/mock_device.py) | Firmware B12 taklidi: echo, ok/ERR, sınırlar, 31 baytlık tampon, butonlar, demo. Süreler firmware'in tik döngüsüyle hesaplanır. | Hayır |
 | [xyplotter/controller.py](xyplotter/controller.py) | Arayüz ile alt katmanlar arasındaki köprü. | Evet |
-| [xyplotter/ui/](xyplotter/ui/) | PySide6 pencereleri. Görünüm (renkler, köşeler, kaydırma çubukları) tek yerde: [theme.py](xyplotter/ui/theme.py). İkonlar: [icons.py](xyplotter/ui/icons.py) + `icons/` klasörü. | Evet |
+| [xyplotter/ui/](xyplotter/ui/) | PySide6 pencereleri. Görünüm (renkler, köşeler, kaydırma çubukları) tek yerde: [theme.py](xyplotter/ui/theme.py). İkonlar: [icons.py](xyplotter/ui/icons.py) + `icons/` klasörü. 3B görünüm: [live_view.py](xyplotter/ui/live_view.py) + [scene3d.py](xyplotter/ui/scene3d.py); OpenGL yok, QPainter ile çizilir (ek bağımlılık ve ekran kartı sorunu olmasın diye). | Evet |
 | [xyplotter/config.py](xyplotter/config.py) | Makine ayarları (TOML). | Hayır |
 
 Thread düzeni: seri port okuma ve yazma thread'lerinde çalışır. Gelen baytlar
@@ -215,6 +242,7 @@ demek; bu yük arayüzü yavaşlatmaz.
 | `tests/test_streamer.py` | Tek satır kuralı, butondan araya giren satırlar, iş akışı, ERR'de durma, zaman aşımı, duraklat/devam, durdur + M5 |
 | `tests/test_program.py` | Dosya çevirisi ve kontrolü: komutsuz satırlar, N/sağlama toplamı, alan dışı (tek hata, sonraki satırlara taşmaz), yay bölme, I/J yuvarlama, desteklenmeyenler, devam satırları; örnek dosyalar açıklamalarına uyuyor ve temizler sanal cihazda ERR'siz çalışıyor |
 | `tests/test_job.py` | Dosya gönderimi uçtan uca: sonuna kadar gönderme, konum bilinmezken reddetme, ERR'de durma + kalem kaldırma + doğru satır numarası, gönderim sırasında elle komut engeli, duraklat → jog → devam (konum ve kalem geri gelir), durdur, dosya kartı |
+| `tests/test_live.py` | Hareket modeli (hız profili, yay, G28 sırası), canlı takip, kamera izdüşümü, 3B kart: yalnızca çizilen iz, makineye dokunmayan önizleme, kapalıyken iş yapmama, cevap kaybolunca durma; G28'siz süre tahmini |
 | `tests/test_controller.py` | Bağlanınca konum okuma, jog ve alan kırpma, hata metinleri, buton takibi, terminal görünümleri (Sade satır birleştirme, görünüm değiştirme), tema, ana pencere duman testi (ekransız) |
 
 ## Gerçek donanım olmadan

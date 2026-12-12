@@ -28,7 +28,10 @@ from xyplotter.mock_device import MockDevice  # noqa: E402
 from xyplotter.transport import MOCK_PORT_NAME, MockTransport  # noqa: E402
 from xyplotter.ui.about import AboutDialog  # noqa: E402
 from xyplotter.ui.main_window import MainWindow  # noqa: E402
+from xyplotter.ui import theme  # noqa: E402
 from xyplotter.ui.theme import DARK, LIGHT, apply_theme  # noqa: E402
+
+theme.load_live_view = lambda: True        # kullanıcının kayıtlı tercihi görüntüyü değiştirmesin
 
 
 def main() -> None:
@@ -40,6 +43,7 @@ def main() -> None:
         apply_theme(app, mode)             # app.py ile aynı görünüm
         shoot(app, cfg, out_dir, suffix)
         shoot_job(app, cfg, out_dir, suffix)
+        shoot_live(app, cfg, out_dir, suffix)
     print("kaydedildi:", out_dir)
 
 
@@ -138,6 +142,20 @@ def shoot_job(app: QApplication, cfg: MachineConfig, out_dir: Path, suffix: str)
     w.job_panel.send(force=True)
     app.processEvents()
     w.grab().save(str(out_dir / f"stage2-err{suffix}.png"))
+    w.close()
+
+
+def shoot_live(app: QApplication, cfg: MachineConfig, out_dir: Path, suffix: str) -> None:
+    """Aşama 3: geniş pencerede dosyanın önizlemesi (makineye gönderilmeden)."""
+    w = _window(cfg, MockDevice())
+    w.resize(1500, 860)
+    app.processEvents()
+    w.job_panel.load_file(ROOT / "examples" / "02_yildiz.gcode")
+    app.processEvents()
+    w.live_panel.seek(52)
+    w.live_panel._show_slider()
+    app.processEvents()
+    w.grab().save(str(out_dir / f"stage3-preview{suffix}.png"))
     w.close()
 
 
