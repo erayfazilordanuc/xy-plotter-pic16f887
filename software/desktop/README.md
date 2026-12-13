@@ -437,6 +437,9 @@ Her aşamada sanal cihaz, PIC ve Arduino ile ne denenecek:
 
 ## Kullanılan kütüphaneler ve lisansları
 
+Bu projenin kendi kodu [MIT lisansıyla](../../LICENSE) yayımlanıyor. Kullandığı
+kütüphanelerin lisansları ayrı:
+
 | Kütüphane | Ne için | Lisans |
 |---|---|---|
 | [PySide6-Essentials](https://pypi.org/project/PySide6-Essentials/) (Qt for Python) | Arayüz. Tam PySide6 yerine yalnızca temel modüller (QtCore, QtGui, QtWidgets); indirme ve exe daha küçük | LGPLv3 / GPLv2 / GPLv3 (biz LGPLv3 koşullarıyla kullanıyoruz) |
