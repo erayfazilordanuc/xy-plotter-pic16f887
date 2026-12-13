@@ -1,0 +1,6 @@
+# KiCad ve Proteus yedekleri, kisisel pencere ayarlari (tasarimin parcasi degil)
+*-backups/
+*.kicad_prl
+fp-info-cache
+Project Backups/
+*.workspace
