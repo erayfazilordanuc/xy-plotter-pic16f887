@@ -167,3 +167,15 @@ def test_job_panel_opens_svg_through_the_dialog(qapp, monkeypatch):
     assert panel.lbl_name.text() == "07_cicek.svg" and panel.program.ok
     assert panel.open_path(EXAMPLE.with_name("01_kare_daire.gcode"))  # G-code yolu değişmedi
     assert panel.path is not None
+
+
+def test_selftest_used_by_the_exe_build_passes(tmp_path):
+    """packaging/build.ps1 exe'yi bununla deniyor; kaynak koddan da geçmeli."""
+    import subprocess
+    import sys
+    report = tmp_path / "rapor.txt"
+    root = Path(__file__).resolve().parents[1]
+    done = subprocess.run([sys.executable, "-m", "xyplotter", "--selftest", str(report)], cwd=root,
+                          timeout=60)
+    assert done.returncode == 0, report.read_text(encoding="utf-8")
+    assert "KALDI" not in report.read_text(encoding="utf-8")

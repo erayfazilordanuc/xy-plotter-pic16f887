@@ -1,3 +1,4 @@
 # Geliştirme: testler (ve sonraki aşamada paketleme)
 -r requirements.txt
 pytest>=8
+pyinstaller>=6.10      # packaging/build.ps1: tek dosyalık exe

@@ -31,7 +31,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="xyplotter", description="XY plotter kontrol uygulaması")
     parser.add_argument("--config", type=Path, default=None,
                         help=f"makine ayar dosyası (varsayılan: {default_config_path()})")
+    parser.add_argument("--selftest", type=Path, default=None, metavar="RAPOR",
+                        help="pencere açmadan kendini dene, sonucu dosyaya yaz (paketleme için)")
     args = parser.parse_args(argv)
+    if args.selftest:
+        from .selftest import run
+        return run(args.selftest)
 
     config_path = args.config or default_config_path()
     try:
