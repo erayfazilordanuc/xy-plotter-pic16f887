@@ -240,7 +240,7 @@ class MainWindow(QMainWindow):
     def _build_menus(self) -> None:
         bar = self.menuBar()
         file_menu = style_menu(bar.addMenu("&Dosya"))
-        self._action(file_menu, "G-code dosyası aç…", "folder-open",
+        self._action(file_menu, "G-code ya da SVG aç…", "folder-open",
                      self._open_file, QKeySequence.Open)
         file_menu.addSeparator()
         self._action(file_menu, "Çıkış", "log-out", self.close, QKeySequence.Quit)

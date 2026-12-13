@@ -36,7 +36,8 @@ from .icons import ON_ACCENT, bind_icon, icon
 from .position_dialog import apply_choice, ask_position
 from .theme import set_role
 
-FILE_FILTER = "G-code (*.gcode *.nc *.ngc *.gc *.g *.txt);;Tüm dosyalar (*)"
+FILE_FILTER = ("Çizim dosyaları (*.gcode *.nc *.ngc *.gc *.g *.txt *.svg);;"
+               "G-code (*.gcode *.nc *.ngc *.gc *.g *.txt);;SVG (*.svg);;Tüm dosyalar (*)")
 MAX_ISSUES_SHOWN = 200          # çok bozuk dosyada liste binlerce satır olmasın
 ISSUE_ROWS_VISIBLE = 3          # liste en çok bu kadar satır boyu; fazlası kaydırılır
 EXAMPLES_DIR = Path(__file__).resolve().parents[2] / "examples"
@@ -79,7 +80,7 @@ class JobPanel(QWidget):
         set_role(title, "section")
         head.addWidget(title)
         head.addSpacing(8)
-        self.lbl_name = QLabel("G-code dosyası açın ya da buraya sürükleyin")
+        self.lbl_name = QLabel("G-code ya da SVG dosyası açın, isterseniz buraya sürükleyin")
         set_role(self.lbl_name, "muted")
         self.lbl_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         head.addWidget(self.lbl_name, 1)
@@ -94,7 +95,7 @@ class JobPanel(QWidget):
         self.btn_open.setObjectName("job_open")
         bind_icon(self.btn_open, "folder-open", 18)
         self.btn_open.setIconSize(QSize(18, 18))
-        self.btn_open.setToolTip("G-code dosyası aç (Ctrl+O)")
+        self.btn_open.setToolTip("G-code ya da SVG dosyası aç (Ctrl+O)")
         self.btn_open.clicked.connect(self.open_dialog)
         head.addWidget(self.btn_open)
         lay.addLayout(head)
@@ -189,10 +190,18 @@ class JobPanel(QWidget):
         start = settings.value("job/last_dir", "")
         if not start and EXAMPLES_DIR.is_dir():
             start = str(EXAMPLES_DIR)
-        path, _ = QFileDialog.getOpenFileName(self, "G-code dosyası aç", start, FILE_FILTER)
+        path, _ = QFileDialog.getOpenFileName(self, "G-code ya da SVG aç", start, FILE_FILTER)
         if path:
             settings.setValue("job/last_dir", str(Path(path).parent))
-            self.load_file(Path(path))
+            self.open_path(Path(path))
+
+    def open_path(self, path: Path) -> bool:
+        """Seçilen ya da sürüklenen dosya: SVG önce ayar penceresinden geçer."""
+        if path.suffix.lower() != ".svg":
+            return self.load_file(path)
+        from .svg_dialog import open_svg          # yalnızca gerekince yükle
+        text = open_svg(path, self.cfg, self.window())
+        return text is not None and self.load_text(text, path.name)
 
     def load_file(self, path: Path) -> bool:
         try:
@@ -232,7 +241,11 @@ class JobPanel(QWidget):
             event.acceptProposedAction()
 
     def dropEvent(self, event) -> None:  # noqa: N802 (Qt adı)
-        self.load_file(Path(event.mimeData().urls()[0].toLocalFile()))
+        path = Path(event.mimeData().urls()[0].toLocalFile())
+        event.acceptProposedAction()
+        # Pencere, sürükle-bırak bittikten sonra açılsın: yoksa dosyayı bırakan
+        # program (Dosya Gezgini) pencere kapanana kadar kilitli kalır.
+        QTimer.singleShot(0, lambda: self.open_path(path))
 
     # ============================================================ gönderim
     def send(self, force: bool = False) -> bool:
