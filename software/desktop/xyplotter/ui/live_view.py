@@ -8,7 +8,8 @@ ui/live_view.py - "Canlı görünüm" kartı: plotterın 3B canlandırması.
             istenen ana gidilir. Makineye bir satır gidince canlıya dönülür.
 
 Kağıtta: soluk çizgi = dosyanın planı, kesikli = kalem yukarıda gidiş,
-kırmızı = alan dışı satır, koyu çizgi = çizilen iz.
+kırmızı = alan dışı satır, koyu çizgi = çizilen iz, turuncu = o an çizilen
+satır.
 
 Yük: kağıt ve plan bir resme, iz başka bir resme çizilip saklanır; her karede
 yalnızca makine ve izin yeni parçası çizilir. Zamanlayıcı yalnızca bir şey
@@ -33,7 +34,8 @@ from ..gcode.program import Program
 from ..live import LiveTracker
 from . import theme
 from .icons import bind_icon
-from .scene3d import DARK_COLORS, LIGHT_COLORS, Camera, machine_mesh, shadow_polys
+from .scene3d import (BOARD_BACK, BOARD_FRONT, BOARD_SIDE, DARK_COLORS, LIGHT_COLORS, Camera,
+                      machine_mesh, shadow_polys)
 from .theme import set_role
 
 FRAME_MS = 33                        # ~30 kare/s
@@ -195,7 +197,7 @@ class LiveCanvas(QWidget):
 
         # Tabla: alt yüzü biraz aşağıda, kalınlığı görünsün
         p.setPen(Qt.NoPen)
-        base = (-72.0, -124.0, w + 72.0, h + 46.0)
+        base = (-BOARD_SIDE, -BOARD_FRONT, w + BOARD_SIDE, h + BOARD_BACK)
         p.setBrush(QColor("#0a0d12" if dark else "#c3c9d3"))
         lo, hi = rect(*base, tr=cam.plane(-12.0)), rect(*base)
         for i in range(4):                             # dört yan yüz
@@ -216,13 +218,13 @@ class LiveCanvas(QWidget):
                 line(k * step, 0, k * step, h)
             for k in range(1, int(h // step) + 1):
                 line(0, k * step, w, k * step)
-        # Ölçek yazıları (kağıdın arka ve sol kenarı: öndeki çubuklar örtmesin)
+        # Ölçek yazıları: kağıdın ön ve sol kenarı (ray arkada)
         p.setFont(QFont("Segoe UI", 8))
         p.setPen(QColor(c.muted))
         every = 100 if 100 * cam.scale() > 60 else 300     # küçükken üst üste binmesin
         for axis, length in (("X", w), ("Y", h)):
             for k in range(0, int(length) + 1, every):
-                at = flat.map(QPointF(k, h + 18) if axis == "X" else QPointF(-24, k))
+                at = flat.map(QPointF(k, -18) if axis == "X" else QPointF(-24, k))
                 p.drawText(QRectF(at.x() - 30, at.y() - 9, 60, 18), Qt.AlignCenter, f"{axis} {k}")
         # Plan
         p.setBrush(Qt.NoBrush)
@@ -270,7 +272,11 @@ class LiveCanvas(QWidget):
         p.drawPixmap(0, 0, self._ink_layer)
         flat = self.cam.plane()
         if len(self.partial) > 1:
-            p.setPen(self._ink_pen())
+            # O an çizilen satır turuncu; bitince mürekkep rengine döner.
+            pen = self._ink_pen()
+            pen.setColor(QColor("#ea580c"))
+            pen.setWidthF(pen.widthF() * 1.5)
+            p.setPen(pen)
             p.drawPolyline(flat.map(_poly(self.partial)))
         if self.known:
             self._draw_machine(p, flat)

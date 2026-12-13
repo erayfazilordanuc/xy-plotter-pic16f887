@@ -152,7 +152,7 @@ def test_machine_stays_in_view_from_every_angle(size):
     for az in range(-180, 180, 30):
         cam.reset()
         cam.orbit(az, 0)
-        for x, y, z in ((-40, -96, 96), (460, -96, 60), (0, 386, 70), (420, 386, 70)):
+        for x, y, z in ((0, 0, 120), (420, 0, 120), (-50, 430, 46), (490, 430, 46)):
             px, py, _ = cam.project((x, y, z))
             assert 0 <= px <= size[0] and 0 <= py <= size[1], (az, x, y)
 

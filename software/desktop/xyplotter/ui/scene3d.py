@@ -9,10 +9,14 @@ da çalışır.
 Koordinatlar makineninkiyle aynı, mm: X sağa, Y kağıdın derinliğine, Z yukarı.
 Kağıt z = 0 düzleminde.
 
-Modelin düzeni (proje tarifinden): X motoru ile avara kulesi arasında iki
-çubuk; bu çubuklarda giden, üstünde Y motoru olan taşıyıcı; taşıyıcıdan kağıdın
-üstüne uzanan iki çubuklu kol ve kolda giden kalem kızağı. Parça ölçüleri
-gerçek makineden alınmadı, temsilîdir; çalışma alanı ise gerçek ölçüdedir.
+Modelin düzeni, örnek alınan makineden (DIY Machines, "Super Easy 3D Printed
+Arduino CNC Drawing Machine" videosu): X rayı kağıdın arka kenarında, motoru
+sağ uçta. Taşıyıcı rayda X yönünde gider. Y kolunun iki çubuğu taşıyıcının
+İÇİNDEN kayar: kalem kolun ön ucunda, kol öne çıktıkça Y küçülür, geri
+çekilince arkadan çıkar. Servo kolun arka ucunda.
+Parça ölçüleri temsilîdir; çalışma alanı gerçek ölçüdedir. Kendi makinemiz
+kurulunca yeri değişen parça olursa yalnızca aşağıdaki sabitler ve
+machine_mesh() değişir.
 """
 from __future__ import annotations
 
@@ -31,10 +35,13 @@ ZOOM_MIN, ZOOM_MAX = 0.6, 8.0
 NEAR = 20.0                         # kameraya bundan yakın yüzey çizilmez (mm)
 
 # Temsilî ölçüler (mm)
-RAIL_Y = (-96.0, -60.0)             # X çubukları kağıdın önünde
-RAIL_Z = 42.0
-ARM_DX = 15.0                       # Y kolunun iki çubuğu kalemin iki yanında
+RAIL_GAP = 70.0                     # X rayının kağıdın arka kenarına uzaklığı
+RAIL_Z = (30.0, 40.0)
+CARRIAGE = (34.0, 32.0)             # taşıyıcının yarı eni (X) ve yarı boyu (Y)
+ARM_DX = 21.0                       # Y kolunun iki çubuğu
 ARM_Z = 62.0
+BOARD_FRONT, BOARD_BACK = 58.0, 128.0   # tablanın kağıttan taşması (ön, arka)
+BOARD_SIDE = 78.0
 PEN_LIFT = 9.0                      # kalem yukarıdayken uç yüksekliği (görünsün diye abartılı)
 END_GAP = 40.0                      # kulelerin alandan uzaklığı
 
@@ -101,10 +108,12 @@ class Camera:
         self.zoom, self.target = 1.0, (a.width_mm / 2, a.height_mm / 2)
         w, h = self.size
         self.offset = (0.0, 0.0)
+        # Kolun rayın arkasına taşan ucu hesaba katılmaz: katılsaydı kağıt
+        # yarı yarıya küçülürdü. Y büyükken o uç pencereden taşabilir.
         corners = [(x, y, z)
-                   for x in (-END_GAP - 32, a.width_mm + END_GAP + 32)
-                   for y, z in ((RAIL_Y[0] - 28, -12.0), (RAIL_Y[0] - 10, 100.0),
-                                (a.height_mm + 40, 0.0), (a.height_mm + 30, 70.0))]
+                   for x in (-BOARD_SIDE, a.width_mm + BOARD_SIDE)
+                   for y, z in ((-BOARD_FRONT, -12.0), (-10.0, 90.0),
+                                (a.height_mm + BOARD_BACK, 0.0), (a.height_mm + RAIL_GAP, 90.0))]
         lo, hi = 300.0, 30000.0
         for _ in range(30):
             mid = (lo + hi) / 2
@@ -181,13 +190,13 @@ class Colors:
     metal: str
     metal_hi: str
     body: str
-    motor: str
     servo: str
     pen: str
+    belt: str
 
 
-LIGHT_COLORS = Colors("#9aa5b4", "#e5eaf1", "#4b5b73", "#2b3240", "#2f7de1", "#f59e0b")
-DARK_COLORS = Colors("#8592a6", "#d5dde8", "#5d6f8c", "#333c4d", "#3b82f6", "#fbbf24")
+LIGHT_COLORS = Colors("#9aa5b4", "#e5eaf1", "#4b5b73", "#2f7de1", "#f59e0b", "#1f2530")
+DARK_COLORS = Colors("#8592a6", "#d5dde8", "#5d6f8c", "#3b82f6", "#fbbf24", "#10141b")
 
 _SUN = (-0.42, -0.55, 0.72)          # ışığın geldiği yön (yaklaşık birim vektör)
 _FACES = (((1, 0, 0), (1, 3, 7, 5)), ((-1, 0, 0), (0, 4, 6, 2)),
@@ -265,54 +274,72 @@ class Mesh:
                 p.drawLine(a + side, b + side)
 
 
+def arm_length(cfg: MachineConfig) -> float:
+    """Kol, kalem Y = 0'dayken bile (en öne çıkmış) taşıyıcıdan kurtulmayacak boyda."""
+    return cfg.area.height_mm + RAIL_GAP + CARRIAGE[1] + 14
+
+
 def machine_mesh(cam: Camera, cfg: MachineConfig, x: float, y: float, pen: float,
                  c: Colors) -> Mesh:
     """Plotter, kalem ucu (x, y)'de. pen: 0 = yukarıda, 1 = kağıtta."""
     m = Mesh(cam)
-    w, h = cfg.area.width_mm, cfg.area.height_mm
-    y0, y1 = RAIL_Y
-    ym = (y0 + y1) / 2
+    w = cfg.area.width_mm
+    ry = cfg.area.height_mm + RAIL_GAP
+    cx, cy = CARRIAGE
     xa, xb = -END_GAP, w + END_GAP
-    # X motoru (sıfır ucunda) ve avara kulesi
-    m.box(xa - 22, xa, y0 - 12, y1 + 12, 0, 56, c.body)
-    m.box(xa - 24, xa + 2, ym - 21, ym + 21, 56, 96, c.motor)
-    m.box(xb, xb + 18, y0 - 12, y1 + 12, 0, 60, c.body)
-    for ry in RAIL_Y:
-        # Taşıyıcının içinden geçen kısım çizilmez: derinlik sıralaması orada
-        # çubuğu kutunun üstüne çizebiliyordu.
-        m.rod((xa, ry, RAIL_Z), (x - 30, ry, RAIL_Z), 8, c.metal, c.metal_hi)
-        m.rod((x + 30, ry, RAIL_Z), (xb, ry, RAIL_Z), 8, c.metal, c.metal_hi)
-    # Taşıyıcı ve üstündeki Y motoru
-    m.box(x - 30, x + 30, y0 - 14, y1 + 14, RAIL_Z - 10, ARM_Z + 8, c.body)
-    m.box(x - 21, x + 21, ym - 21, ym + 21, ARM_Z + 8, ARM_Z + 44, c.motor)
-    # Y kolu
-    arm_end = h + 26
-    for dx in (-ARM_DX, ARM_DX):
-        m.rod((x + dx, y1 + 14, ARM_Z), (x + dx, y + 5, ARM_Z), 7, c.metal, c.metal_hi, 18)
-        m.rod((x + dx, y + 19, ARM_Z), (x + dx, arm_end, ARM_Z), 7, c.metal, c.metal_hi, 18)
-    m.box(x - 24, x + 24, arm_end, arm_end + 12, ARM_Z - 9, ARM_Z + 9, c.body)
-    # Kalem kızağı, servo, kalem
+
+    # X ekseni: avara ayağı (sol), motor ayağı ve motor (sağ), ray, kayış
+    m.box(xa - 16, xa, ry - 24, ry + 24, 0, 46, c.body)
+    m.box(xb, xb + 14, ry - 26, ry + 26, 0, 46, c.body)
+    m.box(xb + 14, xb + 34, ry - 26, ry + 16, 3, 45, c.metal)
+    # Taşıyıcının içinde kalan kısımlar çizilmez: derinlik sıralaması orada
+    # rayı ya da çubuğu kutunun üstüne çizebiliyordu.
+    for a, b in ((xa, x - cx), (x + cx, xb)):
+        n = max(1, math.ceil((b - a) / 60))
+        for i in range(n):
+            m.box(a + (b - a) * i / n, a + (b - a) * (i + 1) / n, ry - 6, ry + 6, *RAIL_Z, c.metal)
+        for z in (13.0, 22.0):
+            m.rod((a, ry - 9, z), (b, ry - 9, z), 2.5, c.belt, c.belt, 60)
+
+    # Taşıyıcı ve üstündeki Y kasnağı
+    m.box(x - cx, x + cx, ry - cy, ry + cy, 24, 78, c.body)
+    m.box(x - 8, x + 8, ry - 8, ry + 8, 78, 86, c.metal)
+
+    # Y kolu: taşıyıcının önünde ve arkasında kalan kısımlar
+    rear = y + arm_length(cfg)
+    for a, b in ((y + 42, ry - cy), (ry + cy, rear)):
+        if b - a < 1:
+            continue
+        for dx in (-ARM_DX, ARM_DX):
+            m.rod((x + dx, a, ARM_Z), (x + dx, b, ARM_Z), 8, c.metal, c.metal_hi, 18)
+        m.rod((x - 5, a, ARM_Z + 6), (x - 5, b, ARM_Z + 6), 5, c.belt, c.belt, 18)
+    m.box(x - 34, x + 34, rear, rear + 18, ARM_Z - 13, ARM_Z + 13, c.body)
+    m.box(x - 6, x + 18, rear + 3, rear + 15, ARM_Z + 13, ARM_Z + 30, c.servo)
+
+    # Kolun ön ucu, kalem tutucu, kalem
     tip = PEN_LIFT * (1 - pen)
-    m.box(x - 23, x + 23, y + 5, y + 19, ARM_Z - 12, ARM_Z + 12, c.body)
-    m.box(x + 5, x + 17, y + 6, y + 18, ARM_Z + 12, ARM_Z + 34, c.servo)
-    m.rod((x, y, tip + 13), (x, y, tip + 118), 9, c.pen, "#fff3cf", 15)
-    m.rod((x, y, tip), (x, y, tip + 13), 3.4, "#1f2937", "#6b7280", 13)
+    m.box(x - 34, x + 34, y + 16, y + 42, ARM_Z - 14, ARM_Z + 13, c.body)
+    m.box(x - 15, x + 15, y + 7, y + 16, tip + 16, tip + 74, c.body)
+    m.rod((x, y, tip + 14), (x, y, tip + 84), 11, c.pen, "#fff3cf", 14)
+    m.rod((x, y, tip + 84), (x, y, tip + 124), 12, c.belt, c.metal, 14)
+    m.rod((x, y, tip), (x, y, tip + 14), 3.4, "#1f2937", "#6b7280", 14)
     return m
 
 
 def shadow_polys(cfg: MachineConfig, x: float, y: float, pen: float) -> list[QPolygonF]:
-    """Kol, kızak ve kalemin kağıda düşen gölgesi (z = 0 düzleminde, mm)."""
+    """Kolun, ön ucun ve kalemin kağıda düşen gölgesi (z = 0 düzleminde, mm)."""
     k = 0.42                                       # yükseklik başına kayma
     s = ARM_Z * k
-    arm_end = cfg.area.height_mm + 38
+    back = cfg.area.height_mm + BOARD_BACK         # gölge tablanın dışına düşmez
+    arm_end = min(y + arm_length(cfg) + s, back)
 
     def rect(x0: float, x1: float, y0: float, y1: float) -> QPolygonF:
         return QPolygonF([QPointF(x0, y0), QPointF(x1, y0), QPointF(x1, y1), QPointF(x0, y1)])
 
     tip = PEN_LIFT * (1 - pen)
     t0, t1 = tip * k, (tip + 60) * k
-    return [rect(x - ARM_DX - 4 + s, x - ARM_DX + 4 + s, RAIL_Y[1] + s, arm_end),
-            rect(x + ARM_DX - 4 + s, x + ARM_DX + 4 + s, RAIL_Y[1] + s, arm_end),
-            rect(x - 23 + s, x + 23 + s, y + 5 + s, y + 19 + s),
+    return [rect(x - ARM_DX - 4 + s, x - ARM_DX + 4 + s, y + 42 + s, arm_end),
+            rect(x + ARM_DX - 4 + s, x + ARM_DX + 4 + s, y + 42 + s, arm_end),
+            rect(x - 34 + s, x + 34 + s, y + 16 + s, min(y + 42 + s, back)),
             QPolygonF([QPointF(x + t0 - 1, y + t0), QPointF(x + t0 + 1, y + t0),
-                       QPointF(x + t1 + 4, y + t1), QPointF(x + t1 - 4, y + t1)])]
+                       QPointF(x + t1 + 5, y + t1), QPointF(x + t1 - 5, y + t1)])]

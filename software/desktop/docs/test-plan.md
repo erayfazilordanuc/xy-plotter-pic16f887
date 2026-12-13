@@ -149,7 +149,7 @@ sürede fark ettiği **doğrulanmadı**.
 | 3 | Hızı 5× ve 20× yap; kaydırıcıyı ileri geri sürükle | Hız değişir; geri sarınca iz de geri gider |
 | 4 | Bağlan | Makine soluk, "konum bilinmiyor" |
 | 5 | Sıfırla (G28) | "sıfırlanıyor…", bitince makine (0, 0)'da net, "CANLI" |
-| 6 | Elle hareket X+ / Y+ (50 mm) | Taşıyıcı X'te, kalem kızağı kol üzerinde Y'de akıcı gider |
+| 6 | Elle hareket X+ / Y+ (50 mm) | X'te taşıyıcı rayda gider; Y'de kolun tamamı taşıyıcının içinden kayar, kalem ön ucunda |
 | 7 | Kalem aşağı, birkaç jog, Kalem yukarı | Kalem iner, jog'lar kağıtta koyu iz bırakır |
 | 8 | `01_kare_daire` gönder | İz planın üstünden gider; daire yuvarlak. Süre çipi "~26 s + G28" |
 | 9 | `03_spiral_uzun` gönder, **Duraklat**, jog, **Devam** | Duraklatınca kalem durur, jog'u izler, Devam'da kaldığı yere dönüp sürer |

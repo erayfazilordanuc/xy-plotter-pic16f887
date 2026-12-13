@@ -164,14 +164,16 @@ yapılmaz. Yatık pencerede terminalle yan yana, dar pencerede alt altadır.
   oynatır (1×, 5×, 20×). Kaydırıcıyla istenen ana gidilir. Makineye bir komut
   gidince görünüm canlıya döner.
 - **Kağıttaki çizgiler:** soluk mavi = dosyanın planı, kesikli = kalem yukarıda
-  gidiş, kırmızı = alan dışı satır, koyu mavi = çizilen iz.
+  gidiş, kırmızı = alan dışı satır, koyu mavi = çizilen iz,
+  turuncu = o an çizilen satır.
 - **Fare:** sürükle = döndür, sağ tuşla sürükle = kaydır, tekerlek =
   yakınlaştır, çift tık = başa dön. Başlıktaki düğmeler: kağıdı temizle, üstten
   bak, 3B açı, kapat.
 
-Çalışma alanı gerçek ölçüdedir (420 × 360 mm). Makinenin parça ölçüleri
-temsilîdir; düzeni proje tarifinden: X çubukları üzerinde giden taşıyıcı,
-kağıdın üstüne uzanan kol ve kolda giden kalem kızağı.
+Çalışma alanı gerçek ölçüdedir (420 × 360 mm), parça ölçüleri temsilîdir. Düzen,
+örnek alınan makineden ("Super Easy 3D Printed Arduino CNC Drawing Machine", DIY
+Machines): X rayı kağıdın arkasında, motoru sağda; kalem, taşıyıcının içinden kayan
+kolun ön ucunda. Makine kurulunca doğrulanacak.
 
 ### Uygulamanın uyguladığı protokol kuralları
 
