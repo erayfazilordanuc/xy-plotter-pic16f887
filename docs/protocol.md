@@ -7,8 +7,9 @@ uygulama bu dokümana göre yazılır.
 > **Kaynak:** Bu dokümandaki her bilgi `firmware/firmware_css/` altındaki kaynak
 > koddan okunarak çıkarıldı. Her başlıkta ilgili dosya belirtildi.
 > **Doğrulama durumu:** Davranışlar kaynak koddan çıkarıldı. B12, CCS 5.112 ile
-> hatasız derlendi (ROM 8065/8192 kelime, yığın 6/8). Gerçek donanımda ya da
-> Proteus'ta **denenmedi**. Süre değerleri hesapla bulundu, ölçülmedi.
+> hatasız derlendi (ROM 8065/8192 kelime, yığın 6/8). Temel komutlar Proteus'ta
+> denendi ([sonuç](../electronics/README.md#proteus)); gerçek donanımda **denenmedi**.
+> Süre değerleri hesapla bulundu, gerçek donanımda ölçülmedi.
 
 ### Sürüm geçmişi
 

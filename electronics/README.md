@@ -68,6 +68,14 @@ bağlantı koparsa çizim yarıda kalır. ESP32 dosyanın tamamını tutar, tele
 
 ## Proteus
 
+B12 firmware'i 13.12.2026'da simülasyonda denendi: açılış mesajı, G1, M3/M5, G2
+dairesi, alan dışı hedefte `ERR 4` ve M114 beklendiği gibi. Sağdaki sayaçlar STEP
+darbelerini sayıyor: X 4798, Y 4796 (20 mm çizgi + 10 mm yarıçaplı daire için
+beklenen ~4800). G28, butonlar ve M800 bu denemede yoktu.
+
+![Proteus simülasyonu: B12 komutları ve adım sayaçları](pic_simulation/proteus_b12.png)
+
+
 Proje PIC'e `firmware/firmware_css/ccs/main.hex` dosyasını yükler. Hex repoda
 yok, önce CCS ile derlenmeli. Masaüstü uygulamasını simülasyona bağlamak için
 şemaya COMPIM eklenmesi gerekir:
