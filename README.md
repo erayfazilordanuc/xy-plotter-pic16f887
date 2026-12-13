@@ -24,6 +24,13 @@ servo ile kalem, çalışma alanı sınırı (420 × 360 mm), hata kodları. ROM
 önizleme ve canlı görünüm, duraklat/devam/durdur, elle hareket. Donanım olmadan
 denemek için firmware'i taklit eden bir sanal cihazı var.
 
+## Devre şeması
+
+[![KiCad devre şeması](electronics/hardware/xy_plotter_schematic.png)](electronics/hardware/xy_plotter.pdf)
+
+KiCad 9 ile çizildi. Büyük hali için resme tıklayın (PDF); pin tablosu
+[elektronik klasöründe](electronics/README.md).
+
 ## Durum
 
 | Bölüm | Durum |

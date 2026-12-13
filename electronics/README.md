@@ -5,6 +5,8 @@
 | [`hardware/`](hardware) | KiCad 9 şeması (Rev 0.2), [PDF çıktısı](hardware/xy_plotter.pdf) ve [parça listesi](hardware/bom.txt) |
 | [`pic_simulation/`](pic_simulation) | Proteus projesi: PIC16F887, servo, LED'ler, butonlar, sanal terminal |
 
+![KiCad devre şeması](hardware/xy_plotter_schematic.png)
+
 PCB çizimi yok; devre elle kuruldu.
 
 ## Pinler
