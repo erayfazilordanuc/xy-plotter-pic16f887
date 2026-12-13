@@ -25,3 +25,6 @@ _build/
 cmake/**/.generated/*
 cmake/**/CMake*
 out/
+
+# Editorun kisisel ayarlari
+.vscode/

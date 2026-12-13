@@ -1,8 +1,7 @@
 # Örnek G-code dosyaları
 
-Aşama 2'yi (dosya gönderme) denemek için. Her dosya bir davranışı sınar.
-Adım adım deneme listesi [docs/test-plan.md](../docs/test-plan.md), "Aşama 2"
-bölümünde.
+Dosya göndermeyi denemek için; her dosya bir davranışı sınar. Sırası:
+[test listesi](../docs/test-plan.md).
 
 Dosyalar [tools/make_examples.py](../tools/make_examples.py) ile üretilir;
 değiştirmek için betiği düzenleyip yeniden çalıştırın:

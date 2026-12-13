@@ -177,8 +177,7 @@ yapılmaz. Yatık pencerede terminalle yan yana, dar pencerede alt altadır.
   bak, 3B açı, kapat.
 
 Çalışma alanı gerçek ölçüdedir (420 × 360 mm), parça ölçüleri temsilîdir. Düzen,
-örnek alınan makineden ("Super Easy 3D Printed Arduino CNC Drawing Machine", DIY
-Machines): X rayı kağıdın arkasında, motoru sağda; kalem, taşıyıcının içinden kayan
+örnek alınan makineden ([DIY Machines](https://www.youtube.com/watch?v=XYqx5wg4oLU)): X rayı kağıdın arkasında, motoru sağda; kalem, taşıyıcının içinden kayan
 kolun ön ucunda. Makine kurulunca doğrulanacak.
 
 ## Kullanım (aşama 4): çizim
@@ -433,8 +432,7 @@ Proteus derlenmiş `main.cof`/`main.hex` dosyasını simüle edilmiş PIC'te
 aynı, uygulama farkı anlamaz: Uno'nun portunu seçip 9600 ile bağlanın. Hangi
 firmware'in ne zaman kullanıldığı: [firmware/README.md](../../firmware/README.md).
 
-Her aşamada sanal cihaz, PIC ve Arduino ile ne denenecek:
-[docs/test-plan.md](docs/test-plan.md).
+Kartla neyin hangi sırayla deneneceği: [test listesi](docs/test-plan.md).
 
 ## Kullanılan kütüphaneler ve lisansları
 

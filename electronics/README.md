@@ -2,10 +2,10 @@
 
 | Klasör | İçerik |
 |---|---|
-| [`hardware/`](hardware) | KiCad 9 şeması (Rev 0.2), [PDF çıktısı](hardware/xy_plotter.pdf) ve parça listesi |
+| [`hardware/`](hardware) | KiCad 9 şeması (Rev 0.2), [PDF çıktısı](hardware/xy_plotter.pdf) ve [parça listesi](hardware/bom.txt) |
 | [`pic_simulation/`](pic_simulation) | Proteus projesi: PIC16F887, servo, LED'ler, butonlar, sanal terminal |
 
-PCB çizimi yok; kart önce breadboard'da, sonra delikli pertinaksta kurulacak.
+PCB çizimi yok; devre elle kuruldu.
 
 ## Pinler
 
@@ -25,21 +25,46 @@ PCB çizimi yok; kart önce breadboard'da, sonra delikli pertinaksta kurulacak.
 
 A4988'lerde MS1–MS3 = 5 V (1/16 mikro adım), RESET ve SLEEP = 5 V.
 
-## Kurmadan önce düzeltilecekler (Rev 0.2)
+## Şemada düzeltilecekler (Rev 0.2)
+
+İkisi de çizim hatası olabilir; devrede nasıl bağlandığını da kontrol edin.
 
 1. **D1 (1N5822) kısa devre edilmiş.** F1 kaldırılırken çekilen tel diyotun iki
    ucunu da aynı hatta bağlıyor; +12 V diyottan geçmiyor, ters kutup koruması
    çalışmaz. Diyotun altından geçen tel silinmeli.
+   *Devrede kontrol:* enerji varken D1'in iki ucu arasını ölçün. ~0,2–0,5 V ise diyot
+   gerçekten hatta, 0 V ise kısa devre.
 2. **MCLR ICSP'ye bağlı değil.** J3'ün 1. ucundaki `MCLR` etiketinin PIC
    tarafında karşılığı yok; U1'in 1. bacağı yalnızca R1'e gidiyor. R1 ile U1
    arasındaki tele `MCLR` etiketi eklenmeli, yoksa PICkit karttaki PIC'i
    programlayamaz.
+   *Devrede kontrol:* enerji kapalıyken J3'ün 1. ucu ile PIC'in 1. bacağı arasında
+   süreklilik olmalı.
 
 Küçük farklar:
 - SW1 / SW2 şemada "Şekil seç" / "Başlat" yazıyor. Firmware'de BTN1 = sıfırla
   (1 s basılı: demo), BTN2 = kalem indir/kaldır.
 - Parça listesi Rev 0.1'den kalma: 330 Ω artık iki tane (R4, R7), adaptör 12 V 2 A
   ve jak 5,5 × 2,5 mm.
+
+## Sonra eklenecek: ESP32 ile telefondan çizim
+
+Henüz yapılmadı. Plan: telefon çizimi Wi-Fi ile ESP32'ye yükler, ESP32 dosyayı PIC'e
+UART'tan satır satır gönderip her satırda `ok` bekler. Motor, servo ve anahtarlar yine
+PIC'te; ESP32 yalnızca kablosuz köprü ve dosya deposu. PIC firmware'i değişmez,
+[protokol](../docs/protocol.md) aynı.
+
+**Neden yalnızca bir Bluetooth modülü (HC-05) değil?** HC-05 de PIC'e kod eklemeden
+çalışır, ama yalnızca gelen baytı aktarır; çizimi bir yerde tutmak gerekir. PIC bunu
+yapamaz: 368 bayt RAM'i var, alım tamponu 31 karakter, program belleğinin %98'i dolu.
+HC-05 ile telefon çizim bitene kadar bağlı kalıp her satırı kendisi göndermek zorunda;
+bağlantı koparsa çizim yarıda kalır. ESP32 dosyanın tamamını tutar, telefon kapansa da
+çizim sürer. Telefona uygulama da gerekmez, tarayıcı yeter.
+
+- Yeri hazır: J5 (HC-05 için ayrılan uç) ve JP1. Aynı anda ya USB-TTL ya ESP32 bağlı olur.
+- PIC 5 V, ESP32 3,3 V: PIC_TX → ESP32 hattında R2/R3 bölücüsü var. ESP32 → PIC_RX
+  hattına 74HCT125 gerekir (PIC'in RX ucu ~4 V ister).
+- ESP32'nin GND'si kartla ortak olmalı.
 
 ## Proteus
 

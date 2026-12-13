@@ -2,7 +2,7 @@
 tools/make_examples.py - examples/ altındaki deneme G-code dosyalarını üretir.
 
 Her dosya aşama 2'nin (dosya gönderme) bir davranışını denemek için:
-docs/test-plan.md, "Aşama 2"; dosyaların listesi examples/README.md. Dosyalar
+docs/test-plan.md; dosyaların listesi examples/README.md. Dosyalar
 elle de okunabilsin diye yorumlu. Hepsi 420 x 360 mm alanın içinde. 01 ve 05
 küçük (sol alt köşe); 06 yay bölmeyi denemek için bilerek X 415'e kadar gider.
 

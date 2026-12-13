@@ -26,7 +26,7 @@ Hiç kart yok:
   └─ uygulamanın "Sanal cihaz" portu (PIC B12'yi taklit eder)
 ```
 
-Aşama aşama ne denenecek: [`software/desktop/docs/test-plan.md`](../software/desktop/docs/test-plan.md).
+Test listesi: [`software/desktop/docs/test-plan.md`](../software/desktop/docs/test-plan.md).
 
 ## Limit anahtarları takılı değilken
 

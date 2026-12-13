@@ -30,8 +30,9 @@ denemek için firmware'i taklit eden bir sanal cihazı var.
 |---|---|
 | Masaüstü uygulaması | Tamamlandı. Otomatik testleri geçiyor, sanal cihazla denendi; **gerçek kartla denenmedi** |
 | PIC firmware'i (B12) | Derleniyor. Bir önceki sürüm (B11) Proteus'ta denendi; **gerçek kartta denenmedi** |
-| Elektronik | Şema Rev 0.2; kurulmadan önce [iki düzeltme](electronics/README.md#kurmadan-önce-düzeltilecekler-rev-02) gerekiyor |
-| Mekanik | Yapım aşamasında, dosyaları henüz repoda değil |
+| Elektronik | Devre kuruldu. Şemada (Rev 0.2) [iki düzeltme](electronics/README.md#şemada-düzeltilecekler-rev-02) bekliyor |
+| Mekanik | Baskı dosyaları hazır, makine kuruluyor |
+| Telefondan çizim (ESP32) | [Sonra eklenecek](electronics/README.md#sonra-eklenecek-esp32-ile-telefondan-çizim) |
 
 ## Klasörler
 
@@ -41,6 +42,7 @@ denemek için firmware'i taklit eden bir sanal cihazı var.
 | [`firmware/`](firmware) | PIC firmware'i (CCS C); Arduino Uno'ya taşınmış hali ve donanım deneme menüsü |
 | [`docs/protocol.md`](docs/protocol.md) | Seri protokol: komutlar, cevaplar, hata kodları, sınırlar |
 | [`electronics/`](electronics) | KiCad şeması, parça listesi, Proteus projesi |
+| [`mechanics/`](mechanics) | 3B baskı parçaları, elektronik kutusu |
 | [`simulation/`](simulation) | Hareket hesabının Python ve MATLAB modeli |
 
 ## Hemen denemek için
@@ -58,11 +60,19 @@ Port listesinden **Sanal cihaz**'ı seçip **Bağlan**'a basın, sonra **Aç** i
 `examples/` klasöründen bir dosya gönderin. Python'suz tek dosyalık sürümün nasıl
 üretildiği [uygulamanın README'sinde](software/desktop/README.md#paketleme-tek-dosyalık-exe).
 
-Kartı bağlamadan önce: [deneme planı](software/desktop/docs/test-plan.md).
+Kartla denerken: [test listesi](software/desktop/docs/test-plan.md).
+
+## Esinlendiğimiz proje
+
+Makinenin mekaniği DIY Machines'in
+[Super Easy 3D Printed Arduino CNC Drawing Machine](https://www.youtube.com/watch?v=XYqx5wg4oLU)
+videosundan. Basılan parçalar onların tasarımı
+([Printables](https://www.printables.com/model/94363), CC BY). Onlar Arduino ve GRBL
+kullanıyor; buradaki PIC firmware'i, protokol, elektronik ve masaüstü uygulaması bu
+projeye ait.
 
 ## Lisans
 
-[MIT](LICENSE). Uygulamanın kullandığı kütüphanelerin lisansları
+[MIT](LICENSE); mekanik parçalar hariç: DIY Machines'in parçaları CC BY, alternatif
+kalem ucu HugoLM'nin ([ayrıntı](mechanics/README.md)). Uygulamanın kullandığı kütüphanelerin lisansları
 [ayrıca listelendi](software/desktop/README.md#kullanılan-kütüphaneler-ve-lisansları).
-Makinenin düzeni için DIY Machines'in "Super Easy 3D Printed Arduino CNC Drawing
-Machine" videosu örnek alınıyor; firmware ve uygulama sıfırdan yazıldı.
