@@ -33,13 +33,6 @@ Büyük hali için resme tıklayın; [pin tablosu ve parça listesi](electronics
 
 Firmware Proteus'ta denendi: hareket, yay, kalem, sınır hatası, G28 ve butonlar.
 
-## Mekanik
-
-GT2 kayışlı, 420 × 360 mm çizim alanlı düzen; 3B baskı parçaları ve elektronik kutusu
-[`mechanics/`](mechanics) klasöründe. Tasarım DIY Machines'in
-[Super Easy 3D Printed Arduino CNC Drawing Machine](https://www.youtube.com/watch?v=XYqx5wg4oLU)
-videosundan; baskı parçaları onların ([Printables](https://www.printables.com/model/94363), CC BY).
-
 ## Yazılım
 
 ```mermaid
@@ -63,6 +56,15 @@ python -m venv .venv
 
 Port listesinden **Sanal cihaz**'ı seçip **Bağlan**'a basın, sonra **Aç** ile
 `examples/` klasöründen bir dosya gönderin.
+
+## Mekanik ve esinlendiğimiz proje
+
+Mekaniği DIY Machines'in
+[Super Easy 3D Printed Arduino CNC Drawing Machine](https://www.youtube.com/watch?v=XYqx5wg4oLU)
+videosundan esinlenerek kurduk; 3B baskı parçaları onların tasarımı
+([Printables](https://www.printables.com/model/94363), CC BY). Firmware, protokol,
+elektronik ve uygulama bu projeye ait. Parçalar ve elektronik kutusu
+[`mechanics/`](mechanics) klasöründe.
 
 ## Durum
 
