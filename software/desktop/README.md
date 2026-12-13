@@ -13,7 +13,7 @@ tanımlı (firmware sürümü **B12**).
 | 1 | Bağlantı, ham terminal, hızlı butonlar, elle hareket (jog), sanal cihaz | ✅ tamamlandı |
 | 2 | G-code dosyası gönderme (kontrol, ilerleme, süre, duraklat/devam/durdur, ERR'de durma) | ✅ sanal cihazla test edildi, kartta denenmedi |
 | 3 | 3B canlı görünüm ve önizleme (yol planı, çalışma alanı, alan dışı satırlar, oynatma) | ✅ sanal cihazla test edildi, kartta denenmedi |
-| 4 | Uygulama içinde çizim (serbest, çizgi, dikdörtgen, daire, yazı; RDP) | ⏳ |
+| 4 | Uygulama içinde çizim (serbest, çizgi, dikdörtgen, daire, yazı; RDP) | ✅ sanal cihazla test edildi, kartta denenmedi |
 | 5 | SVG içe aktarma (vpype + vpype-gcode) | ⏳ |
 | 6 | Resimden G-code (sonraki sürüm; şimdilik DrawingBotV3 ile) | ⏳ |
 
@@ -65,7 +65,7 @@ sağda terminal. Sağdaki rozet makinenin durumunu gösterir: Bağlı değil,
 Hazır, Çalışıyor, Duraklatıldı, Hata.
 
 **Açık / koyu tema:** menü satırının sağ üst köşesindeki ay / güneş ikonu,
-**Ayarlar** menüsü ya da `Ctrl+Shift+T`. Seçim hatırlanır; hiç seçilmediyse
+**Görünüm** menüsü ya da `Ctrl+Shift+T`. Seçim hatırlanır; hiç seçilmediyse
 Windows'un açık/koyu ayarına uyulur.
 
 1. **Bağlantı:** **Port** listesinden plotterın COM portunu seçin. Port
@@ -151,7 +151,7 @@ Dosyadan firmware'e yapılan çeviriler:
 
 ![Dosyanın önizlemesi](docs/screenshots/stage3-preview-dark.png)
 
-Dosya kartının altındaki **3B görünüm** kartı. Sağ üstteki küp ikonu, Ayarlar
+Dosya kartının altındaki **3B görünüm** kartı. Sağ üstteki küp ikonu, Görünüm
 menüsü ya da `Ctrl+3` ile açılıp kapanır; seçim hatırlanır. Kapalıyken çizim
 yapılmaz. Yatık pencerede terminalle yan yana, dar pencerede alt altadır.
 
@@ -175,6 +175,48 @@ yapılmaz. Yatık pencerede terminalle yan yana, dar pencerede alt altadır.
 Machines): X rayı kağıdın arkasında, motoru sağda; kalem, taşıyıcının içinden kayan
 kolun ön ucunda. Makine kurulunca doğrulanacak.
 
+## Kullanım (aşama 4): çizim
+
+![Çizim sayfası](docs/screenshots/stage4-draw-dark.png)
+
+Sağ üstteki **Çizim** düğmesi (ya da `Ctrl+2`); **Makine** (`Ctrl+1`) ile geri
+dönülür. Tuval çalışma alanının kendisidir: ekrandaki 1 mm kağıttaki 1 mm'dir, sol
+alt köşe makinenin (0, 0)'ı. Çizgiler alanın dışına taşmaz.
+
+| Araç | Tuş | Nasıl |
+|---|---|---|
+| Seç | `V` | Tıkla seç, sürükle taşı, köşedeki turuncu kareden çekerek boyutlandır, `Delete` ile sil |
+| Serbest çizim | `P` | Basılı tutup çiz |
+| Çizgi | `L` | `Shift`: 45° adımlar |
+| Dikdörtgen | `R` | `Shift`: kare |
+| Daire | `C` | Merkezden dışarı çek |
+| Yazı | `T` | Yazıyı ve yüksekliğini üstteki kutuya gir, yerine tıkla. Türkçe harfler var |
+
+Sağdaki düğmeler: ızgaraya yapış (5 mm), alana sığdır ve ortala, geri al (`Ctrl+Z`),
+yinele (`Ctrl+Y`), sil, hepsini sil. Tekerlek yakınlaştırır, sağ tuşla sürükleme
+kaydırır, `Esc` çizilmekte olan şekli bırakır.
+
+**Gönderime hazırla** G-code üretir ve Dosya kartına açar; kontrol, 3B önizleme ve
+gönderim dosyayla aynı yoldan yapılır. Çizim sayfada kalır, düzenleyip yeniden
+hazırlayabilirsiniz. **Kaydet…** `.gcode` dosyası yazar. Çizimin kendisi
+(şekiller) uygulama kapanınca saklanmaz.
+
+G-code üretilirken:
+
+1. **Yumuşatma:** fare tam piksellerle ilerler (1 piksel ~0,8 mm); serbest
+   çizimdeki bu basamaklar silinir.
+2. **Seyreltme (Ramer–Douglas–Peucker):** çizgiyi **Sadeleştirme** kutusundaki
+   değerden (0,2 mm) fazla saptırmayan noktalar atılır. Her nokta ayrı bir G1
+   satırı, yani 9600 baud'da bekleme ve durup kalkma demek. Altta "683 → 241 nokta"
+   biçiminde sonucu yazar. Varsayılan değer `machine.toml`, `[draw]` bölümünde.
+3. **Sıralama:** her adımda en yakın yola geçilir, gerekirse ters yönden çizilir.
+   Uç uca gelen çizgilerde kalem kaldırılmaz.
+4. **Daire** firmware'in yay alanına sığıyorsa tek `G2` satırıdır, sığmıyorsa G1
+   parçaları.
+
+Yazı tipi tek çizgilidir (kalemin izlediği yol) ve bu proje için çizildi: hazır
+tek çizgili fontlarda (Hershey) ğ, ş, ı, İ yok.
+
 ### Uygulamanın uyguladığı protokol kuralları
 
 Ayrıntılar [docs/protocol.md](../../docs/protocol.md) dosyasında.
@@ -193,7 +235,7 @@ Ayrıntılar [docs/protocol.md](../../docs/protocol.md) dosyasında.
 
 ```mermaid
 flowchart TB
-    UI["ui (PySide6)<br/>ana pencere, konum, jog, dosya kartı, 3B görünüm, terminal, tema, ikonlar"]
+    UI["ui (PySide6)<br/>ana pencere, konum, jog, dosya kartı, 3B görünüm, çizim, terminal, tema, ikonlar"]
     C["controller (Qt köprüsü)<br/>thread → ana thread, makine durumu, jog hedefi, zaman aşımı"]
     S["streamer<br/>tek satırlık kuyruk, durum makinesi"]
     P["protocol<br/>satır biçimi, echo ayıklama, ok/ERR, hata kodları"]
@@ -216,11 +258,11 @@ flowchart TB
 | [xyplotter/protocol.py](xyplotter/protocol.py) | Firmware'e özgü her şey: satır biçimi, echo, cevaplar, hata kodları. Protokol değişirse yalnızca bu dosya değişir. | Hayır |
 | [xyplotter/transport/](xyplotter/transport/) | Bayt taşıyan bağlantılar. Okuma ayrı thread'de yapılır. Bluetooth (HC-05) da bir COM portu olduğu için `SerialTransport` ile çalışır. HM-10 (BLE) için aynı arayüzle yeni bir sınıf yazılabilir. | Hayır |
 | [xyplotter/streamer.py](xyplotter/streamer.py) | Gönderim kuyruğu ve durum makinesi: bağlı değil / hazır / çalışıyor / duraklatıldı / hata. | Hayır |
-| [xyplotter/gcode/](xyplotter/gcode/) | Ayrıştırma, makine durumu, firmware'in hız profiliyle süre tahmini. [program.py](xyplotter/gcode/program.py): dosyayı firmware biçimine çevirme, kontrol, devam satırları. [motion.py](xyplotter/gcode/motion.py): bir komut çalışırken kalem t. saniyede nerede. | Hayır |
+| [xyplotter/gcode/](xyplotter/gcode/) | Ayrıştırma, makine durumu, firmware'in hız profiliyle süre tahmini. [program.py](xyplotter/gcode/program.py): dosyayı firmware biçimine çevirme, kontrol, devam satırları. [motion.py](xyplotter/gcode/motion.py): bir komut çalışırken kalem t. saniyede nerede. [drawing.py](xyplotter/gcode/drawing.py): şekiller ve G-code üretimi, [simplify.py](xyplotter/gcode/simplify.py): yumuşatma ve RDP, [strokefont.py](xyplotter/gcode/strokefont.py): tek çizgili yazı tipi. | Hayır |
 | [xyplotter/live.py](xyplotter/live.py) | Canlı takip: gönderilen satırın neresinde olunduğunu tahmin eder, yavaş bağlantıda (Proteus) kendini ölçülen hıza ayarlar. | Hayır |
 | [xyplotter/mock_device.py](xyplotter/mock_device.py) | Firmware B12 taklidi: echo, ok/ERR, sınırlar, 31 baytlık tampon, butonlar, demo. Süreler firmware'in tik döngüsüyle hesaplanır. | Hayır |
 | [xyplotter/controller.py](xyplotter/controller.py) | Arayüz ile alt katmanlar arasındaki köprü. | Evet |
-| [xyplotter/ui/](xyplotter/ui/) | PySide6 pencereleri. Görünüm (renkler, köşeler, kaydırma çubukları) tek yerde: [theme.py](xyplotter/ui/theme.py). İkonlar: [icons.py](xyplotter/ui/icons.py) + `icons/` klasörü. 3B görünüm: [live_view.py](xyplotter/ui/live_view.py) + [scene3d.py](xyplotter/ui/scene3d.py); OpenGL yok, QPainter ile çizilir (ek bağımlılık ve ekran kartı sorunu olmasın diye). | Evet |
+| [xyplotter/ui/](xyplotter/ui/) | PySide6 pencereleri. Görünüm (renkler, köşeler, kaydırma çubukları) tek yerde: [theme.py](xyplotter/ui/theme.py). İkonlar: [icons.py](xyplotter/ui/icons.py) + `icons/` klasörü. 3B görünüm: [live_view.py](xyplotter/ui/live_view.py) + [scene3d.py](xyplotter/ui/scene3d.py); OpenGL yok, QPainter ile çizilir (ek bağımlılık ve ekran kartı sorunu olmasın diye). Çizim sayfası: [draw_panel.py](xyplotter/ui/draw_panel.py). | Evet |
 | [xyplotter/config.py](xyplotter/config.py) | Makine ayarları (TOML). | Hayır |
 
 Thread düzeni: seri port okuma ve yazma thread'lerinde çalışır. Gelen baytlar
@@ -243,6 +285,8 @@ demek; bu yük arayüzü yavaşlatmaz.
 | `tests/test_program.py` | Dosya çevirisi ve kontrolü: komutsuz satırlar, N/sağlama toplamı, alan dışı (tek hata, sonraki satırlara taşmaz), yay bölme, I/J yuvarlama, desteklenmeyenler, devam satırları; örnek dosyalar açıklamalarına uyuyor ve temizler sanal cihazda ERR'siz çalışıyor |
 | `tests/test_job.py` | Dosya gönderimi uçtan uca: sonuna kadar gönderme, konum bilinmezken reddetme, ERR'de durma + kalem kaldırma + doğru satır numarası, gönderim sırasında elle komut engeli, duraklat → jog → devam (konum ve kalem geri gelir), durdur, dosya kartı |
 | `tests/test_live.py` | Hareket modeli (hız profili, yay, G28 sırası), canlı takip, kamera izdüşümü, 3B kart: yalnızca çizilen iz, makineye dokunmayan önizleme, kapalıyken iş yapmama, cevap kaybolunca durma; G28'siz süre tahmini |
+| `tests/test_drawing.py` | RDP (sapma toleransı aşmaz), yumuşatma, yazı tipi, şekiller, sıralama; üretilen her satır sanal cihazda ERR'siz çalışır ve çizilen yol şekle uyar |
+| `tests/test_draw_panel.py` | Çizim sayfası gerçek fare/klavye olaylarıyla: araçlar, ızgara, taşıma, boyutlandırma, geri al; çizimin Dosya kartına geçip gönderilmesi |
 | `tests/test_controller.py` | Bağlanınca konum okuma, jog ve alan kırpma, hata metinleri, buton takibi, terminal görünümleri (Sade satır birleştirme, görünüm değiştirme), tema, ana pencere duman testi (ekransız) |
 
 ## Gerçek donanım olmadan

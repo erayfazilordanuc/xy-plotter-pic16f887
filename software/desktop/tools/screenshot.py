@@ -9,6 +9,7 @@ açılmaz. Aşama 2 görüntüleri examples/ altındaki örnek dosyalarla çekil
 """
 from __future__ import annotations
 
+import math
 import os
 import sys
 from pathlib import Path
@@ -24,6 +25,7 @@ if sys.platform == "win32":
 from PySide6.QtWidgets import QApplication, QPushButton  # noqa: E402
 
 from xyplotter.config import MachineConfig  # noqa: E402
+from xyplotter.gcode.drawing import Circle, Polyline, Text, rectangle  # noqa: E402
 from xyplotter.mock_device import MockDevice  # noqa: E402
 from xyplotter.transport import MOCK_PORT_NAME, MockTransport  # noqa: E402
 from xyplotter.ui.about import AboutDialog  # noqa: E402
@@ -44,6 +46,8 @@ def main() -> None:
         shoot(app, cfg, out_dir, suffix)
         shoot_job(app, cfg, out_dir, suffix)
         shoot_live(app, cfg, out_dir, suffix)
+        shoot_draw(app, cfg, out_dir, suffix)
+    shoot_hero(app, cfg, out_dir)              # döngü koyu temada bitti
     print("kaydedildi:", out_dir)
 
 
@@ -156,6 +160,46 @@ def shoot_live(app: QApplication, cfg: MachineConfig, out_dir: Path, suffix: str
     w.live_panel._show_slider()
     app.processEvents()
     w.grab().save(str(out_dir / f"stage3-preview{suffix}.png"))
+    w.close()
+
+
+def shoot_draw(app: QApplication, cfg: MachineConfig, out_dir: Path, suffix: str) -> None:
+    """Aşama 4: Çizim sayfası, her araçtan bir örnekle."""
+    w = _window(cfg, MockDevice())
+    w.resize(1100, 812)
+    w.show_page(1)
+    app.processEvents()
+    c = w.draw_panel.canvas
+    c.add(Text("Merhaba Çağrı!", 30, 290, 22))
+    c.add(Polyline(tuple((30 + i, 70 + 30 * math.sin(i / 14)) for i in range(200))))
+    c.add(Polyline(((30, 150), (250, 190)), "line"))
+    c.add(Circle(325, 230, 50))
+    c.add(rectangle((260, 40), (390, 120)))
+    w.draw_panel.set_tool("select")
+    c.select(4)
+    w.draw_panel._update_info()
+    app.processEvents()
+    w.grab().save(str(out_dir / f"stage4-draw{suffix}.png"))
+    w.close()
+
+
+def shoot_hero(app: QApplication, cfg: MachineConfig, out_dir: Path) -> None:
+    """README'nin başındaki görüntü: dosya gönderilirken 3B canlı görünüm."""
+    w = _window(cfg, StallingDevice(stall_after=19))
+    w.resize(1100, 900)
+    app.processEvents()
+    w.panel.findChild(QPushButton, "quick_G28").click()
+    w.job_panel.load_file(ROOT / "examples" / "02_yildiz.gcode")
+    w.job_panel.send()
+    # Senkron sanal cihaz buraya bir anda geldi; gerçekte geçecek süreyi yaz.
+    spent = w.job_panel.program.time_before(w.job_panel._done)
+    w.job_panel._line_s = spent
+    w.job_panel._run_since -= spent + 1.6
+    w.job_panel._update_progress_text()
+    w.live_panel.tracker._t0 -= 1.6        # çizilmekte olan satırın ortası
+    w.live_panel._tick()
+    app.processEvents()
+    w.grab().save(str(out_dir / "app-live.png"))
     w.close()
 
 

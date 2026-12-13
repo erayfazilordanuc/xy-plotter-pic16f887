@@ -65,7 +65,7 @@ Sanal cihazla şimdi, kartla donanım gelince aynı liste.
 | Hareket sürerken birkaç kez daha bas | En fazla bir jog sıraya girer, fazlası için "Önceki hareket bitmedi" uyarısı; uyarı tekrarlanırsa tek satırda (×N) |
 | G28 sürerken jog'a bas | "Sıfırlama (G28) sürüyor" uyarısı; G28 bitince hiçbir hareket kendiliğinden çalışmaz |
 | G28 beklerken terminal | Satırın yanında noktalar gidip gelir (. .. ... ..), 1 s'den sonra geçen süre artar |
-| Ayarlar → Koyu temaya geç (ya da sağ üstteki ay ikonu) | Bütün pencere koyu olur; uygulama kapatılıp açılınca koyu kalır |
+| Görünüm → Koyu temaya geç (ya da sağ üstteki ay ikonu) | Bütün pencere koyu olur; uygulama kapatılıp açılınca koyu kalır |
 | ⌖ menüsü → (0, 0) / alanın ortası | Konum o değere geçer, "Sıfır: G92" |
 
 ### Terminal
@@ -168,8 +168,36 @@ sürede fark ettiği **doğrulanmadı**.
 Kartla hiçbiri denenmedi. Ekranla makine arasındaki zaman farkı ölçülmedi:
 **doğrulanmadı**.
 
+## Aşama 4: çizim
+
+### Sanal cihazla (şimdi)
+
+| # | Ne yapılır | Beklenen |
+|---|---|---|
+| 1 | Sağ üstte **Çizim** (`Ctrl+2`) | Kağıt 420 × 360 mm, sol altta 0, 0; kalem aracı seçili |
+| 2 | Fareyle yavaş ve hızlı birkaç eğri çiz | Çizgi fareyi izler, bırakınca biraz yumuşar. Altta "n → m nokta", m belirgin biçimde küçük |
+| 3 | Sadeleştirme'yi 0, 0,2, 2 mm yap | Nokta sayısı ve süre değişir; 0'da seyreltme yok |
+| 4 | Çizgi, dikdörtgen, daire; Shift ile çizgi ve dikdörtgen | 45° çizgi, kare. Daire alanın dışına büyümez |
+| 5 | Yazı aracı: adını yaz, yüksekliği değiştir, kağıda tıkla | Soluk örnek fareyi izler, tıklayınca yerleşir. ğ ü ş ı ö ç İ doğru |
+| 6 | Seç aracı: bir şekli taşı, köşeden büyüt, `Delete`, `Ctrl+Z`, `Ctrl+Y` | Alan dışına çıkmaz, oran korunur; geri al ve yinele çalışır |
+| 7 | Mıknatıs açıkken dikdörtgen çiz | Köşeler 5 mm'nin katlarında |
+| 8 | Alana sığdır | Çizim oranı bozulmadan büyür ve ortalanır; `Ctrl+Z` geri alır |
+| 9 | **Gönderime hazırla** | Makine sayfasına geçer; Dosya kartında "Çizim", 3B'de plan. ▶ ile oynat |
+| 10 | Bağlan, Sıfırla, Gönder | Çizim 3B'de aynı biçimde çıkar, "✓ Bitti" |
+| 11 | Gönderim sürerken Çizim sayfasına geç, çizmeye devam et | Çizilebilir; "Gönderime hazırla" gönderim bitene kadar kapalı |
+| 12 | **Kaydet…**, sonra dosyayı Makine sayfasında aç | Aynı çizim |
+
+### Kartla (PIC ya da Arduino)
+
+| # | Ne yapılır | Beklenen |
+|---|---|---|
+| D1 | 100 × 100 mm kare (mıknatısla) ve Ø 100 mm daire | Cetvelle ölç: 100 mm |
+| D2 | 10 ve 20 mm yazı | Harfler okunur; kalem harf aralarında kalkar |
+| D3 | Aynı serbest çizim, sadeleştirme 0 ve 0,2 | 0,2'de daha hızlı ve daha az titrek |
+
+Kartla hiçbiri denenmedi. 0,2 mm'nin kağıtta en iyi değer olduğu **doğrulanmadı**.
+
 ## Sonraki aşamalar
 
-4 (uygulamada çizim) ve 5 (SVG) aynı dosya gönderimini ve önizlemeyi kullanır.
-Kartla denemeleri aşama 2'nin listesiyle aynıdır, ek olarak çizimin kağıtta
-ölçüsü kontrol edilir.
+5 (SVG) aynı dosya gönderimini ve önizlemeyi kullanır. Kartla denemeleri aşama
+2'nin listesiyle aynıdır, ek olarak çizimin kağıtta ölçüsü kontrol edilir.
