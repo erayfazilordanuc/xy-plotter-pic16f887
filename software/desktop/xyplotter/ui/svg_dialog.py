@@ -86,7 +86,7 @@ class PaperPreview(QWidget):
 
 
 class SvgDialog(QDialog):
-    _finished = Signal(object)                   # (seçenekler, Converted | SvgError)
+    _finished = Signal(object)                   # (Converted, Program) ya da SvgError
 
     def __init__(self, path: Path, cfg: MachineConfig, parent=None) -> None:
         super().__init__(parent)
@@ -257,7 +257,9 @@ class SvgDialog(QDialog):
         try:
             if self.drawing is None:
                 self.drawing = read_svg(self.path)
-            result: object = convert(self.drawing, opt, self.cfg, self.path.name)
+            made = convert(self.drawing, opt, self.cfg, self.path.name)
+            # Satır kontrolü de burada: on binlerce satırda saniye sürüyor.
+            result: object = (made, load_program(made.text, self.cfg, name=self.path.name))
         except SvgError as exc:
             result = exc
         except Exception as exc:                 # noqa: BLE001 (thread sessizce ölmesin)
@@ -279,9 +281,9 @@ class SvgDialog(QDialog):
             self.preview.show_message(str(result))
             self.lbl_info.setText("")
             return
-        assert isinstance(result, Converted) and self.drawing is not None
-        self._current = result
-        self._program = p = load_program(result.text, self.cfg, name=self.path.name)
+        assert self.drawing is not None
+        result, p = result
+        self._current, self._program = result, p
         self.preview.show_lines(result.polylines)
         d, k = self.drawing, result.scale
         w, h = d.width_mm * k, d.height_mm * k

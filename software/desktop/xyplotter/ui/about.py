@@ -65,6 +65,7 @@ Uygulama aynı anda yalnızca bir satır gönderir ve cevabını bekler.</p>
 <ul>
 <li>PySide6-Essentials (Qt for Python) — LGPLv3</li>
 <li>pyserial — BSD</li>
+<li>vpype, vpype-gcode (SVG) — MIT</li>
 <li>Lucide ikonları — ISC (bazıları Feather, MIT)</li>
 </ul>
 """

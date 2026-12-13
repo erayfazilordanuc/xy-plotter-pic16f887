@@ -188,6 +188,8 @@ class JobPanel(QWidget):
             return
         settings = theme.app_settings()
         start = settings.value("job/last_dir", "")
+        if not Path(str(start)).is_dir():        # silinmiş klasör (exe'nin geçici klasörü de öyle)
+            start = ""
         if not start and EXAMPLES_DIR.is_dir():
             start = str(EXAMPLES_DIR)
         path, _ = QFileDialog.getOpenFileName(self, "G-code ya da SVG aç", start, FILE_FILTER)
