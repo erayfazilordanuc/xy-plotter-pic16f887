@@ -16,6 +16,26 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parents[1] / "examples"
 
 
+def svg_cicek() -> str:
+    """Örnek 7: SVG açma. Yapraklar (Bézier), daireler, uç uca gelen ayrı
+    çizgiler (birleştirme görünsün) ve bir çerçeve. 120 x 120 mm."""
+    parts = ['<rect x="2" y="2" width="116" height="116" rx="8"/>']
+    for k in range(8):
+        parts.append(f'<path transform="rotate({k * 45} 60 46)" '
+                     'd="M60 38 C 50 26, 52 12, 60 10 C 68 12, 70 26, 60 38"/>')
+    parts += ['<circle cx="60" cy="46" r="7"/>', '<circle cx="60" cy="46" r="3.5"/>']
+    stem = [(60, 84), (61, 92), (60, 100), (58, 110)]
+    parts += [f'<line x1="{a[0]}" y1="{a[1]}" x2="{b[0]}" y2="{b[1]}"/>'
+              for a, b in zip(stem, stem[1:])]
+    parts.append('<path d="M60 100 C 70 88, 84 88, 90 94 C 82 102, 70 104, 60 100"/>')
+    body = "\n  ".join(parts)
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<svg xmlns="http://www.w3.org/2000/svg" width="120mm" height="120mm" '
+            'viewBox="0 0 120 120">\n'
+            '  <!-- Örnek 7 - SVG açma denemesi (tools/make_examples.py üretir) -->\n'
+            f'  <g fill="none" stroke="black" stroke-width="0.5">\n  {body}\n  </g>\n</svg>\n')
+
+
 def f(v: float) -> str:
     return f"{v:.2f}".rstrip("0").rstrip(".")
 
@@ -154,6 +174,7 @@ FILES = {
     "04_hatali.gcode": hatali,
     "05_err_testi.gcode": err_testi,
     "06_baska_program.gcode": baska_program,
+    "07_cicek.svg": svg_cicek,
 }
 
 

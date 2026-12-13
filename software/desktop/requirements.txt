@@ -3,3 +3,6 @@
 # üçte biri kadar (exe de küçük çıkar). Lisansı PySide6 ile aynı.
 PySide6-Essentials>=6.6
 pyserial>=3.5
+# SVG -> G-code (gcode/svg_import.py). İkisi de MIT.
+vpype>=1.15,<2
+vpype-gcode>=0.13

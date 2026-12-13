@@ -1,0 +1,15 @@
+# vpype-gcode (gwrite) profili: firmware B12'nin anladığı G-code.
+#
+# - G0 yalnızca kalem yukarıyken, G1 kalem aşağıyken; M3 indirir, M5 kaldırır
+# - mm, mutlak koordinat, 2 ondalık (firmware daha fazlasını tutmaz)
+# - G21/G90/G4/Z yok: firmware tanımaz (docs/protocol.md)
+# - {feed}: xyplotter/gcode/svg_import.py "gwrite --default" ile verir
+# Y ekseni çevrilmez: svg_import.py çizimi makine koordinatına getirip verir.
+
+[gwrite.xyplotter]
+unit = "mm"
+document_start = "M5\nG1 F{feed}\n"
+segment_first = "G0 X{x:.2f} Y{y:.2f}\nM3\n"
+segment = "G1 X{x:.2f} Y{y:.2f}\n"
+line_end = "M5\n"
+document_end = "G0 X0 Y0\n"

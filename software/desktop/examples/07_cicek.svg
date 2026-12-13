@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="120mm" height="120mm" viewBox="0 0 120 120">
+  <!-- Örnek 7 - SVG açma denemesi (tools/make_examples.py üretir) -->
+  <g fill="none" stroke="black" stroke-width="0.5">
+  <rect x="2" y="2" width="116" height="116" rx="8"/>
+  <path transform="rotate(0 60 46)" d="M60 38 C 50 26, 52 12, 60 10 C 68 12, 70 26, 60 38"/>
+  <path transform="rotate(45 60 46)" d="M60 38 C 50 26, 52 12, 60 10 C 68 12, 70 26, 60 38"/>
+  <path transform="rotate(90 60 46)" d="M60 38 C 50 26, 52 12, 60 10 C 68 12, 70 26, 60 38"/>
+  <path transform="rotate(135 60 46)" d="M60 38 C 50 26, 52 12, 60 10 C 68 12, 70 26, 60 38"/>
+  <path transform="rotate(180 60 46)" d="M60 38 C 50 26, 52 12, 60 10 C 68 12, 70 26, 60 38"/>
+  <path transform="rotate(225 60 46)" d="M60 38 C 50 26, 52 12, 60 10 C 68 12, 70 26, 60 38"/>
+  <path transform="rotate(270 60 46)" d="M60 38 C 50 26, 52 12, 60 10 C 68 12, 70 26, 60 38"/>
+  <path transform="rotate(315 60 46)" d="M60 38 C 50 26, 52 12, 60 10 C 68 12, 70 26, 60 38"/>
+  <circle cx="60" cy="46" r="7"/>
+  <circle cx="60" cy="46" r="3.5"/>
+  <line x1="60" y1="84" x2="61" y2="92"/>
+  <line x1="61" y1="92" x2="60" y2="100"/>
+  <line x1="60" y1="100" x2="58" y2="110"/>
+  <path d="M60 100 C 70 88, 84 88, 90 94 C 82 102, 70 104, 60 100"/>
+  </g>
+</svg>
