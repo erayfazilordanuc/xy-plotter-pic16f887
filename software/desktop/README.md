@@ -395,8 +395,9 @@ Proteus derlenmiş `main.cof`/`main.hex` dosyasını simüle edilmiş PIC'te
 [Uygulama] ⇄ COM11 ═══ com0com ═══ COM10 ⇄ [Proteus COMPIM] ⇄ [PIC RC6/RC7]
 ```
 
-> Aşağıdaki adımlar Proteus ve com0com'un genel kullanımına göre yazıldı. Bu
-> projenin Proteus dosyası repoda olmadığı için **doğrulanmadı**.
+> Proteus projesi: [`electronics/pic_simulation/`](../../electronics/pic_simulation).
+> İçinde henüz COMPIM yok, 3. adımda eklenir. Adımlar Proteus ve com0com'un genel
+> kullanımına göre yazıldı, bu projeyle denenmedi (**doğrulanmadı**).
 
 1. **com0com'u kurun.** Windows 10/11'de imzalı sürümü seçin (2.2.2.0
    "signed"). İmzasız sürümler Güvenli Önyükleme açıkken yüklenmeyebilir.

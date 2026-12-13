@@ -12,6 +12,6 @@ Katmanlar (alttan üste):
 __version__ = "0.1.0"
 FIRMWARE_VERSION = "B12"
 
-#: GitHub reposu. Kullanıcı adı henüz belli değil (doğrulanmadı).
-REPO_URL = "https://github.com/KULLANICI/xy-plotter-pic16f887"
+#: GitHub reposu
+REPO_URL = "https://github.com/erayfazilordanuc/xy-plotter-pic16f887"
 PROTOCOL_URL = REPO_URL + "/blob/main/docs/protocol.md"

@@ -7,7 +7,7 @@ mekanikten mi geldiğini ayırmak için.
 | Klasör | Kart | Ne için | Seri hat |
 |---|---|---|---|
 | [`firmware_css/`](firmware_css) | PIC16F887, 20 MHz | **Asıl firmware** (CCS C, sürüm B12). Proteus'ta B11 sürümü test edildi | 9600 8N1, [protokol](../docs/protocol.md) |
-| `firmware_mplab/` | PIC16F887 | XC8 ile yazılmış ilk adım (LED + UART yansıtma). Yalnızca tarihçe | 9600 |
+| `firmware_mplab/` | PIC16F887 | XC8 ile yazılmış ilk adım (LED + UART yansıtma). Yalnızca tarihçe, repoya eklenmedi | 9600 |
 | [`arduino_common/`](arduino_common/include/board.h) | Uno | İki Arduino firmware'inin ortak pinleri ve mekanik sabitleri (`board.h`) | – |
 | [`arduino_test/`](arduino_test) | Uno | Donanımı parça parça deneme menüsü: motor, yön, adım/mm, servo açıları, limit anahtarları | 115200, kendi komutları |
 | [`arduino_plotter/`](arduino_plotter) | Uno | PIC B12'nin Uno'ya taşınmış hali: **aynı protokol**, masaüstü uygulaması fark etmez | 9600 8N1, [protokol](../docs/protocol.md) |
