@@ -209,6 +209,7 @@ QPushButton[role="primary"]:disabled {{
     background: {primary_off_bg}; border-color: {primary_off_bg}; color: {primary_off_text};
 }}
 QPushButton[role="action"] {{ text-align: left; padding: 7px 10px; }}
+QPushButton[role="choice"] {{ text-align: left; padding: 10px 14px; }}
 QPushButton[role="danger"] {{ color: {err_text}; }}
 QPushButton[role="danger"]:hover {{ background: {err_bg}; border-color: {err_text}; }}
 QPushButton[role="link"] {{ border: none; background: transparent; color: {accent_text}; padding: 6px 4px; }}

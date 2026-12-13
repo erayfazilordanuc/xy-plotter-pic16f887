@@ -14,20 +14,24 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel,
-                               QMenu, QPushButton, QSizePolicy, QSpinBox, QToolButton,
+                               QPushButton, QSizePolicy, QSpinBox, QToolButton,
                                QVBoxLayout, QWidget)
 
 from ..config import MachineConfig
 from ..controller import PlotterController
 from ..gcode import MachineState
 from .icons import bind_icon
-from .theme import set_role, style_menu
+from .position_dialog import apply_choice, ask_position
+from .theme import set_role
 
-# (komut, ikon, etiket, ipucu). Sıra = ekrandaki sıra; ilki tam genişlikte.
+# (komut, ikon, etiket, ipucu). Sıra = ekrandaki sıra. Boş komut: "Konumu
+# tanımla" penceresi (Sıfırla'nın yanında, çünkü ikisi aynı işin iki yolu).
 QUICK_COMMANDS = [
     ("G28", "house", "Sıfırla",
      "G28 — Kalemi kaldırır, X ve Y limit anahtarlarını bulur. Anahtardan 1 mm "
      "içerideki nokta (0, 0) olur. En fazla ~100 s sürer."),
+    ("", "locate-fixed", "Konumu tanımla",
+     "G92 — Anahtarlar takılı değilse taşıyıcının yerini elle söyleyin."),
     ("M3", "pencil", "Kalem aşağı", "M3 — Kalemi indirir (servo, 250 ms bekler)."),
     ("M5", "pencil-off", "Kalem yukarı", "M5 — Kalemi kaldırır (servo, 250 ms bekler)."),
     ("M114", "crosshair", "Konumu sor", "M114 — Firmware'in bildiği konumu sorar."),
@@ -166,15 +170,9 @@ class ControlPanel(QWidget):
         origin.setObjectName("jog_origin")
         bind_icon(origin, "locate-fixed", 20)
         origin.setIconSize(QSize(20, 20))
-        origin.setToolTip("Konumu tanımla (G92): taşıyıcının şu anki yerine koordinat ver")
-        origin.setPopupMode(QToolButton.InstantPopup)
+        origin.setToolTip("Konumu tanımla: taşıyıcının şu anki yerini makineye söyle")
         origin.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        menu = style_menu(QMenu(origin))
-        menu.addAction("Burası (0, 0)  —  G92", lambda: self.ctrl.set_position(0, 0))
-        cx, cy = self.cfg.area.width_mm / 2, self.cfg.area.height_mm / 2
-        menu.addAction(f"Burası alanın ortası ({cx:g}, {cy:g})  —  G92",
-                       lambda: self.ctrl.set_position(cx, cy))
-        origin.setMenu(menu)
+        origin.clicked.connect(self._define_position)
         set_role(origin, "jog")
         grid.addWidget(origin, 1, 1)
         self._buttons.append(origin)
@@ -202,19 +200,24 @@ class ControlPanel(QWidget):
         grid.setSpacing(6)
         for i, (cmd, ic, text, tip) in enumerate(QUICK_COMMANDS):
             btn = QPushButton(text)
-            btn.setObjectName(f"quick_{cmd}")
+            btn.setObjectName(f"quick_{cmd or 'position'}")
             bind_icon(btn, ic, 18)
             btn.setIconSize(QSize(18, 18))
             btn.setToolTip(tip)
             set_role(btn, "action")
-            btn.clicked.connect(lambda _=False, cmd=cmd: self.ctrl.send_line(cmd))
-            if i == 0:
-                grid.addWidget(btn, 0, 0, 1, 2)          # Sıfırla: en sık ve en önemli
+            if cmd:
+                btn.clicked.connect(lambda _=False, cmd=cmd: self.ctrl.send_line(cmd))
             else:
-                grid.addWidget(btn, 1 + (i - 1) // 2, (i - 1) % 2)
+                btn.clicked.connect(self._define_position)
+            grid.addWidget(btn, i // 2, i % 2)
             self._buttons.append(btn)
         lay.addLayout(grid)
         return frame
+
+    def _define_position(self) -> None:
+        choice = ask_position(self.cfg, parent=self.window())
+        if choice:
+            apply_choice(self.ctrl, choice)
 
     # ------------------------------------------------------------- güncelleme
     def set_enabled(self, enabled: bool) -> None:

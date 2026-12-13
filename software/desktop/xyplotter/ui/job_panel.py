@@ -33,6 +33,7 @@ from ..gcode.program import ERROR, INFO, WARNING, Program, describe_time, load_p
 from ..streamer import JobResult, State
 from . import theme
 from .icons import ON_ACCENT, bind_icon, icon
+from .position_dialog import apply_choice, ask_position
 from .theme import set_role
 
 FILE_FILTER = "G-code (*.gcode *.nc *.ngc *.gc *.g *.txt);;Tüm dosyalar (*)"
@@ -132,7 +133,7 @@ class JobPanel(QWidget):
         bind_icon(self.btn_send, "play", 18, ON_ACCENT)
         self.btn_send.setIconSize(QSize(18, 18))
         set_role(self.btn_send, "primary")
-        self.btn_send.clicked.connect(lambda: self.send(force=False))
+        self.btn_send.clicked.connect(lambda: self._send_clicked(force=False))
         self.btn_pause = QPushButton("Duraklat")
         self.btn_pause.setObjectName("job_pause")
         bind_icon(self.btn_pause, "pause", 18)
@@ -169,7 +170,9 @@ class JobPanel(QWidget):
         self._tick.setInterval(500)
         self._tick.timeout.connect(self._update_progress_text)
 
-        ctrl.connection_changed.connect(lambda *_: self._update_buttons())
+        self._after_position: Optional[bool] = None   # konum bilinince gönder (değeri: force)
+        ctrl.line_done.connect(self._on_line_done)
+        ctrl.connection_changed.connect(lambda *_: (self._forget_send(), self._update_buttons()))
         ctrl.state_changed.connect(self._on_state)
         ctrl.job_started.connect(self._on_started)
         ctrl.job_progress.connect(self._on_progress)
@@ -210,6 +213,7 @@ class JobPanel(QWidget):
         return self._load(text, name)
 
     def _load(self, text: str, name: str) -> bool:
+        self._after_position = None               # başka dosya: bekleyen gönderim geçersiz
         self.program = load_program(text, self.cfg, self.ctrl.planned, name=name)
         self.lbl_result.setText("")
         self._done = 0
@@ -242,6 +246,39 @@ class JobPanel(QWidget):
             return False
         return self.ctrl.start_job(self.program, force=force)
 
+    def _send_clicked(self, force: bool) -> None:
+        """Gönder düğmesi. Konum bilinmiyorsa ve dosya G28 ile başlamıyorsa önce
+        konumu sor; G28/G92 başarıyla bitince gönderimi başlat."""
+        p, s = self.program, self.ctrl.streamer
+        if (p is None or p.homes_first or self.ctrl.planned.position_known
+                or s.inflight is not None or s.pending_manual):
+            self.send(force)                      # başka engel varsa controller söyler
+            return
+        choice = ask_position(self.cfg, for_send=True, parent=self.window())
+        # Pencere açıkken bağlantı kopmuş ya da dosya değişmiş olabilir.
+        if choice is None or self.program is not p or not self.ctrl.connected:
+            return
+        self._after_position = force
+        self._set_progress_text("Konum belirleniyor; bitince gönderim başlayacak")
+        self._fit_later()
+        if not apply_choice(self.ctrl, choice):
+            self._forget_send()
+
+    def _forget_send(self) -> None:
+        if self._after_position is not None:
+            self._after_position = None
+            self._set_progress_text("")
+
+    def _on_line_done(self, item, reply) -> None:
+        """Konum komutu (G28/G92) bittiyse bekleyen gönderimi başlat."""
+        if self._after_position is None or not item.line.startswith(("G28", "G92")):
+            return
+        force = self._after_position
+        self._forget_send()
+        if reply.ok:
+            # Cevap işlenirken değil, hemen ardından: kuyruk o sırada hâlâ meşgul.
+            QTimer.singleShot(0, lambda: self.send(force))
+
     def _confirm_force(self) -> None:
         if self.program is None or not self.program.sendable_anyway:
             return
@@ -253,7 +290,7 @@ class JobPanel(QWidget):
             "duracak, kalem kalkacak. Hatalı satır çalışmaz, makine alan dışına gitmez.\n\n"
             "Göndermek istiyor musunuz?")
         if ans == QMessageBox.Yes:
-            self.send(force=True)
+            self._send_clicked(force=True)
 
     def _pause_or_resume(self) -> None:
         if self.ctrl.streamer.paused:
