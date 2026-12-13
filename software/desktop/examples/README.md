@@ -19,6 +19,7 @@ değiştirmek için betiği düzenleyip yeniden çalıştırın:
 | `04_hatali.gcode` | Gönderilemeyen dosya: G91, Z, E (3B yazıcı dosyası), alan dışı hedef | 4 hata, 1 uyarı. Gönder kapalı, "Yine de gönder" de yok |
 | `05_err_testi.gcode` | Firmware'in ERR'inde durma. 11. satır X450 (alan dışı) | 1 hata. "Yine de gönder…" ile gönderilince 6 satır çalışır, firmware ERR 4 verir; gönderim durur, kalem kalkar (M5), kartta "Satır 11: ERR 4" |
 | `06_baska_program.gcode` | Başka bir CAM programının dosyası: `%`, parantez yorumları, `G21 G90 G17`, `N` numaraları ve `*` sağlama toplamı, komutsuz satırlar, `M3 S1000`, G4, M2. G28 yok | Hata yok, 3 uyarı ve 5 bilgi satırı. X 395–415'teki daire firmware'in yay alanına sığmadığı için G1 parçalarına bölünür |
+| `07_cicek.svg` | SVG açma: Bézier yapraklar, daireler, uç uca gelen ayrı çizgiler. 120 × 120 mm | Yerleşim penceresi açılır; 15 çizgi 13 yola iner, uyarı yok |
 
 ## Kağıt ve alan
 

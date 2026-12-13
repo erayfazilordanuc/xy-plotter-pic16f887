@@ -197,7 +197,36 @@ Kartla hiçbiri denenmedi. Ekranla makine arasındaki zaman farkı ölçülmedi:
 
 Kartla hiçbiri denenmedi. 0,2 mm'nin kağıtta en iyi değer olduğu **doğrulanmadı**.
 
-## Sonraki aşamalar
+## Aşama 5: SVG
 
-5 (SVG) aynı dosya gönderimini ve önizlemeyi kullanır. Kartla denemeleri aşama
-2'nin listesiyle aynıdır, ek olarak çizimin kağıtta ölçüsü kontrol edilir.
+### Sanal cihazla (şimdi)
+
+| # | Ne yapılır | Beklenen |
+|---|---|---|
+| 1 | Aç → `examples/07_cicek.svg` | "SVG aç" penceresi; ilk açılışta 1–2 s "SVG okunuyor…", sonra çiçek |
+| 2 | 90° döndür, kenar boşluğu, ortala kapalı | Önizleme hemen değişir |
+| 3 | "Dosyadaki boyutun katı" %100, sonra %500 | %100'de 116 mm; %500'de turuncu "sığmıyor" uyarısı ve düğme pasif |
+| 4 | **Dosya kartına aç** | Dosya kartında `07_cicek.svg`, 3B'de plan; ▶ ile oynat, sonra Gönder |
+| 5 | SVG'yi Dosya Gezgini'nden pencereye sürükle | Aynı pencere açılır |
+| 6 | Kendi SVG'ni aç (Inkscape vb.) | Çizgiler doğru yönde (ayna değil). Yazı varsa uyarı |
+| 7 | Vazgeç | Önceden açık olan dosya değişmez |
+
+### Kartla (PIC ya da Arduino)
+
+| # | Ne yapılır | Beklenen |
+|---|---|---|
+| S1 | `07_cicek.svg`, %100 | Çerçeve cetvelle 116 × 116 mm |
+| S2 | Aynı çizim sadeleştirme 0,1 ve 0,5 mm ile | 0,5'te daha hızlı; eğriler gözle köşeli mi bak |
+
+## Aşama 6: resimden çizim
+
+README, "Resimden çizim": DrawingBotV3 ile bir resmi SVG'ye çevir, aşama 5'teki gibi aç.
+Henüz denenmedi.
+
+## Exe
+
+| # | Ne yapılır | Beklenen |
+|---|---|---|
+| E1 | `packaging\build.ps1` | "hepsi geçti" ve "XYPlotter.exe hazır" |
+| E2 | `dist\XYPlotter.exe`'yi çift tıkla, sanal cihazla 01'i gönder | Python'dan çalıştırılınca nasılsa öyle |
+| E3 | Exe'yi Python kurulu olmayan bir bilgisayarda aç | Açılır (denenmedi) |

@@ -12,6 +12,7 @@ from __future__ import annotations
 import math
 import os
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +32,7 @@ from xyplotter.transport import MOCK_PORT_NAME, MockTransport  # noqa: E402
 from xyplotter.ui.about import AboutDialog  # noqa: E402
 from xyplotter.ui.main_window import MainWindow  # noqa: E402
 from xyplotter.ui import theme  # noqa: E402
+from xyplotter.ui.svg_dialog import SvgDialog  # noqa: E402
 from xyplotter.ui.theme import DARK, LIGHT, apply_theme  # noqa: E402
 
 theme.load_live_view = lambda: True        # kullanıcının kayıtlı tercihi görüntüyü değiştirmesin
@@ -47,6 +49,7 @@ def main() -> None:
         shoot_job(app, cfg, out_dir, suffix)
         shoot_live(app, cfg, out_dir, suffix)
         shoot_draw(app, cfg, out_dir, suffix)
+        shoot_svg(app, cfg, out_dir, suffix)
     shoot_hero(app, cfg, out_dir)              # döngü koyu temada bitti
     print("kaydedildi:", out_dir)
 
@@ -181,6 +184,18 @@ def shoot_draw(app: QApplication, cfg: MachineConfig, out_dir: Path, suffix: str
     app.processEvents()
     w.grab().save(str(out_dir / f"stage4-draw{suffix}.png"))
     w.close()
+
+
+def shoot_svg(app: QApplication, cfg: MachineConfig, out_dir: Path, suffix: str) -> None:
+    """Aşama 5: SVG açma penceresi."""
+    d = SvgDialog(ROOT / "examples" / "07_cicek.svg", cfg)
+    d.show()
+    while d._running or d._later.isActive():       # çeviri ayrı thread'de
+        app.processEvents()
+        time.sleep(0.01)
+    app.processEvents()
+    d.grab().save(str(out_dir / f"stage5-svg{suffix}.png"))
+    d.close()
 
 
 def shoot_hero(app: QApplication, cfg: MachineConfig, out_dir: Path) -> None:

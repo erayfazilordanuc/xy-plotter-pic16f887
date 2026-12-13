@@ -14,8 +14,8 @@ tanımlı (firmware sürümü **B12**).
 | 2 | G-code dosyası gönderme (kontrol, ilerleme, süre, duraklat/devam/durdur, ERR'de durma) | ✅ sanal cihazla test edildi, kartta denenmedi |
 | 3 | 3B canlı görünüm ve önizleme (yol planı, çalışma alanı, alan dışı satırlar, oynatma) | ✅ sanal cihazla test edildi, kartta denenmedi |
 | 4 | Uygulama içinde çizim (serbest, çizgi, dikdörtgen, daire, yazı; RDP) | ✅ sanal cihazla test edildi, kartta denenmedi |
-| 5 | SVG içe aktarma (vpype + vpype-gcode) | ⏳ |
-| 6 | Resimden G-code (sonraki sürüm; şimdilik DrawingBotV3 ile) | ⏳ |
+| 5 | SVG içe aktarma (vpype + vpype-gcode) | ✅ sanal cihazla test edildi, kartta denenmedi |
+| 6 | Resimden çizim: bu sürümde [DrawingBotV3 ile](#resimden-çizim-aşama-6-drawingbotv3-ile) | ✅ anlatım; uygulama içinde resim işleme sonraki sürümde |
 
 ## Ekran görüntüsü
 
@@ -33,6 +33,9 @@ Başka bir programın dosyası açıldığında uyarılar, firmware'in ERR'inde 
 ![Hatalı satırda ERR 4, gönderim durdu, kalem kalktı](docs/screenshots/stage2-err.png)
 
 ## Kurulum
+
+Yalnızca kullanmak için Python gerekmez: [Paketleme](#paketleme-tek-dosyalık-exe) bölümündeki
+`XYPlotter.exe` tek başına çalışır. Geliştirmek için:
 
 Gerekenler: Windows 10/11, Python 3.11–3.13 (vpype 3.14'ü desteklemiyor).
 
@@ -220,6 +223,62 @@ G-code üretilirken:
 Yazı tipi tek çizgilidir (kalemin izlediği yol) ve bu proje için çizildi: hazır
 tek çizgili fontlarda (Hershey) ğ, ş, ı, İ yok.
 
+## Kullanım (aşama 5): SVG açma
+
+![SVG açma penceresi](docs/screenshots/stage5-svg-dark.png)
+
+Dosya kartındaki **Aç** (`Ctrl+O`) `.svg` dosyasını da açar; sürükleyip bırakmak da
+olur. Önce yerleşim penceresi gelir, her değişiklik kağıt üzerinde hemen görünür:
+
+- **Boyut:** çalışma alanına sığdır ya da dosyadaki gerçek boyutun katı (%100 =
+  SVG'deki mm).
+- **Yerleşim:** ortala ya da sol alta yasla, kenar boşluğu, 90° döndür.
+- **Çizim:** sadeleştirme toleransı, hız, başta sıfırlama (G28).
+
+**Dosya kartına aç** deyince çizim Dosya kartına gelir; kontrol, 3B önizleme ve
+gönderim G-code dosyasıyla aynıdır.
+
+Arka planda [vpype](https://github.com/abey79/vpype) çalışır: uçları 0,1 mm'den yakın
+çizgileri birleştirir (`linemerge`), kalemin boşta gideceği yolu kısaltacak sıraya
+koyar (`linesort`), fazla noktaları atar (`linesimplify`) ve G-code'u bizim
+[gwrite profilimizle](xyplotter/gcode/gwrite_xyplotter.toml) yazar: G0 yalnızca kalem
+yukarıyken, G1 kalem aşağıyken, M3/M5, mm, mutlak koordinat.
+
+Bilinmesi gerekenler:
+- Yalnızca **çizgiler** çizilir. Dolu şekillerin dış hattı çıkar, içi taranmaz.
+- Yazılar (`<text>`) ve gömülü resimler çizilmez; pencere bunu uyarır. Inkscape'te
+  yazıyı seçip **Yol → Nesneyi Yola Dönüştür** deyin.
+- Renkler ve katmanlar ayrılmaz, hepsi tek kalemle çizilir.
+- SVG yayları ve daireleri kısa G1 parçalarına döner (G2/G3 değil).
+
+## Resimden çizim (aşama 6): DrawingBotV3 ile
+
+Fotoğrafı çizgiye çevirme bu sürümde uygulamanın içinde yok. Bunun için ücretsiz
+[DrawingBotV3](https://github.com/SonarSonic/DrawingBotV3) kullanılır: resmi
+çizgilere çevirip SVG verir, SVG'yi de uygulama açar. Ayrı bir programdır; koduna
+(GPLv3) dayanmıyoruz, yalnızca ürettiği dosyayı okuyoruz.
+
+1. [Releases](https://github.com/SonarSonic/DrawingBotV3/releases) sayfasından
+   adında **free** geçen sürümü indirip kurun.
+2. **File → Import** ile resmi açın. Açık zemin üstünde belirgin, kontrastı yüksek
+   resimler daha iyi sonuç verir.
+3. **Drawing Area** panelinde genişlik ve yüksekliği mm olarak girin. Makinenin
+   alanı 420 × 360 mm; kenar payıyla en çok **400 × 340**.
+4. **Rescale to Pen Width**'i açıp kalem ucunuzun kalınlığını yazın (ince keçeli
+   kalemde ~0,4 mm). Çizgi aralığı buna göre ayarlanır; yanlışsa çizgiler üst üste
+   biner.
+5. **Path Finding Controls**'ten bir çizim biçimi seçip **Start Plotting** deyin.
+6. **File** menüsünden **per/drawing** ve **Export SVG** ile kaydedin.
+7. Uygulamada **Aç** ile bu SVG'yi seçin. Boyutu 3. adımda verdiyseniz "Dosyadaki
+   boyutun katı" %100, vermediyseniz "Çalışma alanına sığdır".
+8. Penceredeki satır sayısına ve süreye bakın. Fotoğraflar on binlerce satır
+   tutabilir. Çoksa DrawingBotV3'te çizgi sayısını azaltın ya da sadeleştirmeyi
+   0,3–0,5 mm yapın.
+
+Adımlar DrawingBotV3'ün kendi
+[belgesinden](https://drawingbotv3.readthedocs.io/en/latest/quickstart.html) alındı;
+programla birlikte baştan sona **denenmedi (doğrulanmadı)**.
+
 ### Uygulamanın uyguladığı protokol kuralları
 
 Ayrıntılar [docs/protocol.md](../../docs/protocol.md) dosyasında.
@@ -261,11 +320,11 @@ flowchart TB
 | [xyplotter/protocol.py](xyplotter/protocol.py) | Firmware'e özgü her şey: satır biçimi, echo, cevaplar, hata kodları. Protokol değişirse yalnızca bu dosya değişir. | Hayır |
 | [xyplotter/transport/](xyplotter/transport/) | Bayt taşıyan bağlantılar. Okuma ayrı thread'de yapılır. Bluetooth (HC-05) da bir COM portu olduğu için `SerialTransport` ile çalışır. HM-10 (BLE) için aynı arayüzle yeni bir sınıf yazılabilir. | Hayır |
 | [xyplotter/streamer.py](xyplotter/streamer.py) | Gönderim kuyruğu ve durum makinesi: bağlı değil / hazır / çalışıyor / duraklatıldı / hata. | Hayır |
-| [xyplotter/gcode/](xyplotter/gcode/) | Ayrıştırma, makine durumu, firmware'in hız profiliyle süre tahmini. [program.py](xyplotter/gcode/program.py): dosyayı firmware biçimine çevirme, kontrol, devam satırları. [motion.py](xyplotter/gcode/motion.py): bir komut çalışırken kalem t. saniyede nerede. [drawing.py](xyplotter/gcode/drawing.py): şekiller ve G-code üretimi, [simplify.py](xyplotter/gcode/simplify.py): yumuşatma ve RDP, [strokefont.py](xyplotter/gcode/strokefont.py): tek çizgili yazı tipi. | Hayır |
+| [xyplotter/gcode/](xyplotter/gcode/) | Ayrıştırma, makine durumu, firmware'in hız profiliyle süre tahmini. [program.py](xyplotter/gcode/program.py): dosyayı firmware biçimine çevirme, kontrol, devam satırları. [motion.py](xyplotter/gcode/motion.py): bir komut çalışırken kalem t. saniyede nerede. [drawing.py](xyplotter/gcode/drawing.py): şekiller ve G-code üretimi, [simplify.py](xyplotter/gcode/simplify.py): yumuşatma ve RDP, [strokefont.py](xyplotter/gcode/strokefont.py): tek çizgili yazı tipi. [svg_import.py](xyplotter/gcode/svg_import.py): SVG'den G-code (vpype). | Hayır |
 | [xyplotter/live.py](xyplotter/live.py) | Canlı takip: gönderilen satırın neresinde olunduğunu tahmin eder, yavaş bağlantıda (Proteus) kendini ölçülen hıza ayarlar. | Hayır |
 | [xyplotter/mock_device.py](xyplotter/mock_device.py) | Firmware B12 taklidi: echo, ok/ERR, sınırlar, 31 baytlık tampon, butonlar, demo. Süreler firmware'in tik döngüsüyle hesaplanır. | Hayır |
 | [xyplotter/controller.py](xyplotter/controller.py) | Arayüz ile alt katmanlar arasındaki köprü. | Evet |
-| [xyplotter/ui/](xyplotter/ui/) | PySide6 pencereleri. Görünüm (renkler, köşeler, kaydırma çubukları) tek yerde: [theme.py](xyplotter/ui/theme.py). İkonlar: [icons.py](xyplotter/ui/icons.py) + `icons/` klasörü. 3B görünüm: [live_view.py](xyplotter/ui/live_view.py) + [scene3d.py](xyplotter/ui/scene3d.py); OpenGL yok, QPainter ile çizilir (ek bağımlılık ve ekran kartı sorunu olmasın diye). Çizim sayfası: [draw_panel.py](xyplotter/ui/draw_panel.py). | Evet |
+| [xyplotter/ui/](xyplotter/ui/) | PySide6 pencereleri. Görünüm (renkler, köşeler, kaydırma çubukları) tek yerde: [theme.py](xyplotter/ui/theme.py). İkonlar: [icons.py](xyplotter/ui/icons.py) + `icons/` klasörü. 3B görünüm: [live_view.py](xyplotter/ui/live_view.py) + [scene3d.py](xyplotter/ui/scene3d.py); OpenGL yok, QPainter ile çizilir (ek bağımlılık ve ekran kartı sorunu olmasın diye). Çizim sayfası: [draw_panel.py](xyplotter/ui/draw_panel.py). SVG penceresi: [svg_dialog.py](xyplotter/ui/svg_dialog.py). | Evet |
 | [xyplotter/config.py](xyplotter/config.py) | Makine ayarları (TOML). | Hayır |
 
 Thread düzeni: seri port okuma ve yazma thread'lerinde çalışır. Gelen baytlar
@@ -290,7 +349,28 @@ demek; bu yük arayüzü yavaşlatmaz.
 | `tests/test_live.py` | Hareket modeli (hız profili, yay, G28 sırası), canlı takip, kamera izdüşümü, 3B kart: yalnızca çizilen iz, makineye dokunmayan önizleme, kapalıyken iş yapmama, cevap kaybolunca durma; G28'siz süre tahmini |
 | `tests/test_drawing.py` | RDP (sapma toleransı aşmaz), yumuşatma, yazı tipi, şekiller, sıralama; üretilen her satır sanal cihazda ERR'siz çalışır ve çizilen yol şekle uyar |
 | `tests/test_draw_panel.py` | Çizim sayfası gerçek fare/klavye olaylarıyla: araçlar, ızgara, taşıma, boyutlandırma, geri al; çizimin Dosya kartına geçip gönderilmesi |
+| `tests/test_position.py` | Konumu tanımla penceresi; konum bilinmezken Gönder'in sorması ve sonra kendiliğinden başlaması |
+| `tests/test_svg.py` | SVG: gerçek boyut, yön, döndürme, birleştirme, küçük ikonun yuvarlak kalması, bozuk dosyalar; çıktı sanal cihazda ERR'siz çalışır; pencere |
 | `tests/test_controller.py` | Bağlanınca konum okuma, jog ve alan kırpma, hata metinleri, buton takibi, terminal görünümleri (Sade satır birleştirme, görünüm değiştirme), tema, ana pencere duman testi (ekransız) |
+
+## Paketleme: tek dosyalık exe
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1
+```
+
+`dist\XYPlotter.exe` oluşur (~83 MB). Python kurulu olmayan bir Windows'ta da çalışmak
+üzere her şeyi içerir; başka bilgisayarda **denenmedi**. Betik sırayla:
+
+1. `tools/make_icon.py` ile exe ikonunu üretir,
+2. [packaging/xyplotter.spec](packaging/xyplotter.spec) tarifiyle PyInstaller'ı
+   çalıştırır,
+3. exe'yi `--selftest` ile dener: ikonlar, Türkçe düğmeler, örnek dosyanın sanal
+   cihaza gönderilmesi, SVG çevirme. Biri kalırsa betik hata verir.
+
+Exe açılırken içindekileri geçici bir klasöre çıkarır, bu yüzden ilk pencere
+birkaç saniye sonra gelir. İmzasız olduğu için Windows SmartScreen "bilinmeyen
+yayımcı" uyarısı gösterebilir (Ek bilgi → Yine de çalıştır).
 
 ## Gerçek donanım olmadan
 
@@ -362,11 +442,18 @@ Her aşamada sanal cihaz, PIC ve Arduino ile ne denenecek:
 | [PySide6-Essentials](https://pypi.org/project/PySide6-Essentials/) (Qt for Python) | Arayüz. Tam PySide6 yerine yalnızca temel modüller (QtCore, QtGui, QtWidgets); indirme ve exe daha küçük | LGPLv3 / GPLv2 / GPLv3 (biz LGPLv3 koşullarıyla kullanıyoruz) |
 | [pyserial](https://github.com/pyserial/pyserial) | Seri port | BSD |
 | [Lucide](https://lucide.dev) ikonları (lucide-static 1.90.0) | Buton ikonları. Yalnızca kullanılan SVG dosyaları [xyplotter/ui/icons/](xyplotter/ui/icons/) klasörüne kopyalandı; bağımlılık değil. | ISC (bazı ikonlar Feather'dan, MIT). Metin: [LICENSE-lucide.txt](xyplotter/ui/icons/LICENSE-lucide.txt) |
+| [vpype](https://github.com/abey79/vpype) 1.15 | SVG okuma, yol birleştirme, sıralama, sadeleştirme | MIT |
+| [vpype-gcode](https://github.com/plottertools/vpype-gcode) | Kendi profilimizle G-code yazma (`gwrite`) | MIT |
+| vpype ile gelenler: numpy, scipy, shapely, click, svgelements, svgwrite, asteval, cachetools, multiprocess, dill, tomli | vpype'ın bağımlılıkları | BSD / MIT |
+| vpype ile gelenler: pnoise | vpype'ın bağımlılığı | LGPLv2.1 |
+| vpype ile gelenler: pyphen | vpype'ın bağımlılığı | GPLv2+ / LGPLv2+ / MPL 1.1 (biz LGPL ya da MPL koşullarıyla) |
 | [pytest](https://pytest.org) | Testler (yalnızca geliştirme) | MIT |
+| [PyInstaller](https://pyinstaller.org) | Exe üretimi (yalnızca geliştirme) | GPL, bootloader istisnasıyla: üretilen exe'nin lisansını etkilemez |
 
-Sonraki aşamalarda eklenecekler: vpype (MIT), vpype-gcode (MIT), PyInstaller
-(GPL, bootloader istisnasıyla; üretilen exe'nin lisansını etkilemez).
-Bu projeye GPL lisanslı koddan parça alınmadı.
+Lisanslar paketlerin kendi bilgilerinden okundu. Bu projeye GPL lisanslı koddan
+parça alınmadı. LGPL'li parçalar (Qt, pnoise) değiştirilmeden kullanılıyor; exe'yi
+dağıtırken kaynak kodu ve `packaging/` tarifini de paylaşın ki kullanıcı bu parçaları
+değiştirip exe'yi yeniden üretebilsin.
 
 Fikir ve yapı için incelenen projeler (kod alınmadı; iki projenin de lisans
 dosyası yok):
