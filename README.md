@@ -31,6 +31,13 @@ denemek için firmware'i taklit eden bir sanal cihazı var.
 KiCad 9 ile çizildi. Büyük hali için resme tıklayın (PDF); pin tablosu
 [elektronik klasöründe](electronics/README.md).
 
+## Proteus simülasyonu
+
+[![Proteus: B12 firmware'i komutlara cevap veriyor, sayaçlar adımları sayıyor](electronics/pic_simulation/proteus_b12.png)](electronics/README.md#proteus)
+
+PIC firmware'i (B12) simülasyonda denendi: hareket, yay, kalem, sınır hatası, G28 ve
+butonlar. [Ayrıntı](electronics/README.md#proteus).
+
 ## Durum
 
 | Bölüm | Durum |
