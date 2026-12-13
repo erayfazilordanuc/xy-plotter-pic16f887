@@ -20,7 +20,7 @@ from pathlib import Path
 from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QHBoxLayout, QLabel, QMainWindow,
-                               QPushButton, QScrollArea, QSizePolicy, QSplitter, QToolBar, QToolButton,
+                               QPushButton, QScrollArea, QStackedWidget, QSizePolicy, QSplitter, QToolBar, QToolButton,
                                QWidget)
 
 from .. import PROTOCOL_URL
@@ -28,6 +28,7 @@ from ..config import MachineConfig
 from ..controller import LOG_SYSTEM, LOG_WARN, PlotterController
 from .about import AboutDialog
 from .control_panel import ControlPanel
+from .draw_panel import DrawPanel
 from . import theme
 from .icons import ON_ACCENT, app_icon, bind_icon
 from .job_panel import JobPanel
@@ -36,6 +37,7 @@ from .terminal import TerminalWidget
 from .theme import set_role, style_menu
 
 BAUD_RATES = [9600, 19200, 38400, 57600, 115200]
+MACHINE_PAGE, DRAW_PAGE = 0, 1
 
 # streamer durumu (State.value) -> (rozet yazısı, rozet rengi)
 STATE_PILL = {
@@ -135,9 +137,18 @@ class MainWindow(QMainWindow):
         right.setStretchFactor(0, 0)
         right.setStretchFactor(1, 1)
 
+        # Sağ tarafın iki sayfası: Makine (dosya, 3B, terminal) ve Çizim.
+        self.draw_panel = DrawPanel(cfg)
+        self.draw_panel.ready.connect(self._drawing_ready)
+        self.ctrl.job_started.connect(lambda *_: self.draw_panel.set_job_running(True))
+        self.ctrl.job_finished.connect(lambda *_: self.draw_panel.set_job_running(False))
+        self.pages = QStackedWidget()
+        self.pages.addWidget(right)
+        self.pages.addWidget(self.draw_panel)
+
         split = QSplitter(Qt.Horizontal)
         split.addWidget(scroll)
-        split.addWidget(right)
+        split.addWidget(self.pages)
         split.setCollapsible(0, False)
         split.setCollapsible(1, False)
         split.setStretchFactor(0, 0)
@@ -230,23 +241,38 @@ class MainWindow(QMainWindow):
         bar = self.menuBar()
         file_menu = style_menu(bar.addMenu("&Dosya"))
         self._action(file_menu, "G-code dosyası aç…", "folder-open",
-                     lambda: self.job_panel.open_dialog(), QKeySequence.Open)
+                     self._open_file, QKeySequence.Open)
         file_menu.addSeparator()
         self._action(file_menu, "Çıkış", "log-out", self.close, QKeySequence.Quit)
 
         settings = style_menu(bar.addMenu("&Ayarlar"))
         self._action(settings, "Makine ayar dosyasını aç", "file-cog", self._open_config)
         self._action(settings, "Ayar klasörünü göster", "folder-open", self._open_config_dir)
-        settings.addSeparator()
-        self.live_action = self._action(settings, "", "box", self.toggle_live, "Ctrl+3")
-        self.theme_action = self._action(settings, "", "moon", self.toggle_theme, "Ctrl+Shift+T")
+
+        view = style_menu(bar.addMenu("&Görünüm"))
+        self._action(view, "Makine", "house", lambda: self.show_page(MACHINE_PAGE), "Ctrl+1")
+        self._action(view, "Çizim", "pencil", lambda: self.show_page(DRAW_PAGE), "Ctrl+2")
+        view.addSeparator()
+        self.live_action = self._action(view, "", "box", self.toggle_live, "Ctrl+3")
+        self.theme_action = self._action(view, "", "moon", self.toggle_theme, "Ctrl+Shift+T")
 
         help_menu = style_menu(bar.addMenu("&Yardım"))
         self._action(help_menu, "Protokol dokümanı", "book-open",
                      lambda: QDesktopServices.openUrl(QUrl(PROTOCOL_URL)), "F1")
         self._action(help_menu, "Hakkında", "info", lambda: AboutDialog(self.cfg, self).exec())
 
-        # Sağ üst köşe: 3B görünüm (küp) ve tema (ay = koyuya geç, güneş = açığa geç)
+        # Sağ üst köşe: sayfa seçici, 3B görünüm (küp) ve tema (ay = koyuya geç,
+        # güneş = açığa geç)
+        self.page_btns: list[QPushButton] = []
+        for i, text in enumerate(("Makine", "Çizim")):
+            b = QPushButton(text)
+            b.setObjectName(f"page_{i}")
+            b.setCheckable(True)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setToolTip(f"{text} sayfası (Ctrl+{i + 1})")
+            set_role(b, "page")
+            b.clicked.connect(lambda _=False, i=i: self.show_page(i))
+            self.page_btns.append(b)
         self.live_btn = QToolButton()
         self.live_btn.setObjectName("live_toggle")
         self.live_btn.setIconSize(QSize(18, 18))
@@ -267,14 +293,37 @@ class MainWindow(QMainWindow):
         row = QHBoxLayout(corner)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(2)
+        for b in self.page_btns:
+            row.addWidget(b)
+        row.addSpacing(8)
         row.addWidget(self.live_btn)
         row.addWidget(self.theme_btn)
         bar.setCornerWidget(corner, Qt.TopRightCorner)
         self._show_theme()
         self._show_live()
+        self.show_page(MACHINE_PAGE)
+
+    # ------------------------------------------------------------ sayfalar
+    def show_page(self, index: int) -> None:
+        self.pages.setCurrentIndex(index)
+        for i, b in enumerate(self.page_btns):
+            b.setChecked(i == index)
+        self.live_btn.setEnabled(index == MACHINE_PAGE)      # 3B görünüm o sayfada
+
+    def _open_file(self) -> None:
+        self.show_page(MACHINE_PAGE)
+        self.job_panel.open_dialog()
+
+    def _drawing_ready(self, text: str, name: str) -> None:
+        if self.job_panel.load_text(text, name):
+            self.show_page(MACHINE_PAGE)
 
     # ------------------------------------------------------------ 3B görünüm
     def toggle_live(self) -> None:
+        if self.pages.currentIndex() != MACHINE_PAGE:
+            self.show_page(MACHINE_PAGE)                     # Ctrl+3 Çizim'deyken: önce göster
+            if not self.live_panel.isHidden():
+                return
         show = self.live_panel.isHidden()
         self.live_panel.setVisible(show)
         if show:

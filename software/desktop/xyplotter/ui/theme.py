@@ -22,7 +22,7 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QPointF, QSettings, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPalette, QPixmap, QPolygonF
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPalette, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import QApplication, QMenu
 
 LIGHT, DARK = "light", "dark"
@@ -227,6 +227,12 @@ QSlider::handle:horizontal {{
     width: 14px; height: 14px; margin: -5px 0; border-radius: 7px; background: {accent};
 }}
 QSlider::handle:horizontal:hover {{ background: {accent_hover}; }}
+/* Sayfa seçici (menü satırının sağı) */
+QPushButton[role="page"] {{
+    border: none; background: transparent; color: {muted}; padding: 5px 12px; font-weight: 600;
+}}
+QPushButton[role="page"]:hover {{ color: {text}; background: {accent_soft}; }}
+QPushButton[role="page"]:checked {{ color: {accent_text}; background: {accent_soft}; }}
 /* Segmentli seçici (jog adımı): seçili olan mavi çerçeveli */
 QPushButton[role="seg"] {{ padding: 5px 0; border-radius: 7px; }}
 QPushButton[role="seg"]:checked {{
@@ -234,12 +240,12 @@ QPushButton[role="seg"]:checked {{
 }}
 
 /* Giriş kutuları */
-QLineEdit, QComboBox, QSpinBox {{
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {{
     background: {card}; border: 1px solid {border}; border-radius: 8px;
     padding: 5px 8px; selection-background-color: {accent}; selection-color: white; color: {text};
 }}
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{ border-color: {accent}; }}
-QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{ color: {off_text}; background: {off_bg}; }}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {{ border-color: {accent}; }}
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled {{ color: {off_text}; background: {off_bg}; }}
 QComboBox::drop-down {{
     subcontrol-origin: padding; subcontrol-position: center right; border: none; width: 22px;
 }}
@@ -249,17 +255,24 @@ QComboBox QAbstractItemView {{
     background: {card}; border: 1px solid {border}; selection-background-color: {accent_soft};
     selection-color: {text}; outline: none; padding: 4px; color: {text};
 }}
-QSpinBox {{ padding-right: 22px; }}
-QSpinBox::up-button, QSpinBox::down-button {{
+QSpinBox, QDoubleSpinBox {{ padding-right: 22px; }}
+QSpinBox::up-button, QSpinBox::down-button, QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{
     subcontrol-origin: border; width: 20px; border: none; background: transparent;
 }}
-QSpinBox::up-button {{ subcontrol-position: top right; }}
-QSpinBox::down-button {{ subcontrol-position: bottom right; }}
-QSpinBox::up-button:hover, QSpinBox::down-button:hover {{ background: {accent_soft}; }}
-QSpinBox::up-arrow {{ image: url("{up}"); width: 9px; height: 5px; }}
-QSpinBox::down-arrow {{ image: url("{down}"); width: 9px; height: 5px; }}
-QSpinBox::up-arrow:disabled {{ image: url("{up_off}"); }}
-QSpinBox::down-arrow:disabled {{ image: url("{down_off}"); }}
+QSpinBox::up-button, QDoubleSpinBox::up-button {{ subcontrol-position: top right; }}
+QSpinBox::down-button, QDoubleSpinBox::down-button {{ subcontrol-position: bottom right; }}
+QSpinBox::up-button:hover, QSpinBox::down-button:hover, QDoubleSpinBox::up-button:hover, QDoubleSpinBox::down-button:hover {{ background: {accent_soft}; }}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{ image: url("{up}"); width: 9px; height: 5px; }}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{ image: url("{down}"); width: 9px; height: 5px; }}
+QSpinBox::up-arrow:disabled, QDoubleSpinBox::up-arrow:disabled {{ image: url("{up_off}"); }}
+QSpinBox::down-arrow:disabled, QDoubleSpinBox::down-arrow:disabled {{ image: url("{down_off}"); }}
+
+QCheckBox {{ spacing: 7px; }}
+QCheckBox::indicator {{
+    width: 14px; height: 14px; border: 1px solid {muted}; border-radius: 4px; background: {card};
+}}
+QCheckBox::indicator:hover {{ border-color: {accent}; }}
+QCheckBox::indicator:checked {{ background: {accent}; border-color: {accent}; image: url("{check}"); }}
 
 /* Dosya kartı: ilerleme çubuğu ve sorun listesi */
 QProgressBar {{ background: {chip_bg}; border: none; border-radius: 4px; }}
@@ -332,6 +345,20 @@ def _arrow_png(folder: Path, name: str, up: bool, color: str) -> str:
     return path.as_posix()
 
 
+def _check_png(folder: Path) -> str:
+    """Onay kutusunun beyaz tiki (zemini mavi olduğu için iki temada aynı)."""
+    path = folder / "check.png"
+    pm = QPixmap(28, 28)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setPen(QPen(QColor("#ffffff"), 4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    p.drawPolyline(QPolygonF([QPointF(6, 15), QPointF(12, 21), QPointF(22, 8)]))
+    p.end()
+    pm.save(str(path))
+    return path.as_posix()
+
+
 def build_qss(mode: str | None = None) -> str:
     """Stil sayfasını renkler ve ok resimleriyle doldur (QApplication gerekir)."""
     name = mode or _current
@@ -343,6 +370,7 @@ def build_qss(mode: str | None = None) -> str:
         "down": _arrow_png(folder, f"down_{name}", False, c.arrow),
         "up_off": _arrow_png(folder, f"up_off_{name}", True, c.arrow_off),
         "down_off": _arrow_png(folder, f"down_off_{name}", False, c.arrow_off),
+        "check": _check_png(folder),
     }
     colors = {f.name: getattr(c, f.name) for f in fields(c)}
     return _QSS.format(**colors, **arrows)

@@ -223,9 +223,10 @@ class LiveCanvas(QWidget):
         p.setPen(QColor(c.muted))
         every = 100 if 100 * cam.scale() > 60 else 300     # küçükken üst üste binmesin
         for axis, length in (("X", w), ("Y", h)):
-            for k in range(0, int(length) + 1, every):
+            for k in range(0 if axis == "X" else every, int(length) + 1, every):
                 at = flat.map(QPointF(k, -18) if axis == "X" else QPointF(-24, k))
-                p.drawText(QRectF(at.x() - 30, at.y() - 9, 60, 18), Qt.AlignCenter, f"{axis} {k}")
+                p.drawText(QRectF(at.x() - 30, at.y() - 9, 60, 18), Qt.AlignCenter,
+                           f"{axis} {k}" if k else "0")
         # Plan
         p.setBrush(Qt.NoBrush)
         dash = QPen(QColor("#9aa5b5" if dark else "#aab4c3"), 1, Qt.CustomDashLine)

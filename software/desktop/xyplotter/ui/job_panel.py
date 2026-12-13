@@ -56,6 +56,7 @@ class JobPanel(QWidget):
         self.ctrl = ctrl
         self.cfg = cfg
         self.path: Optional[Path] = None
+        self._text = ""                            # diskte olmayan G-code (Çizim sayfası)
         self.program: Optional[Program] = None
         self._sending: Optional[Program] = None    # gönderilen sürüm (başlarken yeniden okunur)
         self._done = 0
@@ -198,8 +199,18 @@ class JobPanel(QWidget):
         except OSError as exc:
             QMessageBox.warning(self, "Dosya açılamadı", f"{path}\n\n{exc}")
             return False
-        self.path = path
-        self.program = load_program(text, self.cfg, self.ctrl.planned, name=path.name)
+        self.path, self._text = path, ""
+        return self._load(text, path.name)
+
+    def load_text(self, text: str, name: str) -> bool:
+        """Diskte olmayan G-code (Çizim sayfasından). Dosyayla aynı yoldan geçer."""
+        if self.ctrl.streamer.job_active:
+            return False
+        self.path, self._text = None, text
+        return self._load(text, name)
+
+    def _load(self, text: str, name: str) -> bool:
+        self.program = load_program(text, self.cfg, self.ctrl.planned, name=name)
         self.lbl_result.setText("")
         self._done = 0
         self._show_program()
@@ -221,12 +232,14 @@ class JobPanel(QWidget):
 
     # ============================================================ gönderim
     def send(self, force: bool = False) -> bool:
-        if self.program is None or self.path is None:
+        if self.program is None or self.ctrl.streamer.job_active:
             return False
         # Başlarken yeniden oku: makinenin şimdiki konumu ilk hareketin süresini
         # ve "konum biliniyor mu" kontrolünü etkiliyor; dosya da değişmiş olabilir.
-        self.load_file(self.path)
-        assert self.program is not None
+        loaded = (self.load_file(self.path) if self.path is not None
+                  else self._load(self._text, self.program.name))
+        if not loaded:
+            return False
         return self.ctrl.start_job(self.program, force=force)
 
     def _confirm_force(self) -> None:
