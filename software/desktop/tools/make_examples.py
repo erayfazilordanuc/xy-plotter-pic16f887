@@ -45,7 +45,7 @@ def yildiz() -> str:
     cx, cy, ro, ri = 110.0, 220.0, 60.0, 24.0
     lines = ["; Örnek 2 - yıldız ve iç içe kareler (~1 dk)",
              "; G28 YOK: önce Sıfırla (G28) ya da 'Konumu tanımla' yapın.",
-             "; Konum bilinmiyorsa uygulama göndermeyi reddeder (beklenen davranış).",
+             "; Konum bilinmiyorsa Gönder önce taşıyıcının yerini sorar (beklenen davranış).",
              "G0 X" + f(cx) + " Y" + f(cy + ro)]
     lines.append("M3")
     pts = []

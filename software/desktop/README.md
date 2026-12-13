@@ -78,7 +78,8 @@ Windows'un açık/koyu ayarına uyulur.
    gelir. Anahtarların durumu **Anahtarlar** butonundan (M119) sonra görünür.
 3. **Elle hareket:**
    - Adım boyunu çiplerden seçin (0,1 / 1 / 10 / 50 mm), sonra yön oklarına basın.
-   - Ortadaki hedef ikonu **Konumu tanımla** menüsünü açar (G92).
+   - Ortadaki hedef ikonu ve Makine kartındaki **Konumu tanımla** aynı pencereyi
+     açar: sıfırla (G28), burası (0, 0) ya da burası alanın ortası (G92).
    - Hedef çalışma alanının dışına düşerse kenara kırpılır.
    - Hareket sürerken en fazla bir jog sıraya girer, fazlası uyarıyla
      reddedilir; G28 sürerken jog yapılamaz. Böylece uzun bir komut sırasında
@@ -118,9 +119,11 @@ neyi denediği [examples/README.md](examples/README.md) içinde.
      parametre, firmware'in yay alanına sığmayan yayın G1 parçalarına
      bölünmesi);
    - gri **bilgi**: zararsız atlamalar (G21, G90, G17, M2…).
-3. **Gönder**: dosya satır satır gider. Dosya G28 ile başlamıyorsa önce makinenin
-   konumu bilinmeli (Sıfırla ya da Konumu tanımla); bilinmiyorsa uygulama
-   göndermez, çünkü dosyanın koordinatları mutlaktır.
+3. **Gönder**: dosya satır satır gider. Dosyanın koordinatları mutlaktır, bu
+   yüzden dosya G28 ile başlamıyorsa makinenin konumu bilinmeli. Bilinmiyorsa
+   uygulama sorar (sıfırla / burası (0, 0) / burası alanın ortası), ardından
+   gönderimi kendisi başlatır. Terminalin altındaki ok düğmesi dosyayı değil,
+   kutuya yazılan komutu gönderir.
 4. Gönderim sürerken: ilerleme çubuğu, sıradaki satır (dosyadaki satır
    numarasıyla), geçen ve kalan süre. Kalan süre gerçek hıza göre düzeltilir.
    Elle komut ve jog bu sırada kapalıdır.

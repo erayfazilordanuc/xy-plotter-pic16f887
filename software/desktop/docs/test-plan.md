@@ -25,7 +25,7 @@ Anahtarsız da çalışılır:
 1. **Sıfırla (G28) düğmesine ve karttaki BTN1'e basma.** Eksen anahtarı 450 mm
    boyunca arar, mekanik uca dayanır, sonunda `ERR 5` gelir.
 2. Motorları serbest bırak (M18), taşıyıcıyı elle alanın ortasına it.
-3. Konum kartındaki ⌖ menüsünden **"Burası alanın ortası (210, 180) — G92"**.
+3. Makine kartında **Konumu tanımla → "Alanın ortasında: (210, 180)"** (G92).
 4. Artık elle hareket ve G1 komutları iki yöne de çalışır. `G1 X250 F600`
    tam 40 mm = motor 1 tur.
 
@@ -66,7 +66,7 @@ Sanal cihazla şimdi, kartla donanım gelince aynı liste.
 | G28 sürerken jog'a bas | "Sıfırlama (G28) sürüyor" uyarısı; G28 bitince hiçbir hareket kendiliğinden çalışmaz |
 | G28 beklerken terminal | Satırın yanında noktalar gidip gelir (. .. ... ..), 1 s'den sonra geçen süre artar |
 | Görünüm → Koyu temaya geç (ya da sağ üstteki ay ikonu) | Bütün pencere koyu olur; uygulama kapatılıp açılınca koyu kalır |
-| ⌖ menüsü → (0, 0) / alanın ortası | Konum o değere geçer, "Sıfır: G92" |
+| Konumu tanımla → (0, 0) / alanın ortası | Konum o değere geçer, "Sıfır: G92" |
 
 ### Terminal
 
@@ -99,8 +99,8 @@ Duraklat / Devam / Durdur kartsız da denenir. Kağıttaki sonuç (iz kopuyor mu
 |---|---|---|
 | 1 | Bağlanmadan `01_kare_daire` aç | Özet çipleri (13 satır, süre, alan, çizgi boyu), yeşil "gönderilmeye hazır". Gönder soluk, üzerine gelince "Önce bağlanın" |
 | 2 | Bağlan, Gönder | Terminalde "Gönderim başladı…", satırlar ✓ ile akar, kartta "✓ Bitti". Konum kartı X 0 Y 0'da (dosya başa döner), kalem yukarı |
-| 3 | Bağlantıyı kes, yeniden bağlan (konum bilinmez). `02_yildiz` aç, Gönder | Gönderilmez; terminalde "Konum bilinmiyor: önce Sıfırla (G28)…" |
-| 4 | Sıfırla (G28), sonra yine Gönder | Gönderilir, biter |
+| 3 | Bağlantıyı kes, yeniden bağlan (konum bilinmez). `02_yildiz` aç, Gönder | "Konum bilinmiyor" penceresi açılır. Vazgeç: hiçbir şey gitmez |
+| 4 | Yine Gönder, bu kez "Bilmiyorum, sıfırla (G28)" | G28 biter, gönderim kendiliğinden başlar ve biter |
 | 5 | `04_hatali` aç | 4 kırmızı hata (G91, Z, E, X500), 1 uyarı. Gönder kapalı, "Yine de gönder" yok |
 | 6 | `05_err_testi` aç | 1 hata (satır 11, X450). Gönder kapalı, mavi "Yine de gönder…" var |
 | 7 | "Yine de gönder…" → Evet | 6 satır çalışır. Terminalde `G1 X450 Y90 ✗ ERR 4`, "Gönderim durdu: dosyanın 11. satırı", ardından `M5 ✓`. Kartta kırmızı "Satır 11: ERR 4 — gönderim durdu, kalem kalktı". Satır 12 ve sonrası gönderilmez |
@@ -183,7 +183,7 @@ Kartla hiçbiri denenmedi. Ekranla makine arasındaki zaman farkı ölçülmedi:
 | 7 | Mıknatıs açıkken dikdörtgen çiz | Köşeler 5 mm'nin katlarında |
 | 8 | Alana sığdır | Çizim oranı bozulmadan büyür ve ortalanır; `Ctrl+Z` geri alır |
 | 9 | **Gönderime hazırla** | Makine sayfasına geçer; Dosya kartında "Çizim", 3B'de plan. ▶ ile oynat |
-| 10 | Bağlan, Sıfırla, Gönder | Çizim 3B'de aynı biçimde çıkar, "✓ Bitti" |
+| 10 | Bağlan, Gönder, açılan pencerede bir konum seç | Çizim 3B'de aynı biçimde çıkar, "✓ Bitti" |
 | 11 | Gönderim sürerken Çizim sayfasına geç, çizmeye devam et | Çizilebilir; "Gönderime hazırla" gönderim bitene kadar kapalı |
 | 12 | **Kaydet…**, sonra dosyayı Makine sayfasında aç | Aynı çizim |
 
