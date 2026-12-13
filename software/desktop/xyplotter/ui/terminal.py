@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit
 from .. import controller as c
 from ..protocol import SAFE_LINE_MAX, error_text
 from . import theme
-from .icons import ON_ACCENT, bind_icon
+from .icons import bind_icon
 from .theme import set_role
 
 # tür -> (önek, paletteki renk adı, kalın mı). Renk temadan okunur (theme.current()).
@@ -201,11 +201,17 @@ class TerminalWidget(QWidget):
         # Firmware'e en fazla 30 karakter gidiyor (docs/protocol.md §9).
         self.input.setMaxLength(SAFE_LINE_MAX)
         self.input.returnPressed.connect(self._send)
-        self.send_btn = QPushButton("Gönder")
-        bind_icon(self.send_btn, "send-horizontal", 18, ON_ACCENT)
+        # Yazısız ikon ve kutu boşken pasif: "Gönder" yazan mavi düğme, dosyayı
+        # gönderen düğmeyle karışıyordu (boş kutuda basılınca hiçbir şey olmuyordu).
+        self.send_btn = QPushButton()
+        self.send_btn.setObjectName("terminal_send")
+        bind_icon(self.send_btn, "send-horizontal", 18)
         self.send_btn.setIconSize(QSize(18, 18))
-        set_role(self.send_btn, "primary")
+        self.send_btn.setToolTip("Kutuya yazılan komutu gönder (Enter)\n"
+                                 "Dosya ya da çizim göndermek için Dosya kartındaki Gönder")
         self.send_btn.clicked.connect(self._send)
+        self.input.textChanged.connect(self._update_send)
+        self._update_send()
 
         row = QHBoxLayout()
         row.setSpacing(8)
@@ -223,7 +229,10 @@ class TerminalWidget(QWidget):
     # ------------------------------------------------------------ dış arayüz
     def set_input_enabled(self, enabled: bool) -> None:
         self.input.setEnabled(enabled)
-        self.send_btn.setEnabled(enabled)
+        self._update_send()
+
+    def _update_send(self, *_args) -> None:
+        self.send_btn.setEnabled(self.input.isEnabled() and bool(self.input.text().strip()))
 
     def mode(self) -> str:
         return self.mode_combo.currentData()

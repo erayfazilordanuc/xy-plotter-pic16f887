@@ -286,6 +286,21 @@ def test_jog_queue_is_limited(ctrl):
     assert any("sıraya" in t for t in kinds(ctrl, LOG_WARN))
 
 
+def test_terminal_send_button_needs_text(qapp):
+    from xyplotter.ui.terminal import TerminalWidget
+    t = TerminalWidget()
+    t.set_input_enabled(True)
+    got = []
+    t.send_requested.connect(got.append)
+    assert not t.send_btn.isEnabled() and t.send_btn.text() == ""     # dosyanın Gönder'iyle karışmasın
+    t.input.setText("M114")
+    t.send_btn.click()
+    assert got == ["M114"] and not t.send_btn.isEnabled()
+    t.input.setText("M3")
+    t.set_input_enabled(False)
+    assert not t.send_btn.isEnabled()
+
+
 def test_dark_theme_switch_repaints(qapp, monkeypatch):
     from PySide6.QtWidgets import QToolButton
     from xyplotter.ui import theme
