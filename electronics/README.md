@@ -25,21 +25,12 @@ PCB çizimi yok; devre elle kuruldu.
 
 A4988'lerde MS1–MS3 = 5 V (1/16 mikro adım), RESET ve SLEEP = 5 V.
 
-## Şemada düzeltilecekler (Rev 0.2)
+## Şemada eksik kalan (Rev 0.2)
 
-İkisi de çizim hatası olabilir; devrede nasıl bağlandığını da kontrol edin.
-
-1. **D1 (1N5822) kısa devre edilmiş.** F1 kaldırılırken çekilen tel diyotun iki
-   ucunu da aynı hatta bağlıyor; +12 V diyottan geçmiyor, ters kutup koruması
-   çalışmaz. Diyotun altından geçen tel silinmeli.
-   *Devrede kontrol:* enerji varken D1'in iki ucu arasını ölçün. ~0,2–0,5 V ise diyot
-   gerçekten hatta, 0 V ise kısa devre.
-2. **MCLR ICSP'ye bağlı değil.** J3'ün 1. ucundaki `MCLR` etiketinin PIC
-   tarafında karşılığı yok; U1'in 1. bacağı yalnızca R1'e gidiyor. R1 ile U1
-   arasındaki tele `MCLR` etiketi eklenmeli, yoksa PICkit karttaki PIC'i
-   programlayamaz.
-   *Devrede kontrol:* enerji kapalıyken J3'ün 1. ucu ile PIC'in 1. bacağı arasında
-   süreklilik olmalı.
+**MCLR ICSP'ye bağlı görünmüyor.** J3'ün 1. ucundaki `MCLR` etiketinin PIC tarafında
+karşılığı yok. R1 ile U1'in 1. bacağı arasındaki tele `MCLR` etiketi eklenmeli.
+*Devrede kontrol:* enerji kapalıyken J3'ün 1. ucu ile PIC'in 1. bacağı arasında
+süreklilik olmalı.
 
 Küçük farklar:
 - SW1 / SW2 şemada "Şekil seç" / "Başlat" yazıyor. Firmware'de BTN1 = sıfırla
@@ -71,7 +62,7 @@ bağlantı koparsa çizim yarıda kalır. ESP32 dosyanın tamamını tutar, tele
 B12 firmware'i 13.12.2026'da simülasyonda denendi: açılış mesajı, G1, M3/M5, G2
 dairesi, alan dışı hedefte `ERR 4` ve M114 beklendiği gibi. Sağdaki sayaçlar STEP
 darbelerini sayıyor: X 4798, Y 4796 (20 mm çizgi + 10 mm yarıçaplı daire için
-beklenen ~4800). G28, butonlar ve M800 bu denemede yoktu.
+beklenen ~4800). G28 ve butonlar da simülasyonda denendi, sorun çıkmadı.
 
 ![Proteus simülasyonu: B12 komutları ve adım sayaçları](pic_simulation/proteus_b12.png)
 

@@ -30,7 +30,7 @@ denemek için firmware'i taklit eden bir sanal cihazı var.
 |---|---|
 | Masaüstü uygulaması | Tamamlandı. Otomatik testleri geçiyor, sanal cihazla denendi; **gerçek kartla denenmedi** |
 | PIC firmware'i (B12) | [Proteus'ta test edildi](electronics/README.md#proteus); **gerçek kartta denenmedi** |
-| Elektronik | Devre kuruldu. Şemada (Rev 0.2) [iki düzeltme](electronics/README.md#şemada-düzeltilecekler-rev-02) bekliyor |
+| Elektronik | Devre kuruldu. Şemada (Rev 0.2) [bir etiket eksik](electronics/README.md#şemada-eksik-kalan-rev-02) |
 | Mekanik | Baskı dosyaları hazır, makine kuruluyor |
 | Telefondan çizim (ESP32) | [Sonra eklenecek](electronics/README.md#sonra-eklenecek-esp32-ile-telefondan-çizim) |
 
