@@ -84,6 +84,13 @@ class JogConfig:
 
 
 @dataclass
+class DrawConfig:
+    #: Serbest çizim seyreltilirken çizginin en çok sapması (RDP toleransı).
+    #: Fineliner ucu ~0,4 mm; yarısı kadar sapma kağıtta görünmez.
+    tolerance_mm: float = 0.2
+
+
+@dataclass
 class MachineConfig:
     serial: SerialConfig = field(default_factory=SerialConfig)
     area: AreaConfig = field(default_factory=AreaConfig)
@@ -92,6 +99,7 @@ class MachineConfig:
     homing: HomingConfig = field(default_factory=HomingConfig)
     stream: StreamConfig = field(default_factory=StreamConfig)
     jog: JogConfig = field(default_factory=JogConfig)
+    draw: DrawConfig = field(default_factory=DrawConfig)
 
     def validate(self) -> list[str]:
         """Ayarlardaki açık hataları listele (boş liste = sorun yok)."""
@@ -108,7 +116,7 @@ class MachineConfig:
 
 
 # Dosyadaki bölüm adı -> MachineConfig alanı. Sıra, yazılan dosyadaki sıradır.
-_SECTIONS = ("serial", "area", "motion", "pen", "homing", "stream", "jog")
+_SECTIONS = ("serial", "area", "motion", "pen", "homing", "stream", "jog", "draw")
 
 _HEADER = """\
 # XY Plotter masaüstü uygulaması - makine ayarları
