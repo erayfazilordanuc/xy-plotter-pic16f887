@@ -27,13 +27,6 @@ PCB çizimi yok; devre elle kuruldu.
 
 A4988'lerde MS1–MS3 = 5 V (1/16 mikro adım), RESET ve SLEEP = 5 V.
 
-## Şemada eksik kalan (Rev 0.2)
-
-**MCLR ICSP'ye bağlı görünmüyor.** J3'ün 1. ucundaki `MCLR` etiketinin PIC tarafında
-karşılığı yok. R1 ile U1'in 1. bacağı arasındaki tele `MCLR` etiketi eklenmeli.
-*Devrede kontrol:* enerji kapalıyken J3'ün 1. ucu ile PIC'in 1. bacağı arasında
-süreklilik olmalı.
-
 Küçük farklar:
 - SW1 / SW2 şemada "Şekil seç" / "Başlat" yazıyor. Firmware'de BTN1 = sıfırla
   (1 s basılı: demo), BTN2 = kalem indir/kaldır.

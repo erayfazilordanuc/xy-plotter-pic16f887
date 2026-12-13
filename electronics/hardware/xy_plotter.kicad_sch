@@ -5494,6 +5494,12 @@
 		(uuid "8b3d7499-1f1d-4539-a858-b735ee7f701f")
 	)
 	(junction
+		(at 208.28 81.28)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "91834cd1-9738-44d2-9344-4710f637e3f1")
+	)
+	(junction
 		(at 236.22 71.12)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -5649,6 +5655,16 @@
 	)
 	(wire
 		(pts
+			(xy 208.28 81.28) (xy 210.82 81.28)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "189ddcea-6853-4c33-81a3-207bd10445c9")
+	)
+	(wire
+		(pts
 			(xy 175.26 153.67) (xy 176.53 153.67)
 		)
 		(stroke
@@ -5766,6 +5782,16 @@
 			(type default)
 		)
 		(uuid "6ccac81f-ecb0-4c21-a043-aa0bfd7c6b3d")
+	)
+	(wire
+		(pts
+			(xy 208.28 78.74) (xy 208.28 81.28)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6f89cc8b-1b4a-40ab-8fa9-2ea7cf0225bd")
 	)
 	(wire
 		(pts
@@ -5959,7 +5985,7 @@
 	)
 	(wire
 		(pts
-			(xy 208.28 81.28) (xy 210.82 81.28)
+			(xy 203.2 81.28) (xy 208.28 81.28)
 		)
 		(stroke
 			(width 0)
@@ -7885,6 +7911,28 @@
 			)
 		)
 	)
+	(global_label "MCLR"
+		(shape passive)
+		(at 208.28 78.74 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "f1872247-4599-4c7f-aa67-0e1b06493db4")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 208.28 71.8466 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+				(hide yes)
+			)
+		)
+	)
 	(global_label "BTN1"
 		(shape passive)
 		(at 266.7 104.14 0)
@@ -8034,7 +8082,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 204.47 81.28 90)
+		(at 199.39 81.28 90)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -8042,7 +8090,7 @@
 		(dnp no)
 		(uuid "05cd806e-ccad-41ec-a66c-4689e777af46")
 		(property "Reference" "R1"
-			(at 202.184 78.486 90)
+			(at 197.104 78.486 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8051,7 +8099,7 @@
 			)
 		)
 		(property "Value" "10k"
-			(at 205.486 78.486 90)
+			(at 200.406 78.486 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8060,7 +8108,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 204.47 83.058 0)
+			(at 199.39 83.058 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8069,7 +8117,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 204.47 81.28 0)
+			(at 199.39 81.28 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8078,7 +8126,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 204.47 81.28 0)
+			(at 199.39 81.28 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10506,7 +10554,7 @@
 	)
 	(symbol
 		(lib_id "power:+5V")
-		(at 200.66 81.28 90)
+		(at 195.58 81.28 90)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -10514,7 +10562,7 @@
 		(dnp no)
 		(uuid "8d95fa77-b60c-4438-a693-5591d3ea4008")
 		(property "Reference" "#PWR017"
-			(at 204.47 81.28 0)
+			(at 199.39 81.28 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10523,7 +10571,7 @@
 			)
 		)
 		(property "Value" "+5V"
-			(at 195.326 81.28 90)
+			(at 190.246 81.28 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10531,7 +10579,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 200.66 81.28 0)
+			(at 195.58 81.28 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10540,7 +10588,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 200.66 81.28 0)
+			(at 195.58 81.28 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10549,7 +10597,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 200.66 81.28 0)
+			(at 195.58 81.28 0)
 			(effects
 				(font
 					(size 1.27 1.27)
