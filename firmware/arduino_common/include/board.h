@@ -49,8 +49,8 @@ constexpr int   Y_MAX_MM      = 360;        /* Y: kalem kolu */
 /* ---------------- Servo (SG90, PIC servo.c ile aynı) ---------------- */
 constexpr int SERVO_MIN_US  = 1000;         /* 0 derece */
 constexpr int SERVO_MAX_US  = 2000;         /* 180 derece */
-constexpr int SERVO_UP_US   = 1000;         /* kalem yukarı (SERVO_UP_US) */
-constexpr int SERVO_DOWN_US = 1500;         /* kalem aşağı (SERVO_DOWN_US) */
+constexpr int SERVO_UP_US   = 1500;         /* kalem yukarı (SERVO_UP_US) */
+constexpr int SERVO_DOWN_US = 1000;         /* kalem aşağı (SERVO_DOWN_US) */
 constexpr int SERVO_WAIT_MS = 250;          /* yerine oturma beklemesi */
 
 /* ---------------- Sıfırlama (G28, PIC config.h ile aynı) ---------------- */

@@ -124,8 +124,8 @@
 #define SERVO_PERIOD   50000        /* 20 ms = 50000 sayi (50 Hz) */
 #define SERVO_MIN_US   1000         /* SG90: 1,0 ms = bir uc  (Proteus: -90) */
 #define SERVO_MAX_US   2000         /* SG90: 2,0 ms = obur uc (Proteus: +90) */
-#define SERVO_UP_US    1000         /* kalem yukari (mekanige gore ayarla) */
-#define SERVO_DOWN_US  1500         /* kalem asagi  (mekanige gore ayarla) */
+#define SERVO_UP_US    1500         /* kalem yukari (mekanige gore ayarla) */
+#define SERVO_DOWN_US  1000         /* kalem asagi  (mekanige gore ayarla) */
 #define SERVO_WAIT_MS  250          /* servonun yerine oturmasi icin bekleme */
 #define CCP_SOFT_INT   0x0A         /* CCP1CON: eslesince sadece CCP1IF, pine dokunma */
 

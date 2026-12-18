@@ -160,8 +160,8 @@ kontrolünden yine geçer: `M3 X999` → ERR 4.
 | `G3` | `I J [X] [Y] [F]` | Saat yönünün tersine yay. | `T=..`, `ok` |
 | `G28` | – | Önce kalemi kaldırır (M5). Sonra önce X'i, sonra Y'yi limit anahtarına götürür. Anahtardan 1 mm uzaktaki nokta (0, 0) olur. | `ok` ya da `ERR 5` |
 | `G92` | `[X] [Y]` | Bulunulan noktaya verilen koordinatı ata. Parametre yoksa (0, 0) atanır. Yalnızca X verilirse Y değişmez. | `ok` |
-| `M3` | – | Kalemi indir (servo 1500 µs), 250 ms bekle. | `ok` |
-| `M5` | – | Kalemi kaldır (servo 1000 µs), 250 ms bekle. | `ok` |
+| `M3` | – | Kalemi indir (PIC servo 1000 µs), 250 ms bekle. | `ok` |
+| `M5` | – | Kalemi kaldır (PIC servo 1500 µs), 250 ms bekle. | `ok` |
 | `M280` | `S<0–180>` | Servoyu açıya götür (1000 + açı × 50/9 µs), 250 ms bekle. | `ok` ya da `ERR 3` |
 | `M17` | – | Motor sürücülerini aç (A4988 EN = 0). | `ok` |
 | `M18` | – | Motor sürücülerini kapat. Not: herhangi bir hareket sürücüleri **kendiliğinden yeniden açar**. | `ok` |
