@@ -29,6 +29,16 @@ olmadan da denenebilir: firmware'i taklit eden bir sanal cihazı var.
 PIC16F887 (20 MHz), 2 × A4988, 2 × NEMA17, SG90 servo, 2 limit anahtarı.
 Büyük hali için resme tıklayın; [pin tablosu ve parça listesi](electronics/README.md).
 
+### Kurulum çizimleri
+
+| Arduino breadboard (test) | PIC breadboard | PIC pertinaks (2 kart) |
+|---|---|---|
+| [![Arduino Uno ile breadboard test düzeni](electronics/assembly/arduino_breadboard.png)](electronics/assembly/arduino_breadboard.pdf) | [![PIC16F887 breadboard bağlantı şeması](electronics/assembly/pic_breadboard.png)](electronics/assembly/pic_breadboard.pdf) | [![PIC16F887 iki pertinaks yerleşimi](electronics/assembly/pic_perfboard_2board.png)](electronics/assembly/pic_perfboard_2board.pdf) |
+
+Resme tıklayınca PDF açılır; 2. sayfada delik delik bağlantı listesi var.
+Kartta buton yok, makine PC'den USB-TTL ile sürülür. Ayrıntı:
+[`electronics/assembly/`](electronics/assembly).
+
 [![Proteus simülasyonu: firmware komutlara cevap veriyor, sayaçlar adımları sayıyor](electronics/pic_simulation/proteus_b12.png)](electronics/README.md#proteus)
 
 Firmware Proteus'ta denendi: hareket, yay, kalem, sınır hatası, G28 ve butonlar.

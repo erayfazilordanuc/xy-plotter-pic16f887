@@ -42,6 +42,7 @@ arduino_plotter/
 Pinler `../arduino_common/include/board.h` dosyasında. `arduino_test` de aynı
 dosyayı kullanır, yani kablolamayı bir kez yaparsın. Bağlantı şeması ve A4988
 ayarları için: [`../arduino_test/README.md`](../arduino_test/README.md#bağlantı).
+Breadboard çizimi: [`arduino_breadboard.pdf`](../../electronics/assembly/arduino_breadboard.pdf).
 
 | İşlev | Uno pini |
 |---|---|

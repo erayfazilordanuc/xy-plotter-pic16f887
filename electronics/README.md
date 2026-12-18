@@ -3,11 +3,33 @@
 | Klasör | İçerik |
 |---|---|
 | [`hardware/`](hardware) | KiCad 9 şeması (Rev 0.2), [PDF çıktısı](hardware/xy_plotter.pdf) ve [parça listesi](hardware/bom.txt) |
+| [`assembly/`](assembly) | Kurulum çizimleri (PDF + önizleme): Arduino breadboard, PIC breadboard, PIC pertinaks (1 ve 2 kart); eskiler [`archive/`](assembly/archive) |
 | [`pic_simulation/`](pic_simulation) | Proteus projesi: PIC16F887, servo, LED'ler, butonlar, sanal terminal |
 
 ![KiCad devre şeması](hardware/xy_plotter_schematic.png)
 
-PCB çizimi yok; devre elle kuruldu.
+PCB henüz yok; devre breadboard'da ve pertinaksta elle kuruluyor.
+
+## Kurulum çizimleri
+
+Her PDF'in 1. sayfası çizim, 2. sayfası taktıkça işaretlenen delik delik
+bağlantı listesi. Resme tıklayınca PDF açılır.
+
+| Çizim | Ne için |
+|---|---|
+| [Arduino breadboard](assembly/arduino_breadboard.pdf) | Uno + A4988 ile donanım testi ([`arduino_test`](../firmware/arduino_test), [`arduino_plotter`](../firmware/arduino_plotter)) |
+| [PIC breadboard](assembly/pic_breadboard.pdf) | PIC16F887 devresi, 830 delikli breadboard |
+| [PIC pertinaks, 2 kart](assembly/pic_perfboard_2board.pdf) | Kalıcı kart: 2 × ~8,5 × 6,5 cm pertinaks, jaktan motor uçlarına her şey kartta |
+| [PIC pertinaks, 1 kart](assembly/pic_perfboard_1board.pdf) | Aynı devre tek kartta; daha sıkışık, 12 V jak ve anahtar kart dışında |
+
+[![Arduino breadboard test düzeni](assembly/arduino_breadboard.png)](assembly/arduino_breadboard.pdf)
+
+[![PIC16F887 breadboard bağlantı şeması](assembly/pic_breadboard.png)](assembly/pic_breadboard.pdf)
+
+[![PIC16F887 iki pertinaks yerleşimi](assembly/pic_perfboard_2board.png)](assembly/pic_perfboard_2board.pdf)
+
+Breadboard ve pertinaksta buton, HC-05 ve ICSP başlığı yok: makine PC'den
+USB-TTL ile sürülür, PIC PICkit 3 ile ayrıca programlanıp yuvaya takılır.
 
 ## Pinler
 
@@ -21,8 +43,8 @@ PCB çizimi yok; devre elle kuruldu.
 | RD4 | MOT_EN | İki A4988'in ENABLE ucu (0 = açık) |
 | RC2 | SERVO_PWM | SG90, 330 Ω üzerinden |
 | RB0 / RB1 | LIM_X / LIM_Y | Limit anahtarları, 10 kΩ pull-up + 100 nF (basılı = 0) |
-| RB2 / RB4 | BTN1 / BTN2 | Butonlar, PIC'in dahili pull-up'ı (basılı = 0) |
-| RC6 / RC7 | PIC_TX / PIC_RX | USB-TTL; JP1 ile HC-05'e çevrilebilir |
+| RB2 / RB4 | BTN1 / BTN2 | Butonlar, PIC'in dahili pull-up'ı (basılı = 0). Breadboard ve pertinaksta takılı değil; boştaki pin 1 okunur |
+| RC6 / RC7 | PIC_TX / PIC_RX | USB-TTL. KiCad şemasında JP1 ile HC-05'e çevrilebilir; breadboard ve pertinaksta doğrudan USB-TTL |
 | RD7 | LED_DRV | Durum LED'i, 330 Ω |
 
 A4988'lerde MS1–MS3 = 5 V (1/16 mikro adım), RESET ve SLEEP = 5 V.
@@ -30,8 +52,9 @@ A4988'lerde MS1–MS3 = 5 V (1/16 mikro adım), RESET ve SLEEP = 5 V.
 Küçük farklar:
 - SW1 / SW2 şemada "Şekil seç" / "Başlat" yazıyor. Firmware'de BTN1 = sıfırla
   (1 s basılı: demo), BTN2 = kalem indir/kaldır.
-- Parça listesi Rev 0.1'den kalma: 330 Ω artık iki tane (R4, R7), adaptör 12 V 2 A
-  ve jak 5,5 × 2,5 mm.
+- KiCad şeması (Rev 0.2) hâlâ butonları, HC-05/JP1'i ve ICSP başlığını gösteriyor;
+  kurulan devrede bunlar yok. Parça listesi kurulan devreye göre güncel. Adaptör
+  en az 12 V 2 A olmalı.
 
 ## Sonra eklenecek: ESP32 ile telefondan çizim
 

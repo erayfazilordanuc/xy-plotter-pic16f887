@@ -47,6 +47,11 @@ aynı dosyayı kullanır, yani kablolama iki firmware için aynı. Varsayılanla
 Shield V3 düzeniyle aynı. Breadboard'da da bu pinlerle bağlarsan hiçbir şey
 değiştirmen gerekmez. Başka pin kullanırsan yalnızca `board.h`'yi değiştir.
 
+[![Arduino Uno ile breadboard bağlantı şeması](../../electronics/assembly/arduino_breadboard.png)](../../electronics/assembly/arduino_breadboard.pdf)
+
+Breadboard kurulumu: [`arduino_breadboard.pdf`](../../electronics/assembly/arduino_breadboard.pdf)
+(2. sayfada delik delik bağlantı listesi).
+
 | İşlev | Uno pini | Nereye |
 |---|---|---|
 | X STEP / DIR | D2 / D5 | X sürücüsünün STEP / DIR ucu |
