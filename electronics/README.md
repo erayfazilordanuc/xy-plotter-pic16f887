@@ -2,13 +2,27 @@
 
 | Klasör | İçerik |
 |---|---|
-| [`hardware/`](hardware) | KiCad 9 şeması (Rev 0.2), [PDF çıktısı](hardware/xy_plotter.pdf) ve [parça listesi](hardware/bom.txt) |
+| [`hardware/`](hardware) | KiCad 9 şeması (Rev 0.3) ve PCB, [şema PDF'i](hardware/xy_plotter.pdf), [parça listesi](hardware/bom.txt), [Gerber](hardware/fab/xy_plotter_gerber.zip) |
 | [`assembly/`](assembly) | Kurulum çizimleri (PDF + önizleme): Arduino breadboard, PIC breadboard, PIC pertinaks; eskiler [`archive/`](assembly/archive) |
 | [`pic_simulation/`](pic_simulation) | Proteus projesi: PIC16F887, servo, LED'ler, butonlar, sanal terminal |
 
 ![KiCad devre şeması](hardware/xy_plotter_schematic.png)
 
-PCB henüz yok; devre breadboard'da ve pertinaksta elle kuruluyor.
+## PCB
+
+[![PCB, üstten 3B görünüm](hardware/xy_plotter_pcb.png)](hardware/xy_plotter_pcb.pdf)
+
+97 × 80 mm, iki katmanlı, köşelerinde dört M3 delik var. Motor ve limit kabloları
+JST-XH konnektörlere girer; A4988'ler ve LM2596 modülü dişi header'lara, PIC 40 pinli
+sokete takılır. İzler Freerouting ile döşendi: 12 V ve GND 1 mm, motor hatları ve 5 V
+0,6 mm, sinyaller 0,3 mm. İki yüzde de GND dökümü var, DRC temiz.
+
+Sipariş için Gerber ve delik dosyaları:
+[`hardware/fab/xy_plotter_gerber.zip`](hardware/fab/xy_plotter_gerber.zip).
+
+Siparişten önce iki ölçü kumpasla kontrol edilmeli: LM2596 modülünün köşe pedleri
+arası (38,1 × 17,78 mm varsayıldı) ve mini rocker anahtarın bacak aralığı (5 mm). İkisi
+de projenin kendi footprint kütüphanesinde: [`xy_plotter.pretty`](hardware/xy_plotter.pretty).
 
 ## Kurulum çizimleri
 
@@ -42,18 +56,14 @@ USB-TTL ile sürülür, PIC PICkit 3 ile ayrıca programlanıp yuvaya takılır.
 | RD4 | MOT_EN | İki A4988'in ENABLE ucu (0 = açık) |
 | RC2 | SERVO_PWM | SG90, 330 Ω üzerinden |
 | RB0 / RB1 | LIM_X / LIM_Y | Limit anahtarları, 10 kΩ pull-up + 100 nF (basılı = 0) |
-| RB2 / RB4 | BTN1 / BTN2 | Butonlar, PIC'in dahili pull-up'ı (basılı = 0). Breadboard ve pertinaksta takılı değil; boştaki pin 1 okunur |
-| RC6 / RC7 | PIC_TX / PIC_RX | USB-TTL. KiCad şemasında JP1 ile HC-05'e çevrilebilir; breadboard ve pertinaksta doğrudan USB-TTL |
+| RB2 / RB4 | BTN1 / BTN2 | Firmware'de var, kartta buton yok. Dahili pull-up sayesinde boştaki pin 1 okunur |
+| RC6 / RC7 | PIC_TX / PIC_RX | USB-TTL (J4), doğrudan bağlı |
 | RD7 | LED_DRV | Durum LED'i, 330 Ω |
 
 A4988'lerde MS1–MS3 = 5 V (1/16 mikro adım), RESET ve SLEEP = 5 V.
 
-Küçük farklar:
-- SW1 / SW2 şemada "Şekil seç" / "Başlat" yazıyor. Firmware'de BTN1 = sıfırla
-  (1 s basılı: demo), BTN2 = kalem indir/kaldır.
-- KiCad şeması (Rev 0.2) hâlâ butonları, HC-05/JP1'i ve ICSP başlığını gösteriyor;
-  kurulan devrede bunlar yok. Parça listesi kurulan devreye göre güncel. Adaptör
-  en az 12 V 2 A olmalı.
+Şema Rev 0.3'te butonlar, ICSP başlığı ve HC-05 yolu çıkarıldı; şema, PCB,
+pertinaks ve parça listesi artık aynı devreyi gösteriyor. Adaptör en az 12 V 2 A olmalı.
 
 ## Sonra eklenecek: ESP32 ile telefondan çizim
 
@@ -69,9 +79,10 @@ HC-05 ile telefon çizim bitene kadar bağlı kalıp her satırı kendisi gönde
 bağlantı koparsa çizim yarıda kalır. ESP32 dosyanın tamamını tutar, telefon kapansa da
 çizim sürer. Telefona uygulama da gerekmez, tarayıcı yeter.
 
-- Yeri hazır: J5 (HC-05 için ayrılan uç) ve JP1. Aynı anda ya USB-TTL ya ESP32 bağlı olur.
-- PIC 5 V, ESP32 3,3 V: PIC_TX → ESP32 hattında R2/R3 bölücüsü var. ESP32 → PIC_RX
-  hattına 74HCT125 gerekir (PIC'in RX ucu ~4 V ister).
+- ESP32, USB-TTL'in yerine J4'e bağlanır; aynı anda ikisi bağlı olmaz.
+- PIC 5 V, ESP32 3,3 V: PIC_TX → ESP32 hattına gerilim bölücü, ESP32 → PIC_RX
+  hattına 74HCT125 gerekir (PIC'in RX ucu ~4 V ister). Rev 0.3 kartta bunların yeri yok,
+  ESP32 eklenince ara kart ya da yeni revizyon gerekir.
 - ESP32'nin GND'si kartla ortak olmalı.
 
 ## Proteus

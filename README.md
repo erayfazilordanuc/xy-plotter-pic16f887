@@ -40,13 +40,12 @@ ve parça listesi [elektronik sayfasında](electronics/README.md).
 
 ### PCB
 
-Tasarımı sürüyor: iki katmanlı, 100 × 100 mm'den küçük, JST-XH konnektörlü bir kart
-(KiCad 9, [`electronics/hardware/`](electronics/hardware)).
-
-<!--
-  PCB HAZIR OLUNCA: görüntüyü ekleyip bu satırları yorumun DIŞINA taşıyın.
 [![PCB, üstten 3B görünüm](electronics/hardware/xy_plotter_pcb.png)](electronics/hardware/xy_plotter_pcb.pdf)
--->
+
+97 × 80 mm, iki katmanlı kart. Motor ve limit kabloları JST-XH konnektörlere girer,
+modüller ve PIC sökülebilir. KiCad 9 dosyaları ve Gerber
+[`electronics/hardware/`](electronics/hardware) klasöründe,
+[ayrıntılar](electronics/README.md#pcb).
 
 ### Pertinaks
 
