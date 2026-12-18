@@ -15,45 +15,69 @@ firmware'i ve Windows için masaüstü uygulaması. Mikroişlemciler dersi proje
 [▶ Çalışma videosu](YOUTUBE_BAGLANTISI)
 -->
 
-## Uygulama
-
 ![Masaüstü uygulaması: dosya gönderilirken 3B canlı görünüm](software/desktop/docs/screenshots/app-live.png)
 
-G-code ve SVG açma, uygulama içinde çizim ve yazı, 3B önizleme, duraklat/durdur. Donanım
-olmadan da denenebilir: firmware'i taklit eden bir sanal cihazı var.
-
-## Elektronik
-
-[![KiCad devre şeması](electronics/hardware/xy_plotter_schematic.png)](electronics/hardware/xy_plotter.pdf)
-
-PIC16F887 (20 MHz), 2 × A4988, 2 × NEMA17, SG90 servo, 2 limit anahtarı.
-Büyük hali için resme tıklayın; [pin tablosu ve parça listesi](electronics/README.md).
-
-### Kurulum çizimleri
-
-| Arduino breadboard (test) | PIC breadboard | PIC pertinaks (2 kart) |
-|---|---|---|
-| [![Arduino Uno ile breadboard test düzeni](electronics/assembly/arduino_breadboard.png)](electronics/assembly/arduino_breadboard.pdf) | [![PIC16F887 breadboard bağlantı şeması](electronics/assembly/pic_breadboard.png)](electronics/assembly/pic_breadboard.pdf) | [![PIC16F887 iki pertinaks yerleşimi](electronics/assembly/pic_perfboard_2board.png)](electronics/assembly/pic_perfboard_2board.pdf) |
-
-Resme tıklayınca PDF açılır; 2. sayfada delik delik bağlantı listesi var.
-Kartta buton yok, makine PC'den USB-TTL ile sürülür. Ayrıntı:
-[`electronics/assembly/`](electronics/assembly).
-
-[![Proteus simülasyonu: firmware komutlara cevap veriyor, sayaçlar adımları sayıyor](electronics/pic_simulation/proteus_b12.png)](electronics/README.md#proteus)
-
-Firmware Proteus'ta denendi: hareket, yay, kalem, sınır hatası, G28 ve butonlar.
-
-## Yazılım
+## Nasıl çalışır
 
 ```mermaid
 flowchart LR
     PC["Uygulama<br/>Python + PySide6"] <-- "UART 9600<br/>G-code / ok, ERR" --> PIC["PIC16F887<br/>CCS C"] --> M["Motorlar ve kalem"]
 ```
 
-- **Firmware:** G0/G1 çizgi, G2/G3 yay, G28 sıfırlama, ivme rampası, alan sınırı ve hata
-  kodları. Program belleğinin %98'i dolu. [Ayrıntı](firmware/README.md) ·
-  [seri protokol](docs/protocol.md)
-- **Uygulama:** [kurulum, kullanım, mimari, testler](software/desktop/README.md)
+Uygulama çizimi G-code satırlarına çevirip USB-TTL üzerinden gönderir, PIC her satırı
+çizip `ok` döner. Kartta buton yok; makine PC'den sürülür.
+
+## Elektronik
+
+PIC16F887 (20 MHz), 2 × A4988, 2 × NEMA17, SG90 servo, 2 limit anahtarı, LM2596 ile
+12 V → 5 V. [Pin tablosu ve parça listesi](electronics/README.md).
+
+### Devre şeması
+
+[![KiCad devre şeması](electronics/hardware/xy_plotter_schematic.png)](electronics/hardware/xy_plotter.pdf)
+
+### PCB
+
+Hazırlanıyor: 2 katman, 100 × 100 mm altı, JST-XH konnektörler, KiCad 9
+([`electronics/hardware/`](electronics/hardware)).
+
+<!--
+  PCB HAZIR OLUNCA: görüntüyü ekleyip bu satırları yorumun DIŞINA taşıyın.
+[![PCB, üstten 3B görünüm](electronics/hardware/xy_plotter_pcb.png)](electronics/hardware/xy_plotter_pcb.pdf)
+-->
+
+### Pertinaks
+
+Kalıcı kurulum: 56 × 25 delik (~14,5 × 6,5 cm) pertinaks; DC jaktan motor uçlarına her şey
+kartta, A4988'ler ve LM2596 dişi header'da.
+
+[![PIC16F887 pertinaks yerleşimi](electronics/assembly/pic_perfboard.png)](electronics/assembly/pic_perfboard.pdf)
+
+Resme tıklayınca PDF açılır: 1. sayfa yerleşim ve kablo renkleri, 2. sayfa delik delik
+bağlantı listesi.
+
+### Breadboard
+
+| Arduino Uno ile deneme | PIC16F887 |
+|---|---|
+| [![Arduino Uno ile breadboard deneme düzeni](electronics/assembly/arduino_breadboard.png)](electronics/assembly/arduino_breadboard.pdf) | [![PIC16F887 breadboard bağlantı şeması](electronics/assembly/pic_breadboard.png)](electronics/assembly/pic_breadboard.pdf) |
+
+### Simülasyon
+
+[![Proteus simülasyonu: firmware komutlara cevap veriyor, sayaçlar adımları sayıyor](electronics/pic_simulation/proteus_b12.png)](electronics/README.md#proteus)
+
+Firmware Proteus'ta denendi: hareket, yay, kalem, sınır hatası, G28 ve butonlar.
+
+## Firmware
+
+G0/G1 çizgi, G2/G3 yay, G28 sıfırlama, ivme rampası, alan sınırı ve hata kodları.
+Program belleğinin %98'i dolu. [Ayrıntı](firmware/README.md) · [seri protokol](docs/protocol.md)
+
+## Uygulama
+
+G-code ve SVG açma, uygulama içinde çizim ve yazı, 3B önizleme, duraklat/durdur. Donanım
+olmadan da denenebilir: firmware'i taklit eden bir sanal cihazı var.
+[Kurulum, kullanım, mimari, testler](software/desktop/README.md).
 
 Hemen denemek için (Windows, Python 3.11–3.13):
 
@@ -67,7 +91,7 @@ python -m venv .venv
 Port listesinden **Sanal cihaz**'ı seçip **Bağlan**'a basın, sonra **Aç** ile
 `examples/` klasöründen bir dosya gönderin.
 
-## Mekanik ve esinlendiğimiz proje
+## Mekanik
 
 Mekaniği DIY Machines'in
 [Super Easy 3D Printed Arduino CNC Drawing Machine](https://www.youtube.com/watch?v=XYqx5wg4oLU)

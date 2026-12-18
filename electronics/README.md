@@ -3,7 +3,7 @@
 | Klasör | İçerik |
 |---|---|
 | [`hardware/`](hardware) | KiCad 9 şeması (Rev 0.2), [PDF çıktısı](hardware/xy_plotter.pdf) ve [parça listesi](hardware/bom.txt) |
-| [`assembly/`](assembly) | Kurulum çizimleri (PDF + önizleme): Arduino breadboard, PIC breadboard, PIC pertinaks (1 ve 2 kart); eskiler [`archive/`](assembly/archive) |
+| [`assembly/`](assembly) | Kurulum çizimleri (PDF + önizleme): Arduino breadboard, PIC breadboard, PIC pertinaks; eskiler [`archive/`](assembly/archive) |
 | [`pic_simulation/`](pic_simulation) | Proteus projesi: PIC16F887, servo, LED'ler, butonlar, sanal terminal |
 
 ![KiCad devre şeması](hardware/xy_plotter_schematic.png)
@@ -19,14 +19,13 @@ bağlantı listesi. Resme tıklayınca PDF açılır.
 |---|---|
 | [Arduino breadboard](assembly/arduino_breadboard.pdf) | Uno + A4988 ile donanım testi ([`arduino_test`](../firmware/arduino_test), [`arduino_plotter`](../firmware/arduino_plotter)) |
 | [PIC breadboard](assembly/pic_breadboard.pdf) | PIC16F887 devresi, 830 delikli breadboard |
-| [PIC pertinaks, 2 kart](assembly/pic_perfboard_2board.pdf) | Kalıcı kart: 2 × ~8,5 × 6,5 cm pertinaks, jaktan motor uçlarına her şey kartta |
-| [PIC pertinaks, 1 kart](assembly/pic_perfboard_1board.pdf) | Aynı devre tek kartta; daha sıkışık, 12 V jak ve anahtar kart dışında |
+| [PIC pertinaks](assembly/pic_perfboard.pdf) | Kalıcı kart: 56 × 25 delik (~14,5 × 6,5 cm), jaktan motor uçlarına her şey kartta |
 
 [![Arduino breadboard test düzeni](assembly/arduino_breadboard.png)](assembly/arduino_breadboard.pdf)
 
 [![PIC16F887 breadboard bağlantı şeması](assembly/pic_breadboard.png)](assembly/pic_breadboard.pdf)
 
-[![PIC16F887 iki pertinaks yerleşimi](assembly/pic_perfboard_2board.png)](assembly/pic_perfboard_2board.pdf)
+[![PIC16F887 pertinaks yerleşimi](assembly/pic_perfboard.png)](assembly/pic_perfboard.pdf)
 
 Breadboard ve pertinaksta buton, HC-05 ve ICSP başlığı yok: makine PC'den
 USB-TTL ile sürülür, PIC PICkit 3 ile ayrıca programlanıp yuvaya takılır.
