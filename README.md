@@ -34,9 +34,8 @@ Kartta PIC16F887 (20 MHz), iki A4988 sürücü, iki NEMA 17 step motor, kalem i�
 servo ve iki limit anahtarı var. 12 V besleme LM2596 ile 5 V'a düşürülüyor. Pin tablosu
 ve parça listesi [elektronik sayfasında](electronics/README.md).
 
-### Devre şeması
-
-[![KiCad devre şeması](electronics/hardware/xy_plotter_schematic.png)](electronics/hardware/xy_plotter.pdf)
+[Devre şeması (PDF)](electronics/hardware/xy_plotter.pdf) ·
+[Pertinaks yerleşimi (PDF)](electronics/assembly/pic_perfboard.pdf)
 
 ### PCB
 
@@ -47,24 +46,12 @@ modüller ve PIC sökülebilir. KiCad 9 dosyaları ve Gerber
 [`electronics/hardware/`](electronics/hardware) klasöründe,
 [ayrıntılar](electronics/README.md#pcb).
 
-### Pertinaks
-
-Kalıcı devre 56 × 25 delikli (yaklaşık 14,5 × 6,5 cm) bir pertinaksa kuruluyor. DC
-jaktan motor bağlantılarına kadar her şey kartın üzerinde. A4988'ler ve LM2596 modülü
-dişi header'lara takılıyor.
-
-[![PIC16F887 pertinaks yerleşimi](electronics/assembly/pic_perfboard.png)](electronics/assembly/pic_perfboard.pdf)
-
-Görsele tıklayınca PDF açılır. İlk sayfada yerleşim ve kablo renkleri, ikinci sayfada
-delik delik bağlantı listesi var.
-
 ### Breadboard
 
-İlk denemeler breadboard'da yapıldı: önce Arduino Uno ile, sonra PIC16F887 ile.
+İlk denemeler breadboard'da yapıldı: önce
+[Arduino Uno ile](electronics/assembly/arduino_breadboard.pdf), sonra PIC16F887 ile.
 
-| Arduino Uno | PIC16F887 |
-|---|---|
-| [![Arduino Uno ile breadboard deneme düzeni](electronics/assembly/arduino_breadboard.png)](electronics/assembly/arduino_breadboard.pdf) | [![PIC16F887 breadboard bağlantı şeması](electronics/assembly/pic_breadboard.png)](electronics/assembly/pic_breadboard.pdf) |
+[![PIC16F887 breadboard bağlantı şeması](electronics/assembly/pic_breadboard.png)](electronics/assembly/pic_breadboard.pdf)
 
 ### Simülasyon
 
