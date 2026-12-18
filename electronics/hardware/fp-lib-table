@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "xy_plotter")(type "KiCad")(uri "${KIPRJMOD}/xy_plotter.pretty")(options "")(descr "XY plotter project footprints"))
+)
