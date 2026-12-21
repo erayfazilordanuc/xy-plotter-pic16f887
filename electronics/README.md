@@ -29,8 +29,8 @@ Sipariş için Gerber ve delik dosyaları:
 [`hardware/fab/xy_plotter_gerber.zip`](hardware/fab/xy_plotter_gerber.zip).
 
 Siparişten önce iki ölçü kumpasla kontrol edilmeli: LM2596 modülünün köşe pedleri
-arası (38,1 × 17,78 mm varsayıldı) ve KCD1 rocker anahtarın iki bacağı arası (10 mm
-varsayıldı; yarık delikler ±0,6 mm tolere eder). İkisi
+arası (38,1 × 17,78 mm varsayıldı) ve KCD1 rocker anahtarın kısa kenar boyunca yan yana
+duran iki bacağının arası (~7 mm varsayıldı; yarık delikler 6,2–7,8 mm arasını kabul eder). İkisi
 de projenin kendi footprint kütüphanesinde: [`xy_plotter.pretty`](hardware/xy_plotter.pretty).
 
 ## Kurulum çizimleri
