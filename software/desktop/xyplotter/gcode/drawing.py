@@ -34,6 +34,7 @@ from .strokefont import text_strokes
 Box = tuple[float, float, float, float]
 JOIN_MM = 0.05               # bundan yakın uçlarda kalem kaldırılmaz
 MIN_RADIUS_MM = 0.2
+GRID_ORDER_MIN = 64          # bundan çok yolda ızgaralı sıralama
 
 
 @dataclass(frozen=True)
@@ -141,7 +142,26 @@ class Text(_Shape):
                        height=self.height * k)
 
 
-Shape = Union[Polyline, Circle, Text]
+@dataclass(frozen=True)
+class Group(_Shape):
+    """Birlikte taşınan çok sayıda yol: telefondan gelen fotoğraf çizimi gibi."""
+
+    parts: tuple[tuple[Point, ...], ...]
+    name: str = "grup"
+
+    def paths(self) -> list[Path]:
+        return [Path(p) for p in self.parts if len(p) > 1]
+
+    def moved(self, dx: float, dy: float) -> "Group":
+        return replace(self, parts=tuple(tuple((x + dx, y + dy) for x, y in p)
+                                         for p in self.parts))
+
+    def scaled(self, k: float, ox: float, oy: float) -> "Group":
+        return replace(self, parts=tuple(tuple((ox + (x - ox) * k, oy + (y - oy) * k)
+                                               for x, y in p) for p in self.parts))
+
+
+Shape = Union[Polyline, Circle, Text, Group]
 
 
 def rectangle(a: Point, b: Point) -> Polyline:
@@ -213,7 +233,11 @@ def _starts(path: Path) -> list[Point]:
 
 
 def order_paths(paths: list[Path], start: Point = (0.0, 0.0)) -> list[tuple[Path, int]]:
-    """En yakın komşu sırası: [(yol, _starts() içindeki başlangıç)]."""
+    """En yakın komşu sırası: [(yol, _starts() içindeki başlangıç)].
+
+    Çok yolda (fotoğraf çizimi) ızgaralı arama kullanılır; sonuç aynıdır."""
+    if len(paths) > GRID_ORDER_MIN:
+        return _order_grid(paths, start)
     left = [(p, _starts(p)) for p in paths]
     out: list[tuple[Path, int]] = []
     x, y = start
@@ -223,6 +247,59 @@ def order_paths(paths: list[Path], start: Point = (0.0, 0.0)) -> list[tuple[Path
         path, starts = left.pop(i)
         out.append((path, k))
         x, y = starts[k] if path.circle else starts[1 - k]
+    return out
+
+
+def _order_grid(paths: list[Path], start: Point) -> list[tuple[Path, int]]:
+    """order_paths ile aynı seçim (en küçük (uzaklık, sıra, uç)), ama adaylar
+    ızgara hücrelerinde halka halka aranır: O(n²) yerine yaklaşık O(n·√n)."""
+    starts = [_starts(p) for p in paths]
+    pts = [(i, k, sx, sy) for i, st in enumerate(starts) for k, (sx, sy) in enumerate(st)]
+    xs = [p[2] for p in pts]
+    ys = [p[3] for p in pts]
+    x0, y0 = min(xs), min(ys)
+    span = max(max(xs) - x0, max(ys) - y0, 1e-6)
+    cell = max(span / math.sqrt(len(paths) / 2), 1e-6)
+    grid: dict[tuple[int, int], list[tuple[int, int, float, float]]] = {}
+    for p in pts:
+        grid.setdefault((int((p[2] - x0) // cell), int((p[3] - y0) // cell)), []).append(p)
+    gx_max = max(c[0] for c in grid)
+    gy_max = max(c[1] for c in grid)
+
+    def ring(cx: int, cy: int, r: int):
+        if r == 0:
+            yield cx, cy
+            return
+        for dx in range(-r, r + 1):
+            yield cx + dx, cy - r
+            yield cx + dx, cy + r
+        for dy in range(-r + 1, r):
+            yield cx - r, cy + dy
+            yield cx + r, cy + dy
+
+    out: list[tuple[Path, int]] = []
+    x, y = start
+    for _ in range(len(paths)):
+        cx, cy = int((x - x0) // cell), int((y - y0) // cell)
+        r_max = max(cx, gx_max - cx, cy, gy_max - cy, 0)
+        best: Optional[tuple[float, int, int]] = None
+        for r in range(r_max + 1):
+            for key in ring(cx, cy, r):
+                for i, k, sx, sy in grid.get(key, ()):
+                    cand = (math.hypot(sx - x, sy - y), i, k)
+                    if best is None or cand < best:
+                        best = cand
+            # Daha dış halkadaki her nokta en az r*cell uzakta: eşitlikte sıra
+            # numarası karışmasın diye kesin küçüklük aranıyor.
+            if best is not None and best[0] < r * cell:
+                break
+        assert best is not None
+        _, i, k = best
+        for sx, sy in starts[i]:
+            bucket = grid[(int((sx - x0) // cell), int((sy - y0) // cell))]
+            bucket[:] = [p for p in bucket if p[0] != i]
+        out.append((paths[i], k))
+        x, y = starts[i][k] if paths[i].circle else starts[i][1 - k]
     return out
 
 
@@ -278,6 +355,6 @@ def generate(shapes: Iterable[Shape], cfg: MachineConfig, feed: Optional[float] 
     return Generated("\n".join(out) + "\n", before, after, len(paths))
 
 
-__all__ = ["Circle", "Generated", "Path", "Polyline", "Shape", "Text", "bounds_of",
+__all__ = ["Circle", "Generated", "Group", "Path", "Polyline", "Shape", "Text", "bounds_of",
            "circle_points", "fit_to_area", "fits", "generate", "keep_inside", "order_paths",
            "rectangle"]

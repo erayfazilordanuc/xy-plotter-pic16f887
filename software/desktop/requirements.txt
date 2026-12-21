@@ -6,3 +6,5 @@ pyserial>=3.5
 # SVG -> G-code (gcode/svg_import.py). İkisi de MIT.
 vpype>=1.15,<2
 vpype-gcode>=0.13
+# Telefondan gönderme penceresindeki QR kod (saf Python, BSD).
+segno>=1.6

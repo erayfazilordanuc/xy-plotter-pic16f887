@@ -11,6 +11,7 @@ datas = [
     (str(ROOT / "xyplotter" / "ui" / "icons"), "xyplotter/ui/icons"),
     (str(ROOT / "xyplotter" / "gcode" / "gwrite_xyplotter.toml"), "xyplotter/gcode"),
     (str(ROOT / "examples"), "examples"),
+    (str(ROOT / "xyplotter" / "remote" / "static"), "xyplotter/remote/static"),
 ]
 # vpype komutları (gwrite dahil) paket metaverisindeki "entry point"lerden
 # bulunuyor; PyInstaller metaveriyi kendiliğinden almaz.

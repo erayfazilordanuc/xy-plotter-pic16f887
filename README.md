@@ -69,7 +69,9 @@ hata kodları destekleniyor. Program belleğinin %98'i dolu.
 
 Uygulama G-code ve SVG dosyalarını açar. İçinde çizim yapılabilir, yazı eklenebilir;
 3B önizleme gösterir, gönderim duraklatılıp durdurulabilir. Firmware'i taklit eden sanal
-cihaz sayesinde donanım olmadan da denenebilir. Kurulum, kullanım, mimari ve testler
+cihaz sayesinde donanım olmadan da denenebilir. Aynı Wi-Fi'daki bir telefon QR kodu
+okutup fotoğraf ya da elle çizim gönderebilir; fotoğraf telefonda çizgiye çevrilir.
+Kurulum, kullanım, mimari ve testler
 [uygulama sayfasında](software/desktop/README.md).
 
 Hemen denemek için (Windows, Python 3.11–3.13):

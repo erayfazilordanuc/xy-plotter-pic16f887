@@ -1,0 +1,150 @@
+"""Telefondan gönderme: istek doğrulama, sunucu, Group şekli, hızlı yol sıralama."""
+import json
+import os
+import random
+import time
+import urllib.error
+import urllib.request
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from xyplotter.config import MachineConfig  # noqa: E402
+from xyplotter.gcode import drawing  # noqa: E402
+from xyplotter.gcode.drawing import Group, Path, generate, keep_inside  # noqa: E402
+from xyplotter.gcode.program import load_program  # noqa: E402
+from xyplotter.remote import DrawingError, RemoteServer, parse_drawing  # noqa: E402
+
+CFG = MachineConfig()
+W, H = CFG.area.width_mm, CFG.area.height_mm
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    return QApplication.instance() or QApplication([])
+
+
+def body(obj) -> bytes:
+    return json.dumps(obj).encode()
+
+
+# ------------------------------------------------------------------ doğrulama
+def test_parse_valid_and_clamped():
+    name, paths = parse_drawing(body({"name": "kedi", "paths": [[[1, 2], [500, -3]], [[5, 5]]]}),
+                                W, H)
+    assert name == "kedi"
+    assert paths == [[(1.0, 2.0), (W, 0.0)]]          # kırpıldı, tek noktalı yol atıldı
+
+
+@pytest.mark.parametrize("raw", [
+    b"not json",
+    body({"paths": "x"}),
+    body({"paths": [[[1, "a"], [2, 2]]]}),
+    body({"paths": [[[1, True], [2, 2]]]}),
+    body({"paths": [[[1, 2, 3], [2, 2]]]}),
+    b'{"paths": [[[1, NaN], [2, 2]]]}',
+    body({"paths": [[[1, 1]]]}),                      # çizilecek yol yok
+])
+def test_parse_rejects(raw):
+    with pytest.raises(DrawingError):
+        parse_drawing(raw, W, H)
+
+
+def test_parse_name_default_and_limit():
+    name, _ = parse_drawing(body({"name": "", "paths": [[[0, 0], [1, 1]]]}), W, H)
+    assert name == "Telefon"
+    name, _ = parse_drawing(body({"name": "x" * 100, "paths": [[[0, 0], [1, 1]]]}), W, H)
+    assert len(name) == 40
+
+
+# ------------------------------------------------------------------ sunucu
+@pytest.fixture
+def server(qapp):
+    s = RemoteServer((W, H), status=lambda: {"connected": True, "state": "hazır", "busy": False})
+    assert s.start(port=0, bind="127.0.0.1")
+    yield s
+    s.stop()
+
+
+def request(url, data=None, key=None):
+    req = urllib.request.Request(url, data=data, method="POST" if data is not None else "GET")
+    if key:
+        req.add_header("X-Key", key)
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+def test_server_requires_key(server):
+    base = f"http://127.0.0.1:{server.port}"
+    assert request(base + "/")[0] == 403
+    assert request(base + "/?k=yanlis")[0] == 403
+    code, page = request(server.url)
+    assert code == 200 and b"XY Plotter" in page
+    code, info = request(base + "/api/info", key=server.token)
+    assert code == 200
+    assert json.loads(info) == {"area": {"w": W, "h": H}, "connected": True, "state": "hazır",
+                                "busy": False}
+    assert request(base + "/api/drawing", body({"paths": [[[0, 0], [1, 1]]]}), "yanlis")[0] == 403
+
+
+def test_server_delivers_drawing(server, qapp):
+    got = []
+    server.drawing_received.connect(lambda name, paths: got.append((name, paths)))
+    url = f"http://127.0.0.1:{server.port}/api/drawing"
+    code, reply = request(url, body({"name": "ev", "paths": [[[10, 10], [20, 30], [40, 10]]]}),
+                          server.token)
+    assert code == 200 and json.loads(reply) == {"ok": True, "paths": 1, "points": 3}
+    end = time.time() + 3
+    while not got and time.time() < end:
+        qapp.processEvents()
+    assert got == [("ev", [[(10.0, 10.0), (20.0, 30.0), (40.0, 10.0)]])]
+    code, reply = request(url, b"{}", server.token)
+    assert code == 400 and "paths" in json.loads(reply)["error"]
+
+
+def test_new_token_invalidates_old(server):
+    old = server.url
+    server.new_token()
+    assert request(old)[0] == 403
+    assert request(server.url)[0] == 200
+
+
+def test_stop_and_restart(qapp):
+    s = RemoteServer((W, H))
+    assert s.start(port=0, bind="127.0.0.1")
+    port = s.port
+    s.stop()
+    assert not s.running and s.url == ""
+    with pytest.raises(OSError):
+        urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=1)
+
+
+# ------------------------------------------------------------------ çizim
+def test_group_moves_scales_and_generates():
+    g = Group((((0.0, 0.0), (10.0, 0.0)), ((0.0, 5.0), (10.0, 5.0), (10.0, 15.0))), "foto")
+    assert g.bounds == (0.0, 0.0, 10.0, 15.0)
+    assert g.moved(5, 5).bounds == (5.0, 5.0, 15.0, 20.0)
+    assert g.scaled(2, 0, 0).bounds == (0.0, 0.0, 20.0, 30.0)
+    assert keep_inside(g.moved(-3, 0), CFG).bounds[0] == pytest.approx(0.0)
+    program = load_program(generate([g.moved(50, 50)], CFG).text, CFG)
+    assert program.ok
+
+
+def test_grid_order_matches_simple_order(monkeypatch):
+    random.seed(7)
+    paths = []
+    for _ in range(400):
+        a = (random.randint(0, 30) * 4.0, random.randint(0, 30) * 4.0)     # bol eşit uzaklık
+        b = (random.randint(0, 30) * 4.0, random.randint(0, 30) * 4.0)
+        paths.append(Path((a, b)))
+    paths.append(Path(((13.0, 10.0), (10.0, 13.0)), circle=(10.0, 10.0, 3.0)))
+    fast = drawing.order_paths(paths)
+    monkeypatch.setattr(drawing, "GRID_ORDER_MIN", 10 ** 9)
+    slow = drawing.order_paths(paths)
+    assert [(id(p), k) for p, k in fast] == [(id(p), k) for p, k in slow]

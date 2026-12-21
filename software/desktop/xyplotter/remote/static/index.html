@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<title>XY Plotter</title>
+<style>
+:root{--acc:#2563eb;--acc2:#1d4ed8;--bg:#f3f4f6;--card:#fff;--bd:#d9dce3;--tx:#1f2937;--mu:#6b7280;
+--ok:#dcfce7;--okt:#166534;--er:#fee2e2;--ert:#991b1b;--wa:#fff4e5;--wat:#b45309;--paper:#fff;--ink:#1f2937}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--card:#1f2937;--bd:#374151;--tx:#e5e7eb;--mu:#9ca3af;
+--ok:#14532d;--okt:#bbf7d0;--er:#7f1d1d;--ert:#fecaca;--wa:#78350f;--wat:#fde68a;--paper:#f9fafb;--ink:#111827}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx);
+padding:0 0 calc(84px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--bd);
+position:sticky;top:0;z-index:5}
+header b{font-size:17px;flex:1}
+.pill{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--bd);color:var(--mu);white-space:nowrap}
+.pill.ok{background:var(--ok);color:var(--okt)}.pill.er{background:var(--er);color:var(--ert)}.pill.wa{background:var(--wa);color:var(--wat)}
+main{max-width:640px;margin:0 auto;padding:12px}
+.tabs,.seg{display:flex;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:3px;gap:3px}
+.tabs button,.seg button{flex:1;border:0;background:none;color:var(--mu);padding:9px 6px;border-radius:7px;font:inherit;font-weight:600}
+.tabs button.on,.seg button.on{background:var(--acc);color:#fff}
+.seg button{padding:7px 4px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-top:12px}
+.card h3{margin:0 0 10px;font-size:12px;letter-spacing:.06em;color:var(--mu)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--bd);background:var(--card);color:var(--tx);
+padding:11px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.45}
+label.sl{display:block;margin-top:12px;font-size:14px}
+label.sl span{float:right;color:var(--mu);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);margin:6px 0 0}
+.chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+canvas{display:block;width:100%;border-radius:6px;background:var(--paper);box-shadow:0 0 0 1px var(--bd)}
+#pad{touch-action:none}
+.info{margin-top:8px;font-size:13px;color:var(--mu);min-height:18px}
+.thumb{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:13px;color:var(--mu)}
+.thumb img{width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--bd)}
+input[type=text]{width:100%;padding:10px;border:1px solid var(--bd);border-radius:9px;background:var(--card);color:var(--tx);font:inherit}
+footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--bd);
+padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:5}
+footer .in{max-width:640px;margin:0 auto;display:flex;gap:8px}
+footer input{flex:1}footer .btn{flex:1.3}
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:90%;
+background:#111827;color:#fff;padding:10px 14px;border-radius:9px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#toast.show{opacity:1}
+.hide{display:none!important}
+.hint{font-size:13px;color:var(--mu);margin:8px 0 0}
+</style>
+</head>
+<body>
+<header><b>XY Plotter</b><span id="status" class="pill">bağlanıyor…</span></header>
+<main>
+  <div class="tabs" id="tabs">
+    <button data-t="photo" class="on">Fotoğraf</button>
+    <button data-t="draw">Elle çiz</button>
+  </div>
+
+  <section id="t-photo">
+    <div class="card">
+      <h3>RESİM</h3>
+      <div class="row">
+        <button class="btn" id="b-gal">Galeriden seç</button>
+        <button class="btn" id="b-cam">Fotoğraf çek</button>
+      </div>
+      <input type="file" id="f-gal" accept="image/*" class="hide">
+      <input type="file" id="f-cam" accept="image/*" capture="environment" class="hide">
+      <div class="thumb hide" id="thumb"><img id="thumb-img" alt=""><span id="thumb-txt"></span></div>
+      <p class="hint" id="photo-hint">Sade arka planlı, net kontrastlı resimler en iyi sonucu verir: çizim, logo, yüz.</p>
+    </div>
+
+    <div class="card" id="opts">
+      <h3>ÇİZGİYE ÇEVİRME</h3>
+      <div class="seg" id="mode">
+        <button data-m="line">Çizgi</button>
+        <button data-m="both" class="on">Çizgi + gölge</button>
+        <button data-m="hatch">Gölge</button>
+      </div>
+      <label class="sl">Eşik <span id="v-thr"></span><input type="range" id="thr" min="20" max="235" value="128"></label>
+      <label class="chk"><input type="checkbox" id="auto" checked> Eşiği otomatik seç</label>
+      <label class="sl">Ayrıntı <span id="v-det"></span><input type="range" id="det" min="120" max="520" step="20" value="300"></label>
+      <label class="sl" id="l-gap">Gölge aralığı <span id="v-gap"></span><input type="range" id="gap" min="0.8" max="4" step="0.1" value="1.6"></label>
+      <label class="sl" id="l-dark">Gölge koyuluğu <span id="v-dark"></span><input type="range" id="dark" min="0.5" max="1.6" step="0.05" value="1"></label>
+      <label class="sl">Kırıntı temizle <span id="v-min"></span><input type="range" id="min" min="0" max="40" value="8"></label>
+      <label class="chk"><input type="checkbox" id="inv"> Negatif (koyu zemin, açık çizgi)</label>
+    </div>
+  </section>
+
+  <section id="t-draw" class="hide">
+    <div class="card">
+      <h3>KAĞIT</h3>
+      <canvas id="pad"></canvas>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="d-undo">Geri al</button>
+        <button class="btn" id="d-clear">Temizle</button>
+      </div>
+      <p class="hint">Parmağınla çiz; kağıt makinenin çalışma alanıyla aynı orandadır.</p>
+    </div>
+  </section>
+
+  <div class="card" id="prev-card">
+    <h3>ÖNİZLEME</h3>
+    <canvas id="prev"></canvas>
+    <label class="sl" id="l-size">Boyut (uzun kenar) <span id="v-size"></span><input type="range" id="size" min="30" max="340" step="5" value="180"></label>
+    <div class="info" id="info">Bir resim seçin.</div>
+  </div>
+</main>
+
+<footer><div class="in">
+  <input type="text" id="name" maxlength="40" placeholder="Ad (isteğe bağlı)">
+  <button class="btn pri" id="send" disabled>Masaüstüne gönder</button>
+</div></footer>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const KEY = new URLSearchParams(location.search).get("k") || "";
+let AREA = {w: 420, h: 360};
+let tab = "photo", mode = "both";
+let bitmap = null;            // seçilen resim
+let photoPaths = [];          // mm
+let strokes = [];             // elle çizim, mm
+let busyTimer = 0;
+
+// ---------------------------------------------------------------- yardımcılar
+function toast(msg, ms = 2600) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), ms);
+}
+async function api(path, opt = {}) {
+  opt.headers = Object.assign({"X-Key": KEY}, opt.headers || {});
+  const r = await fetch(path, opt);
+  let body = {};
+  try { body = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(body.error || ("HTTP " + r.status));
+  return body;
+}
+function rdp(pts, eps) {      // Ramer-Douglas-Peucker, yinelemeli
+  if (pts.length < 3) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const st = [[0, pts.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop(); const [ax, ay] = pts[a], [bx, by] = pts[b];
+    const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
+    let md = -1, mi = -1;
+    for (let i = a + 1; i < b; i++) {
+      const d = L < 1e-9 ? Math.hypot(pts[i][0] - ax, pts[i][1] - ay)       // kapalı halka
+        : Math.abs(dy * (pts[i][0] - ax) - dx * (pts[i][1] - ay)) / L;
+      if (d > md) { md = d; mi = i; }
+    }
+    if (md > eps) { keep[mi] = 1; st.push([a, mi], [mi, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+const ink = () => getComputedStyle(document.body).getPropertyValue("--ink").trim();
+function pathLen(p) { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i-1][0], p[i][1] - p[i-1][1]); return s; }
+
+// ---------------------------------------------------------------- durum
+async function poll() {
+  const s = $("status");
+  try {
+    const i = await api("/api/info");
+    AREA = i.area;
+    if (!i.connected) { s.className = "pill wa"; s.textContent = "makine bağlı değil"; }
+    else if (i.state === "hazır") { s.className = "pill ok"; s.textContent = "makine hazır"; }
+    else { s.className = i.state === "hata" ? "pill er" : "pill wa"; s.textContent = "makine: " + i.state; }
+  } catch (e) { s.className = "pill er"; s.textContent = "bilgisayara ulaşılamıyor"; }
+}
+
+// ---------------------------------------------------------------- sekmeler
+$("tabs").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  tab = b.dataset.t;
+  for (const x of $("tabs").children) x.classList.toggle("on", x === b);
+  $("t-photo").classList.toggle("hide", tab !== "photo");
+  $("t-draw").classList.toggle("hide", tab !== "draw");
+  $("prev-card").classList.toggle("hide", tab !== "photo");
+  if (tab === "draw") sizePad();
+  updateSend();
+};
+$("mode").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  mode = b.dataset.m;
+  for (const x of $("mode").children) x.classList.toggle("on", x === b);
+  $("l-gap").classList.toggle("hide", mode === "line");
+  $("l-dark").classList.toggle("hide", mode === "line");
+  schedule();
+};
+
+// ---------------------------------------------------------------- resim seçme
+$("b-gal").onclick = () => $("f-gal").click();
+$("b-cam").onclick = () => $("f-cam").click();
+for (const id of ["f-gal", "f-cam"]) $(id).onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try {
+    bitmap = await (window.createImageBitmap
+      ? createImageBitmap(f, {imageOrientation: "from-image"})
+      : new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(f); }));
+  } catch (err) { toast("Resim açılamadı"); return; }
+  $("thumb-img").src = URL.createObjectURL(f);
+  $("thumb-txt").textContent = `${bitmap.width} × ${bitmap.height} px`;
+  $("thumb").classList.remove("hide"); $("photo-hint").classList.add("hide");
+  if (!$("name").value) $("name").value = (f.name || "foto").replace(/\.[^.]+$/, "").slice(0, 40);
+  schedule(0);
+};
+
+// ---------------------------------------------------------------- görüntü işleme
+function grayImage(det) {
+  const k = det / Math.max(bitmap.width, bitmap.height);
+  const W = Math.max(8, Math.round(bitmap.width * k)), H = Math.max(8, Math.round(bitmap.height * k));
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d", {willReadFrequently: true});
+  x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);          // saydam yerler beyaz
+  x.drawImage(bitmap, 0, 0, W, H);
+  const d = x.getImageData(0, 0, W, H).data, g = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) g[i] = 0.299 * d[4*i] + 0.587 * d[4*i+1] + 0.114 * d[4*i+2];
+  // Kontrastı aç: %1 - %99 aralığını 0-255'e ger
+  const h = new Uint32Array(256); for (const v of g) h[v | 0]++;
+  let lo = 0, hi = 255, acc = 0;
+  for (; lo < 255 && (acc += h[lo]) < g.length * 0.01; lo++);
+  acc = 0; for (; hi > 0 && (acc += h[hi]) < g.length * 0.01; hi--);
+  const span = Math.max(hi - lo, 1), inv = $("inv").checked;
+  for (let i = 0; i < g.length; i++) { let v = (g[i] - lo) * 255 / span; v = v < 0 ? 0 : v > 255 ? 255 : v; g[i] = inv ? 255 - v : v; }
+  return {g: blur(blur(g, W, H), W, H), W, H};
+}
+function blur(g, W, H) {      // 3x3 kutu, ayrık
+  const t = new Float32Array(g.length), o = new Float32Array(g.length);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; t[i] = (g[x > 0 ? i - 1 : i] + g[i] + g[x < W - 1 ? i + 1 : i]) / 3;
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; o[i] = (t[y > 0 ? i - W : i] + t[i] + t[y < H - 1 ? i + W : i]) / 3;
+  }
+  return o;
+}
+function otsu(g) {
+  const h = new Float64Array(256); for (const v of g) h[v | 0]++;
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i * h[i];
+  let wB = 0, sB = 0, best = 0, th = 128;
+  for (let t = 0; t < 256; t++) {
+    wB += h[t]; if (!wB) continue; const wF = g.length - wB; if (!wF) break;
+    sB += t * h[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2;
+    if (v > best) { best = v; th = t; }
+  }
+  return th;
+}
+// Kareler yürüyüşü (marching squares): koyu bölgelerin sınırları
+const CASES = {1:[[3,2]],2:[[2,1]],3:[[3,1]],4:[[0,1]],6:[[0,2]],7:[[3,0]],8:[[3,0]],9:[[0,2]],
+  11:[[0,1]],12:[[3,1]],13:[[2,1]],14:[[3,2]]};
+function contours(g, W, H, T) {
+  const PW = W + 2, PH = H + 2, f = new Float32Array(PW * PH).fill(255);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) f[(y + 1) * PW + x + 1] = g[y * W + x];
+  const link = new Map(), pos = new Map();
+  const edge = (x, y, v) => (y * PW + x) * 2 + v;              // v=0 yatay, 1 dikey
+  const add = (a, b) => { (link.get(a) || link.set(a, []).get(a)).push(b); (link.get(b) || link.set(b, []).get(b)).push(a); };
+  const P = (x, y, v) => {
+    const id = edge(x, y, v);
+    if (!pos.has(id)) {
+      const a = f[y * PW + x], b = v ? f[(y + 1) * PW + x] : f[y * PW + x + 1];
+      const t = Math.abs(b - a) < 1e-6 ? 0.5 : (T - a) / (b - a);
+      pos.set(id, v ? [x - 1, y - 1 + t] : [x - 1 + t, y - 1]);
+    }
+    return id;
+  };
+  for (let y = 0; y < PH - 1; y++) for (let x = 0; x < PW - 1; x++) {
+    const a = f[y*PW+x], b = f[y*PW+x+1], c = f[(y+1)*PW+x+1], d = f[(y+1)*PW+x];
+    const n = (a < T ? 8 : 0) | (b < T ? 4 : 0) | (c < T ? 2 : 0) | (d < T ? 1 : 0);
+    if (n === 0 || n === 15) continue;
+    const E = [() => P(x, y, 0), () => P(x + 1, y, 1), () => P(x, y + 1, 0), () => P(x, y, 1)];   // üst sağ alt sol
+    let segs = CASES[n];
+    if (n === 5 || n === 10) {                                   // eyer: merkeze bak
+      const dark = (a + b + c + d) / 4 < T;
+      segs = (n === 5) === dark ? [[3,0],[2,1]] : [[0,1],[3,2]];
+    }
+    for (const [i, j] of segs) add(E[i](), E[j]());
+  }
+  const out = [], seen = new Set();
+  for (const s of link.keys()) {
+    if (seen.has(s)) continue;
+    const line = [pos.get(s)]; seen.add(s);
+    let prev = -1, cur = s;
+    for (;;) {
+      const nb = link.get(cur).find(n => n !== prev && !seen.has(n));
+      if (nb === undefined) {
+        if (link.get(cur).includes(s) && line.length > 2) line.push(pos.get(s));   // halka kapandı
+        break;
+      }
+      seen.add(nb); line.push(pos.get(nb)); prev = cur; cur = nb;
+    }
+    out.push(line);
+  }
+  return out;
+}
+// Tarama: koyu yerleri paralel çizgilerle doldur, koyuldukça yeni açı ekle
+function hatch(g, W, H, gapPx, dark) {
+  const layers = [[45, 175], [-45, 115], [0, 60]];
+  const out = [];
+  for (const [deg, thr0] of layers) {
+    const thr = thr0 * dark, r = deg * Math.PI / 180, dx = Math.cos(r), dy = Math.sin(r), nx = -dy, ny = dx;
+    const proj = (px, py, ux, uy) => px * ux + py * uy;
+    const cs = [[0,0],[W,0],[0,H],[W,H]];
+    const n0 = Math.min(...cs.map(c => proj(...c, nx, ny))), n1 = Math.max(...cs.map(c => proj(...c, nx, ny)));
+    const t0 = Math.min(...cs.map(c => proj(...c, dx, dy))), t1 = Math.max(...cs.map(c => proj(...c, dx, dy)));
+    let li = 0;
+    for (let o = n0 + gapPx / 2; o < n1; o += gapPx, li++) {
+      const runs = []; let run = null;
+      for (let t = t0; t <= t1; t += 0.5) {
+        const px = o * nx + t * dx, py = o * ny + t * dy, ix = px | 0, iy = py | 0;
+        const on = px >= 0 && py >= 0 && ix < W && iy < H && g[iy * W + ix] < thr;
+        if (on) { if (!run) run = [[px, py], [px, py]]; else run[1] = [px, py]; }
+        else if (run) { runs.push(run); run = null; }
+      }
+      if (run) runs.push(run);
+      const keep = runs.filter(r => Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]) >= 1.5);
+      if (li % 2) { keep.reverse(); keep.forEach(r => r.reverse()); }    // zikzak sıra
+      out.push(...keep);
+    }
+  }
+  return out;
+}
+
+function processPhoto() {
+  if (!bitmap) return;
+  const det = +$("det").value, size = +$("size").value;
+  const {g, W, H} = grayImage(det);
+  if ($("auto").checked) $("thr").value = otsu(g);
+  const T = +$("thr").value, mm = size / Math.max(W, H), minPx = +$("min").value;
+  let paths = [];
+  if (mode !== "hatch")
+    for (const c of contours(g, W, H, T)) {
+      if (pathLen(c) < Math.max(minPx, 2)) continue;
+      paths.push(rdp(c, 0.15 / mm > 0.6 ? 0.6 : Math.max(0.15 / mm, 0.25)));
+    }
+  if (mode !== "line") paths.push(...hatch(g, W, H, +$("gap").value / mm, +$("dark").value));
+  const ox = (AREA.w - W * mm) / 2, oy = (AREA.h - H * mm) / 2;
+  photoPaths = paths.map(p => p.map(([x, y]) => [+(ox + x * mm).toFixed(2), +(oy + (H - y) * mm).toFixed(2)]));
+  labels();
+  drawPreview();
+}
+function schedule(ms = 250) {
+  labels();
+  clearTimeout(busyTimer);
+  if (!bitmap) return;
+  $("info").textContent = "İşleniyor…";
+  busyTimer = setTimeout(() => { try { processPhoto(); } catch (e) { $("info").textContent = "Hata: " + e.message; } }, ms);
+}
+function labels() {
+  $("v-thr").textContent = $("thr").value + ($("auto").checked ? " (otomatik)" : "");
+  $("v-det").textContent = $("det").value + " px";
+  $("v-gap").textContent = (+$("gap").value).toFixed(1) + " mm";
+  $("v-dark").textContent = "×" + (+$("dark").value).toFixed(2);
+  $("v-min").textContent = $("min").value + " px";
+  $("size").max = Math.floor(Math.min(AREA.w, AREA.h) * 0.95 / 5) * 5;
+  $("v-size").textContent = $("size").value + " mm";
+}
+for (const id of ["det", "gap", "dark", "min", "size", "inv"]) $(id).addEventListener("input", () => schedule());
+$("thr").addEventListener("input", () => { $("auto").checked = false; schedule(); });
+$("auto").addEventListener("change", () => schedule());
+
+// ---------------------------------------------------------------- önizleme
+function stats(paths) {
+  let len = 0, pts = 0; for (const p of paths) { len += pathLen(p); pts += p.length; }
+  const min = (len / 25 + paths.length * 1.4) / 60;      // ~1500 mm/dk + kalem inip kalkma, ivme
+  return {len, pts, min};
+}
+function fmtMin(m) { return m < 1 ? "1 dk'dan az" : m < 90 ? `~${Math.round(m)} dk` : `~${(m / 60).toFixed(1)} sa`; }
+function fitCanvas(c) {
+  const w = c.clientWidth || 300, dpr = window.devicePixelRatio || 1;
+  c.width = Math.round(w * dpr); c.height = Math.round(w * AREA.h / AREA.w * dpr);
+  c.style.height = (w * AREA.h / AREA.w) + "px";
+  return c.width / AREA.w;
+}
+function drawPaths(c, paths, k, color) {
+  const x = c.getContext("2d");
+  x.strokeStyle = color; x.lineWidth = Math.max(1, k * 0.4); x.lineJoin = x.lineCap = "round";
+  x.beginPath();
+  for (const p of paths) { x.moveTo(p[0][0] * k, c.height - p[0][1] * k); for (const q of p) x.lineTo(q[0] * k, c.height - q[1] * k); }
+  x.stroke();
+}
+function drawPreview() {
+  const c = $("prev"), k = fitCanvas(c);
+  c.getContext("2d").clearRect(0, 0, c.width, c.height);
+  drawPaths(c, photoPaths, k, ink());
+  const s = stats(photoPaths);
+  $("info").textContent = photoPaths.length
+    ? `${photoPaths.length} yol · ${s.pts} nokta · ${(s.len / 1000).toFixed(1)} m çizgi · ${fmtMin(s.min)}`
+      + (photoPaths.length > 15000 ? " · çok fazla: ayrıntıyı azaltın" : "")
+    : "Çizilecek bir şey çıkmadı: eşiği değiştirin.";
+  updateSend();
+}
+
+// ---------------------------------------------------------------- elle çizim
+const pad = $("pad"); let cur = null;
+function sizePad() { padK = fitCanvas(pad); redrawPad(); }
+let padK = 1;
+function redrawPad() {
+  pad.getContext("2d").clearRect(0, 0, pad.width, pad.height);
+  drawPaths(pad, strokes.filter(s => s.length > 1), padK, ink());
+  updateSend();
+}
+function padPt(e) {
+  const r = pad.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * AREA.w, y = (1 - (e.clientY - r.top) / r.height) * AREA.h;
+  return [Math.min(Math.max(x, 0), AREA.w), Math.min(Math.max(y, 0), AREA.h)];
+}
+pad.addEventListener("pointerdown", e => { pad.setPointerCapture(e.pointerId); cur = [padPt(e)]; strokes.push(cur); });
+pad.addEventListener("pointermove", e => {
+  if (!cur) return;
+  const p = padPt(e), q = cur[cur.length - 1];
+  if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3) return;
+  cur.push(p);
+  const x = pad.getContext("2d"); x.strokeStyle = ink();
+  x.lineWidth = Math.max(1.5, padK * 0.6); x.lineCap = "round";
+  x.beginPath(); x.moveTo(q[0] * padK, pad.height - q[1] * padK); x.lineTo(p[0] * padK, pad.height - p[1] * padK); x.stroke();
+});
+const endStroke = () => {
+  if (!cur) return;
+  const i = strokes.indexOf(cur);
+  if (cur.length < 2) strokes.splice(i, 1); else strokes[i] = rdp(cur, 0.2);
+  cur = null; redrawPad();
+};
+pad.addEventListener("pointerup", endStroke); pad.addEventListener("pointercancel", endStroke);
+$("d-undo").onclick = () => { strokes.pop(); redrawPad(); };
+$("d-clear").onclick = () => { strokes = []; redrawPad(); };
+
+// ---------------------------------------------------------------- gönderme
+function current() { return tab === "photo" ? photoPaths : strokes.filter(s => s.length > 1); }
+function updateSend() { $("send").disabled = !current().length; }
+$("send").onclick = async () => {
+  const paths = current().map(p => p.map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)]));
+  const b = $("send"); b.disabled = true; b.textContent = "Gönderiliyor…";
+  try {
+    const r = await api("/api/drawing", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({name: $("name").value || (tab === "photo" ? "Fotoğraf" : "Elle çizim"), paths})});
+    toast(`Gönderildi: ${r.paths} yol. Başlatmayı bilgisayardan onaylayın.`, 4000);
+  } catch (e) { toast("Gönderilemedi: " + e.message, 4000); }
+  b.textContent = "Masaüstüne gönder"; updateSend();
+};
+
+window.addEventListener("resize", () => { if (tab === "draw") sizePad(); else drawPreview(); });
+labels(); drawPreview(); $("info").textContent = "Bir resim seçin.";
+poll().then(() => { labels(); drawPreview(); $("info").textContent = "Bir resim seçin."; });
+setInterval(poll, 4000);
+</script>
+</body>
+</html>

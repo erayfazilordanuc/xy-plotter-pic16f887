@@ -26,6 +26,8 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QHBoxLayout, QLa
 from .. import PROTOCOL_URL
 from ..config import MachineConfig
 from ..controller import LOG_SYSTEM, LOG_WARN, PlotterController
+from ..gcode.drawing import Group, keep_inside
+from ..remote import RemoteServer
 from .about import AboutDialog
 from .control_panel import ControlPanel
 from .draw_panel import DrawPanel
@@ -165,6 +167,15 @@ class MainWindow(QMainWindow):
         self.ctrl.connection_changed.connect(self._on_connection)
         self.ctrl.state_changed.connect(self._show_state)
 
+        # Telefondan gönderme: sunucu ilk kez pencere açılınca başlar. Durum
+        # sunucu thread'inden okunduğu için hazır bir sözlükte tutulur.
+        self._remote_state = {"connected": False, "busy": False, "state": ""}
+        self.remote = RemoteServer((cfg.area.width_mm, cfg.area.height_mm),
+                                   status=lambda: dict(self._remote_state), parent=self)
+        self.remote.drawing_received.connect(self._remote_drawing)
+        self.remote.error.connect(lambda msg: self.terminal.append(LOG_WARN, msg))
+        self._remote_dialog = None
+
         self._on_connection(False, "")
         self.terminal.append(LOG_SYSTEM, "Bir port seçip Bağlan'a basın. Donanım yoksa "
                                          "'Sanal cihaz' ile deneyebilirsiniz.")
@@ -242,6 +253,7 @@ class MainWindow(QMainWindow):
         file_menu = style_menu(bar.addMenu("&Dosya"))
         self._action(file_menu, "G-code ya da SVG aç…", "folder-open",
                      self._open_file, QKeySequence.Open)
+        self._action(file_menu, "Telefondan gönder…", "smartphone", self.open_remote, "Ctrl+M")
         file_menu.addSeparator()
         self._action(file_menu, "Çıkış", "log-out", self.close, QKeySequence.Quit)
 
@@ -296,6 +308,15 @@ class MainWindow(QMainWindow):
         for b in self.page_btns:
             row.addWidget(b)
         row.addSpacing(8)
+        self.remote_btn = QToolButton()
+        self.remote_btn.setObjectName("remote_open")
+        self.remote_btn.setIconSize(QSize(18, 18))
+        self.remote_btn.setCursor(Qt.PointingHandCursor)
+        self.remote_btn.setToolTip("Telefondan gönder (Ctrl+M)")
+        bind_icon(self.remote_btn, "smartphone", 18)
+        set_role(self.remote_btn, "icon")
+        self.remote_btn.clicked.connect(self.open_remote)
+        row.addWidget(self.remote_btn)
         row.addWidget(self.live_btn)
         row.addWidget(self.theme_btn)
         bar.setCornerWidget(corner, Qt.TopRightCorner)
@@ -394,6 +415,8 @@ class MainWindow(QMainWindow):
         self._show_state(self.ctrl.state.value if connected else "bağlı değil")
 
     def _show_state(self, state: str) -> None:
+        self._remote_state = {"connected": self.ctrl.connected, "state": state,
+                              "busy": state in ("çalışıyor", "duraklatıldı")}
         text, kind = STATE_PILL.get(state, (state, "off"))
         self.state_pill.setText(f"●  {text}")
         self.state_pill.setProperty("state", kind)
@@ -412,6 +435,27 @@ class MainWindow(QMainWindow):
         if self.config_path:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.config_path.parent)))
 
+    # ------------------------------------------------------------ telefon
+    def open_remote(self) -> None:
+        from .remote_dialog import RemoteDialog       # segno sadece burada gerekiyor
+        self.remote.start()
+        if self._remote_dialog is None:
+            self._remote_dialog = RemoteDialog(self.remote, self)
+        self._remote_dialog.show()
+        self._remote_dialog.raise_()
+        self._remote_dialog.activateWindow()
+
+    def _remote_drawing(self, name: str, paths) -> None:
+        shape = keep_inside(Group(tuple(tuple(p) for p in paths), name), self.cfg)
+        self.draw_panel.canvas.add(shape)
+        self.show_page(DRAW_PAGE)
+        self.terminal.append(LOG_SYSTEM, f"Telefondan çizim geldi: {name} ({len(paths)} yol). "
+                                         "Çizim sayfasında kontrol edip 'Gönderime hazırla'ya "
+                                         "basın.")
+        self.raise_()
+        self.activateWindow()
+
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt adı)
+        self.remote.stop()
         self.ctrl.disconnect()
         super().closeEvent(event)

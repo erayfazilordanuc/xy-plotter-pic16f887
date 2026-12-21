@@ -9,6 +9,7 @@ dependencies = [
     "pyserial>=3.5",
     "vpype>=1.15,<2",            # SVG okuma, yol birleştirme ve sıralama
     "vpype-gcode>=0.13",         # gwrite: kendi profilimizle G-code yazma
+    "segno>=1.6",                # telefondan gönderme: QR kod
 ]
 
 [project.optional-dependencies]

@@ -15,7 +15,8 @@ tanımlı (firmware sürümü **B12**).
 | 3 | 3B canlı görünüm ve önizleme (yol planı, çalışma alanı, alan dışı satırlar, oynatma) | ✅ sanal cihazla test edildi, kartta denenmedi |
 | 4 | Uygulama içinde çizim (serbest, çizgi, dikdörtgen, daire, yazı; RDP) | ✅ sanal cihazla test edildi, kartta denenmedi |
 | 5 | SVG içe aktarma (vpype + vpype-gcode) | ✅ sanal cihazla test edildi, kartta denenmedi |
-| 6 | Resimden çizim: bu sürümde [DrawingBotV3 ile](#resimden-çizim-aşama-6-drawingbotv3-ile) | ✅ anlatım; uygulama içinde resim işleme sonraki sürümde |
+| 6 | Resimden çizim: [DrawingBotV3 ile](#resimden-çizim-aşama-6-drawingbotv3-ile) | ✅ anlatım |
+| 7 | [Telefondan gönderme](#telefondan-gönderme-aşama-7): QR kod, fotoğraftan çizgi, elle çizim | ✅ sanal cihazla ve masaüstü tarayıcıda test edildi, telefonda denenmedi |
 
 ## Ekran görüntüsü
 
@@ -278,6 +279,36 @@ Adımlar DrawingBotV3'ün kendi
 [belgesinden](https://drawingbotv3.readthedocs.io/en/latest/quickstart.html) alındı;
 programla birlikte baştan sona **denenmedi (doğrulanmadı)**.
 
+## Telefondan gönderme (aşama 7)
+
+Aynı Wi-Fi ağındaki bir telefon, uygulamanın açtığı web sayfasından çizim
+gönderebilir. Telefona uygulama kurmak gerekmez.
+
+1. **Dosya → Telefondan gönder** (Ctrl+M) ya da sağ üstteki telefon ikonu. Pencerede
+   bir QR kod ve adres çıkar. Windows güvenlik duvarı sorarsa **özel ağa** izin verin.
+2. Telefonun kamerasıyla QR kodu okutun. Sayfanın iki sekmesi var:
+   - **Fotoğraf:** galeriden seçin ya da fotoğraf çekin. Resim telefonda çizgiye çevrilir:
+     - **Çizgi:** koyu bölgelerin sınırları (kareler yürüyüşü, *marching squares*)
+     - **Gölge:** koyuluğa göre 1–3 yönde tarama çizgileri
+     - ya da ikisi birlikte
+
+     Eşik, ayrıntı, tarama aralığı ve boyut ayarlanır. Önizleme yol sayısını ve
+     yaklaşık süreyi gösterir.
+   - **Elle çiz:** parmakla kağıda çizin. Kağıt, çalışma alanıyla aynı orandadır.
+3. **Masaüstüne gönder.** Çizim uygulamanın **Çizim** sayfasına tek parça olarak eklenir.
+   Orada taşınıp büyütülebilir. **Gönderime hazırla** ile her zamanki gibi makineye gider.
+
+Güvenlik:
+- Adres rastgele bir anahtar taşır. Anahtarsız istek reddedilir.
+- **Yeni adres** eski QR'ı geçersiz kılar.
+- Telefon makineyi doğrudan çalıştıramaz: başlatma her zaman masaüstünden yapılır.
+- Sunucu yalnızca pencere ilk açıldığında başlar ve uygulama kapanınca durur.
+
+Görüntü işleme telefonun tarayıcısında yapılır, bilgisayara sadece mm cinsinden yollar
+gelir. Bu yüzden masaüstüne OpenCV gibi büyük bir kütüphane eklenmedi. Gölgeli fotoğraflar
+binlerce kısa yol üretir ve her yolda kalem iner kalkar. Süre uzunsa **Çizgi** biçimini
+seçin ya da tarama aralığını büyütün.
+
 ### Uygulamanın uyguladığı protokol kuralları
 
 Ayrıntılar [docs/protocol.md](../../docs/protocol.md) dosyasında.
@@ -324,6 +355,7 @@ flowchart TB
 | [xyplotter/mock_device.py](xyplotter/mock_device.py) | Firmware B12 taklidi: echo, ok/ERR, sınırlar, 31 baytlık tampon, butonlar, demo. Süreler firmware'in tik döngüsüyle hesaplanır. | Hayır |
 | [xyplotter/controller.py](xyplotter/controller.py) | Arayüz ile alt katmanlar arasındaki köprü. | Evet |
 | [xyplotter/ui/](xyplotter/ui/) | PySide6 pencereleri. Görünüm (renkler, köşeler, kaydırma çubukları) tek yerde: [theme.py](xyplotter/ui/theme.py). İkonlar: [icons.py](xyplotter/ui/icons.py) + `icons/` klasörü. 3B görünüm: [live_view.py](xyplotter/ui/live_view.py) + [scene3d.py](xyplotter/ui/scene3d.py); OpenGL yok, QPainter ile çizilir (ek bağımlılık ve ekran kartı sorunu olmasın diye). Çizim sayfası: [draw_panel.py](xyplotter/ui/draw_panel.py). SVG penceresi: [svg_dialog.py](xyplotter/ui/svg_dialog.py). | Evet |
+| [xyplotter/remote/](xyplotter/remote/) | Telefondan gönderme: Python'un kendi `http.server`'ıyla ayrı thread'de küçük web sunucusu, anahtar kontrolü, gelen yolların doğrulanması. Telefon sayfası tek dosya: [static/index.html](xyplotter/remote/static/index.html) (görüntü işleme JS ile). QR penceresi: [ui/remote_dialog.py](xyplotter/ui/remote_dialog.py). | Sinyaller için |
 | [xyplotter/config.py](xyplotter/config.py) | Makine ayarları (TOML). | Hayır |
 
 Thread düzeni: seri port okuma ve yazma thread'lerinde çalışır. Gelen baytlar
@@ -449,6 +481,7 @@ kütüphanelerin lisansları ayrı:
 | vpype ile gelenler: numpy, scipy, shapely, click, svgelements, svgwrite, asteval, cachetools, multiprocess, dill, tomli | vpype'ın bağımlılıkları | BSD / MIT |
 | vpype ile gelenler: pnoise | vpype'ın bağımlılığı | LGPLv2.1 |
 | vpype ile gelenler: pyphen | vpype'ın bağımlılığı | GPLv2+ / LGPLv2+ / MPL 1.1 (biz LGPL ya da MPL koşullarıyla) |
+| [segno](https://github.com/heuer/segno) | Telefondan gönderme penceresindeki QR kod | BSD |
 | [pytest](https://pytest.org) | Testler (yalnızca geliştirme) | MIT |
 | [PyInstaller](https://pyinstaller.org) | Exe üretimi (yalnızca geliştirme) | GPL, bootloader istisnasıyla: üretilen exe'nin lisansını etkilemez |
 

@@ -1,0 +1,239 @@
+"""
+remote/server.py - telefondan çizim göndermek için küçük web sunucusu.
+
+Uygulama açıkken aynı ağdaki bir telefon QR kodundaki adresi açar; sayfa
+(static/index.html) fotoğrafı ya da elle çizimi telefonda çizgilere çevirir ve
+sadece mm cinsinden yolları buraya yollar. Görüntü işleme telefonda yapıldığı
+için masaüstüne ağır bir kütüphane eklenmedi.
+
+Güvenlik: adres rastgele bir anahtar (k) taşır; anahtarı olmayan istek
+reddedilir. Gelen çizim doğrudan makineye gitmez, Çizim sayfasına eklenir ve
+gönderim yine masaüstünden onaylanır.
+
+Sunucu ayrı bir thread'de çalışır; Qt sinyalleri ana thread'e kuyrukla geçer.
+"""
+from __future__ import annotations
+
+import json
+import math
+import secrets
+import socket
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib import resources
+from typing import Callable, Optional
+
+from PySide6.QtCore import QObject, Signal
+
+DEFAULT_PORT = 8765
+MAX_BODY = 4 * 1024 * 1024           # 4 MB JSON
+MAX_PATHS = 20000
+MAX_POINTS = 300000
+NAME_MAX = 40
+
+Paths = list[list[tuple[float, float]]]
+
+
+class DrawingError(ValueError):
+    pass
+
+
+def parse_drawing(body: bytes, width: float, height: float) -> tuple[str, Paths]:
+    """İstek gövdesini doğrula: {"name": str, "paths": [[[x, y], ...], ...]} (mm).
+
+    Alan dışındaki noktalar kenara kırpılır; tek noktalık yollar atılır."""
+    try:
+        data = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        raise DrawingError("JSON okunamadı") from e
+    if not isinstance(data, dict) or not isinstance(data.get("paths"), list):
+        raise DrawingError("'paths' listesi yok")
+    name = str(data.get("name") or "Telefon")[:NAME_MAX].strip() or "Telefon"
+    raw = data["paths"]
+    if len(raw) > MAX_PATHS:
+        raise DrawingError(f"En çok {MAX_PATHS} yol gönderilebilir")
+    paths: Paths = []
+    total = 0
+    for path in raw:
+        if not isinstance(path, list):
+            raise DrawingError("Yol bir nokta listesi olmalı")
+        pts: list[tuple[float, float]] = []
+        for p in path:
+            if (not isinstance(p, list) or len(p) != 2
+                    or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in p)
+                    or not all(math.isfinite(v) for v in p)):
+                raise DrawingError("Nokta [x, y] sayı çifti olmalı")
+            x = min(max(float(p[0]), 0.0), width)
+            y = min(max(float(p[1]), 0.0), height)
+            pts.append((round(x, 2), round(y, 2)))
+        total += len(pts)
+        if total > MAX_POINTS:
+            raise DrawingError(f"En çok {MAX_POINTS} nokta gönderilebilir")
+        if len(pts) > 1:
+            paths.append(pts)
+    if not paths:
+        raise DrawingError("Çizilecek yol yok")
+    return name, paths
+
+
+def lan_address() -> str:
+    """Bu bilgisayarın yerel ağdaki IP'si. UDP connect paket göndermez, sadece
+    hangi arayüzden çıkılacağını seçtirir."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            ip = s.getsockname()[0]
+            if not ip.startswith("127."):
+                return ip
+    except OSError:
+        pass
+    try:
+        return socket.gethostbyname(socket.gethostname())
+    except OSError:
+        return "127.0.0.1"
+
+
+def page_html() -> bytes:
+    return resources.files(__package__).joinpath("static/index.html").read_bytes()
+
+
+class RemoteServer(QObject):
+    """Telefon sayfasını sunar, gelen çizimi drawing_received ile bildirir."""
+
+    drawing_received = Signal(str, object)   # (ad, Paths)
+    running_changed = Signal(bool)
+    error = Signal(str)
+
+    def __init__(self, area: tuple[float, float],
+                 status: Optional[Callable[[], dict]] = None, parent=None) -> None:
+        super().__init__(parent)
+        self.area = area
+        self.status = status or (lambda: {})
+        self.token = secrets.token_urlsafe(9)
+        self._httpd: Optional[ThreadingHTTPServer] = None
+        self._thread: Optional[threading.Thread] = None
+        self.host = ""
+        self.port = 0
+
+    @property
+    def running(self) -> bool:
+        return self._httpd is not None
+
+    @property
+    def url(self) -> str:
+        return f"http://{self.host}:{self.port}/?k={self.token}" if self.running else ""
+
+    def start(self, port: int = DEFAULT_PORT, bind: str = "0.0.0.0") -> bool:
+        if self.running:
+            return True
+        handler = _make_handler(self)
+        httpd = None
+        for p in (port, 0):                   # port doluysa boş bir tane al
+            try:
+                httpd = ThreadingHTTPServer((bind, p), handler)
+                break
+            except OSError as e:
+                last = e
+        if httpd is None:
+            self.error.emit(f"Sunucu açılamadı: {last}")
+            return False
+        httpd.daemon_threads = True
+        self._httpd = httpd
+        self.port = httpd.server_address[1]
+        self.host = "127.0.0.1" if bind.startswith("127.") else lan_address()
+        self._thread = threading.Thread(target=httpd.serve_forever, name="remote-http",
+                                        daemon=True)
+        self._thread.start()
+        self.running_changed.emit(True)
+        return True
+
+    def stop(self) -> None:
+        if self._httpd is None:
+            return
+        self._httpd.shutdown()
+        self._httpd.server_close()
+        self._httpd = None
+        if self._thread:
+            self._thread.join(timeout=2)
+        self._thread = None
+        self.running_changed.emit(False)
+
+    def new_token(self) -> None:
+        """Adresi değiştir: eski QR'ı bilen telefonlar artık gönderemez."""
+        self.token = secrets.token_urlsafe(9)
+
+
+def _make_handler(server: RemoteServer):
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "XYPlotter"
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *_args) -> None:     # konsola yazma (exe'de konsol yok)
+            pass
+
+        def _send(self, code: int, body: bytes, ctype: str = "application/json") -> None:
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _json(self, code: int, obj: dict) -> None:
+            self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"))
+
+        def _authorized(self) -> bool:
+            key = self.headers.get("X-Key", "")
+            if not key and "?" in self.path:
+                from urllib.parse import parse_qs, urlsplit
+                key = parse_qs(urlsplit(self.path).query).get("k", [""])[0]
+            return secrets.compare_digest(key, server.token)
+
+        def do_GET(self) -> None:  # noqa: N802 (http.server adı)
+            route = self.path.split("?", 1)[0]
+            if route == "/favicon.ico":
+                self._send(404, b"", "text/plain")
+                return
+            if not self._authorized():
+                self._send(403, "Geçersiz adres: masaüstündeki QR kodu yeniden okutun."
+                           .encode("utf-8"), "text/plain; charset=utf-8")
+                return
+            if route == "/":
+                self._send(200, page_html(), "text/html; charset=utf-8")
+            elif route == "/api/info":
+                w, h = server.area
+                self._json(200, {"area": {"w": w, "h": h}, **server.status()})
+            else:
+                self._send(404, b"", "text/plain")
+
+        def do_POST(self) -> None:  # noqa: N802 (http.server adı)
+            if self.path.split("?", 1)[0] != "/api/drawing":
+                self._send(404, b"", "text/plain")
+                return
+            if not self._authorized():
+                self._json(403, {"error": "Geçersiz anahtar"})
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                size = -1
+            if size <= 0 or size > MAX_BODY:
+                self._json(413, {"error": "Çizim çok büyük"})
+                self.close_connection = True
+                return
+            body = self.rfile.read(size)
+            try:
+                name, paths = parse_drawing(body, *server.area)
+            except DrawingError as e:
+                self._json(400, {"error": str(e)})
+                return
+            server.drawing_received.emit(name, paths)
+            self._json(200, {"ok": True, "paths": len(paths),
+                             "points": sum(len(p) for p in paths)})
+
+    return Handler
+
+
+__all__ = ["DEFAULT_PORT", "DrawingError", "RemoteServer", "lan_address", "page_html",
+           "parse_drawing"]
