@@ -2,7 +2,7 @@
 
 | Klasör | İçerik |
 |---|---|
-| [`hardware/`](hardware) | KiCad 9 şeması (Rev 0.3) ve PCB, [şema PDF'i](hardware/xy_plotter.pdf), [parça listesi](hardware/bom.txt), [Gerber](hardware/fab/xy_plotter_gerber.zip) |
+| [`hardware/`](hardware) | KiCad 9 şeması (Rev 0.4) ve PCB, [şema PDF'i](hardware/xy_plotter.pdf), [parça listesi](hardware/bom.txt), [Gerber](hardware/fab/xy_plotter_gerber.zip) |
 | [`assembly/`](assembly) | Kurulum çizimleri (PDF + önizleme): Arduino breadboard, PIC breadboard, PIC pertinaks; eskiler [`archive/`](assembly/archive) |
 | [`pic_simulation/`](pic_simulation) | Proteus projesi: PIC16F887, servo, LED'ler, butonlar, sanal terminal |
 
@@ -12,8 +12,12 @@
 
 [![PCB, üstten 3B görünüm](hardware/xy_plotter_pcb.png)](hardware/xy_plotter_pcb.pdf)
 
-97 × 80 mm, iki katmanlı, köşelerinde dört M3 delik var. Motor ve limit kabloları
-JST-XH konnektörlere girer; A4988'ler ve LM2596 modülü dişi header'lara, PIC 40 pinli
+97 × 80 mm, iki katmanlı, köşelerinde dört M3 delik var. Motor, limit, servo ve
+USB-TTL bağlantıları 2,54 mm erkek pin header: hepsine normal dişi jumper kablo takılır.
+Kartın üstünde her pinin adı (1A/1B/2A/2B, SIG/GND, SIG/+5V/GND, GND/RXI/TXO) ve her
+bloğun görevi (MOTOR X, LIM Y, SERVO, 12V DC IN, POWER, STATUS…) yazılı; A4988
+yuvalarında VMOT/EN/DIR/GND işareti modülün ters takılmasını önler.
+A4988'ler ve LM2596 modülü dişi header'lara, PIC 40 pinli
 sokete takılır. İzler Freerouting ile döşendi: 12 V ve GND 1 mm, motor hatları ve 5 V
 0,6 mm, sinyaller 0,3 mm. İki yüzde de GND dökümü var, DRC temiz.
 
@@ -81,7 +85,7 @@ bağlantı koparsa çizim yarıda kalır. ESP32 dosyanın tamamını tutar, tele
 
 - ESP32, USB-TTL'in yerine J4'e bağlanır; aynı anda ikisi bağlı olmaz.
 - PIC 5 V, ESP32 3,3 V: PIC_TX → ESP32 hattına gerilim bölücü, ESP32 → PIC_RX
-  hattına 74HCT125 gerekir (PIC'in RX ucu ~4 V ister). Rev 0.3 kartta bunların yeri yok,
+  hattına 74HCT125 gerekir (PIC'in RX ucu ~4 V ister). Rev 0.4 kartta bunların yeri yok,
   ESP32 eklenince ara kart ya da yeni revizyon gerekir.
 - ESP32'nin GND'si kartla ortak olmalı.
 

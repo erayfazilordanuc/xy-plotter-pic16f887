@@ -41,8 +41,9 @@ ve parça listesi [elektronik sayfasında](electronics/README.md).
 
 [![PCB, üstten 3B görünüm](electronics/hardware/xy_plotter_pcb.png)](electronics/hardware/xy_plotter_pcb.pdf)
 
-97 × 80 mm, iki katmanlı kart. Motor ve limit kabloları JST-XH konnektörlere girer,
-modüller ve PIC sökülebilir. KiCad 9 dosyaları ve Gerber
+97 × 80 mm, iki katmanlı kart. Motor, limit, servo ve USB-TTL bağlantıları normal jumper
+kabloya uyan 2,54 mm pin header; her pinin adı kartın üstünde yazılı. Modüller ve PIC
+sökülebilir. KiCad 9 dosyaları ve Gerber
 [`electronics/hardware/`](electronics/hardware) klasöründe,
 [ayrıntılar](electronics/README.md#pcb).
 

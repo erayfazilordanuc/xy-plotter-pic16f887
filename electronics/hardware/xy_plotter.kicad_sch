@@ -6,11 +6,11 @@
 	(paper "A3")
 	(title_block
 		(title "XY Plotter - Elektronik Şeması")
-		(date "2026-12-18")
-		(rev "0.3")
+		(date "2026-12-21")
+		(rev "0.4")
 		(company "YTÜ Mekatronik - MKT3811")
 		(comment 1 "PIC16F887, 2x A4988 + NEMA17, SG90, USB-TTL")
-		(comment 2 "Durum: Rev 0.3 - PCB için güncellendi")
+		(comment 2 "Durum: Rev 0.4 - konnektörler 2,54 mm pin header")
 	)
 	(lib_symbols
 		(symbol "Connector:Barrel_Jack"
@@ -5375,6 +5375,17 @@
 		)
 		(uuid "ef7e964c-5742-46b9-8fdb-0b8a67d48128")
 	)
+	(text "- Rev 0.4 (21.12.2026): M1/M2/J6/J7 JST-XH yerine 2,54 mm pin header (jumper uyumlu); kartta pin ve parça etiketleri"
+		(exclude_from_sim no)
+		(at 20.32 224.79 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "4b1f0e2a-6c3d-4e8f-9a1b-2c3d4e5f6a70")
+	)
 	(junction
 		(at 176.53 153.67)
 		(diameter 0)
@@ -7518,7 +7529,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "NEMA17 Y (JST-XH 4p)"
+		(property "Value" "NEMA17 Y (4p 2.54)"
 			(at 387.35 130.81 0)
 			(effects
 				(font
@@ -7527,7 +7538,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical"
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
 			(at 381.254 129.794 0)
 			(effects
 				(font
@@ -7661,7 +7672,7 @@
 				)
 			)
 		)
-		(property "Value" "Limit X (JST-XH 2p)"
+		(property "Value" "Limit X (2p 2.54)"
 			(at 172.72 228.6 0)
 			(effects
 				(font
@@ -7669,7 +7680,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical"
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
 			(at 172.72 223.52 0)
 			(effects
 				(font
@@ -8258,7 +8269,7 @@
 				)
 			)
 		)
-		(property "Value" "Limit Y (JST-XH 2p)"
+		(property "Value" "Limit Y (2p 2.54)"
 			(at 172.72 243.84 0)
 			(effects
 				(font
@@ -8266,7 +8277,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical"
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
 			(at 172.72 238.76 0)
 			(effects
 				(font
@@ -8503,7 +8514,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "NEMA17 X (JST-XH 4p)"
+		(property "Value" "NEMA17 X (4p 2.54)"
 			(at 387.35 59.69 0)
 			(effects
 				(font
@@ -8512,7 +8523,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical"
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
 			(at 381.254 58.674 0)
 			(effects
 				(font
