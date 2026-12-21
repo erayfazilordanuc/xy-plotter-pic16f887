@@ -76,6 +76,17 @@ def parse_drawing(body: bytes, width: float, height: float) -> tuple[str, Paths]
     return name, paths
 
 
+def estimate_paths(paths: Paths, cfg) -> dict:
+    """Yollar Çizim sayfasından gönderilseydi ne kadar sürerdi: aynı G-code
+    üretimi ve aynı süre hesabı (Qt'siz, sunucu thread'inde çalışabilir)."""
+    from ..gcode.drawing import Group, generate
+    from ..gcode.program import load_program
+    g = generate([Group(tuple(tuple(p) for p in paths))], cfg, tolerance=cfg.draw.tolerance_mm)
+    program = load_program(g.text, cfg)
+    return {"seconds": round(program.total_time, 1), "lines": len(program.lines),
+            "paths": g.paths}
+
+
 def lan_address() -> str:
     """Bu bilgisayarın yerel ağdaki IP'si. UDP connect paket göndermez, sadece
     hangi arayüzden çıkılacağını seçtirir."""
@@ -105,10 +116,15 @@ class RemoteServer(QObject):
     error = Signal(str)
 
     def __init__(self, area: tuple[float, float],
-                 status: Optional[Callable[[], dict]] = None, parent=None) -> None:
+                 status: Optional[Callable[[], dict]] = None,
+                 machine: Optional[dict] = None,
+                 estimate: Optional[Callable[[Paths], dict]] = None, parent=None) -> None:
         super().__init__(parent)
         self.area = area
         self.status = status or (lambda: {})
+        self.machine = machine or {}          # telefonun yerel süre tahmini için hızlar
+        # Yolların kesin süresi. Sunucu thread'inde çağrılır: Qt'ye dokunmamalı.
+        self.estimate = estimate
         self.token = secrets.token_urlsafe(9)
         self._httpd: Optional[ThreadingHTTPServer] = None
         self._thread: Optional[threading.Thread] = None
@@ -203,12 +219,15 @@ def _make_handler(server: RemoteServer):
                 self._send(200, page_html(), "text/html; charset=utf-8")
             elif route == "/api/info":
                 w, h = server.area
-                self._json(200, {"area": {"w": w, "h": h}, **server.status()})
+                self._json(200, {"area": {"w": w, "h": h}, "machine": server.machine,
+                                 **server.status()})
             else:
                 self._send(404, b"", "text/plain")
 
         def do_POST(self) -> None:  # noqa: N802 (http.server adı)
-            if self.path.split("?", 1)[0] != "/api/drawing":
+            route = self.path.split("?", 1)[0]
+            if route not in ("/api/drawing", "/api/estimate") or (
+                    route == "/api/estimate" and server.estimate is None):
                 self._send(404, b"", "text/plain")
                 return
             if not self._authorized():
@@ -228,6 +247,12 @@ def _make_handler(server: RemoteServer):
             except DrawingError as e:
                 self._json(400, {"error": str(e)})
                 return
+            if route == "/api/estimate":
+                try:
+                    self._json(200, server.estimate(paths))
+                except Exception as e:                      # noqa: BLE001 (telefona bildir)
+                    self._json(500, {"error": f"Süre hesaplanamadı: {e}"})
+                return
             server.drawing_received.emit(name, paths)
             self._json(200, {"ok": True, "paths": len(paths),
                              "points": sum(len(p) for p in paths)})
@@ -235,5 +260,5 @@ def _make_handler(server: RemoteServer):
     return Handler
 
 
-__all__ = ["DEFAULT_PORT", "DrawingError", "RemoteServer", "lan_address", "page_html",
+__all__ = ["DEFAULT_PORT", "DrawingError", "RemoteServer", "estimate_paths", "lan_address", "page_html",
            "parse_drawing"]

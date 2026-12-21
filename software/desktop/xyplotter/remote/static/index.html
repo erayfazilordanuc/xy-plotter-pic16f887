@@ -50,6 +50,9 @@ background:#111827;color:#fff;padding:10px 14px;border-radius:9px;font-size:14px
 #toast.show{opacity:1}
 .hide{display:none!important}
 .hint{font-size:13px;color:var(--mu);margin:8px 0 0}
+.lbl{margin:14px 0 6px;font-size:14px}
+details summary{margin-top:14px;font-weight:600;color:var(--acc);cursor:pointer}
+.hint:empty{display:none}
 </style>
 </head>
 <body>
@@ -74,19 +77,35 @@ background:#111827;color:#fff;padding:10px 14px;border-radius:9px;font-size:14px
     </div>
 
     <div class="card" id="opts">
-      <h3>ÇİZGİYE ÇEVİRME</h3>
-      <div class="seg" id="mode">
-        <button data-m="line">Çizgi</button>
-        <button data-m="both" class="on">Çizgi + gölge</button>
-        <button data-m="hatch">Gölge</button>
+      <h3>ÇİZİM BİÇİMİ</h3>
+      <div class="seg" id="preset">
+        <button data-p="simple">Sade</button>
+        <button data-p="balanced" class="on">Dengeli</button>
+        <button data-p="detailed">Ayrıntılı</button>
       </div>
-      <label class="sl">Eşik <span id="v-thr"></span><input type="range" id="thr" min="20" max="235" value="128"></label>
-      <label class="chk"><input type="checkbox" id="auto" checked> Eşiği otomatik seç</label>
-      <label class="sl">Ayrıntı <span id="v-det"></span><input type="range" id="det" min="120" max="520" step="20" value="300"></label>
-      <label class="sl" id="l-gap">Gölge aralığı <span id="v-gap"></span><input type="range" id="gap" min="0.8" max="4" step="0.1" value="1.6"></label>
-      <label class="sl" id="l-dark">Gölge koyuluğu <span id="v-dark"></span><input type="range" id="dark" min="0.5" max="1.6" step="0.05" value="1"></label>
-      <label class="sl">Kırıntı temizle <span id="v-min"></span><input type="range" id="min" min="0" max="40" value="8"></label>
-      <label class="chk"><input type="checkbox" id="inv"> Negatif (koyu zemin, açık çizgi)</label>
+      <div class="lbl">Süre sınırı</div>
+      <div class="seg" id="limit">
+        <button data-l="5">5 dk</button>
+        <button data-l="10" class="on">10 dk</button>
+        <button data-l="20">20 dk</button>
+        <button data-l="0">Sınırsız</button>
+      </div>
+      <p class="hint" id="limit-note"></p>
+      <details>
+        <summary>İnce ayar</summary>
+        <div class="seg" id="mode" style="margin-top:10px">
+          <button data-m="line">Çizgi</button>
+          <button data-m="both" class="on">Çizgi + gölge</button>
+          <button data-m="hatch">Gölge</button>
+        </div>
+        <label class="sl">Eşik <span id="v-thr"></span><input type="range" id="thr" min="20" max="235" value="128"></label>
+        <label class="chk"><input type="checkbox" id="auto" checked> Eşiği otomatik seç</label>
+        <label class="sl">Ayrıntı <span id="v-det"></span><input type="range" id="det" min="120" max="520" step="20" value="300"></label>
+        <label class="sl" id="l-gap">Gölge aralığı <span id="v-gap"></span><input type="range" id="gap" min="0.8" max="6" step="0.1" value="2.2"></label>
+        <label class="sl" id="l-dark">Gölge koyuluğu <span id="v-dark"></span><input type="range" id="dark" min="0.5" max="1.6" step="0.05" value="1"></label>
+        <label class="sl">Kırıntı temizle <span id="v-min"></span><input type="range" id="min" min="0" max="40" value="10"></label>
+        <label class="chk"><input type="checkbox" id="inv"> Negatif (koyu zemin, açık çizgi)</label>
+      </details>
     </div>
   </section>
 
@@ -107,6 +126,7 @@ background:#111827;color:#fff;padding:10px 14px;border-radius:9px;font-size:14px
     <canvas id="prev"></canvas>
     <label class="sl" id="l-size">Boyut (uzun kenar) <span id="v-size"></span><input type="range" id="size" min="30" max="340" step="5" value="180"></label>
     <div class="info" id="info">Bir resim seçin.</div>
+    <div class="info" id="exact"></div>
   </div>
 </main>
 
@@ -121,6 +141,10 @@ background:#111827;color:#fff;padding:10px 14px;border-radius:9px;font-size:14px
 const $ = id => document.getElementById(id);
 const KEY = new URLSearchParams(location.search).get("k") || "";
 let AREA = {w: 420, h: 360};
+let MACH = {feed: 1500, feed_max: 3000, accel: 500, v0: 5, servo: 0.25};   // /api/info ile gelir
+let limitMin = 10;           // süre sınırı (dk), 0 = sınırsız
+let exactSeq = 0, exactTimer = 0;
+const grayCache = new Map();
 let tab = "photo", mode = "both";
 let bitmap = null;            // seçilen resim
 let photoPaths = [];          // mm
@@ -166,6 +190,7 @@ async function poll() {
   try {
     const i = await api("/api/info");
     AREA = i.area;
+    if (i.machine) MACH = Object.assign(MACH, i.machine);
     if (!i.connected) { s.className = "pill wa"; s.textContent = "makine bağlı değil"; }
     else if (i.state === "hazır") { s.className = "pill ok"; s.textContent = "makine hazır"; }
     else { s.className = i.state === "hata" ? "pill er" : "pill wa"; s.textContent = "makine: " + i.state; }
@@ -183,13 +208,33 @@ $("tabs").onclick = e => {
   if (tab === "draw") sizePad();
   updateSend();
 };
+const PRESETS = {
+  simple:   {mode: "line", det: 220, gap: 3.2, dark: 0.9, min: 18},
+  balanced: {mode: "both", det: 300, gap: 2.2, dark: 1.0, min: 10},
+  detailed: {mode: "both", det: 440, gap: 1.4, dark: 1.1, min: 4},
+};
+function setMode(m) {
+  mode = m;
+  for (const x of $("mode").children) x.classList.toggle("on", x.dataset.m === m);
+  $("l-gap").classList.toggle("hide", m === "line");
+  $("l-dark").classList.toggle("hide", m === "line");
+}
+function markPreset(name) { for (const x of $("preset").children) x.classList.toggle("on", x.dataset.p === name); }
+$("preset").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const p = PRESETS[b.dataset.p];
+  setMode(p.mode); $("det").value = p.det; $("gap").value = p.gap; $("dark").value = p.dark; $("min").value = p.min;
+  markPreset(b.dataset.p); schedule(0);
+};
+$("limit").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  limitMin = +b.dataset.l;
+  for (const x of $("limit").children) x.classList.toggle("on", x === b);
+  schedule(0);
+};
 $("mode").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
-  mode = b.dataset.m;
-  for (const x of $("mode").children) x.classList.toggle("on", x === b);
-  $("l-gap").classList.toggle("hide", mode === "line");
-  $("l-dark").classList.toggle("hide", mode === "line");
-  schedule();
+  setMode(b.dataset.m); markPreset(""); schedule();
 };
 
 // ---------------------------------------------------------------- resim seçme
@@ -203,6 +248,7 @@ for (const id of ["f-gal", "f-cam"]) $(id).onchange = async e => {
       ? createImageBitmap(f, {imageOrientation: "from-image"})
       : new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(f); }));
   } catch (err) { toast("Resim açılamadı"); return; }
+  grayCache.clear();
   $("thumb-img").src = URL.createObjectURL(f);
   $("thumb-txt").textContent = `${bitmap.width} × ${bitmap.height} px`;
   $("thumb").classList.remove("hide"); $("photo-hint").classList.add("hide");
@@ -298,7 +344,7 @@ function contours(g, W, H, T) {
   return out;
 }
 // Tarama: koyu yerleri paralel çizgilerle doldur, koyuldukça yeni açı ekle
-function hatch(g, W, H, gapPx, dark) {
+function hatch(g, W, H, gapPx, dark, minRun) {
   const layers = [[45, 175], [-45, 115], [0, 60]];
   const out = [];
   for (const [deg, thr0] of layers) {
@@ -307,7 +353,8 @@ function hatch(g, W, H, gapPx, dark) {
     const cs = [[0,0],[W,0],[0,H],[W,H]];
     const n0 = Math.min(...cs.map(c => proj(...c, nx, ny))), n1 = Math.max(...cs.map(c => proj(...c, nx, ny)));
     const t0 = Math.min(...cs.map(c => proj(...c, dx, dy))), t1 = Math.max(...cs.map(c => proj(...c, dx, dy)));
-    let li = 0;
+    const darkAt = (x, y) => { const ix = x | 0, iy = y | 0; return ix >= 0 && iy >= 0 && ix < W && iy < H && g[iy * W + ix] < thr * 1.15; };
+    let li = 0, prev = [];
     for (let o = n0 + gapPx / 2; o < n1; o += gapPx, li++) {
       const runs = []; let run = null;
       for (let t = t0; t <= t1; t += 0.5) {
@@ -317,29 +364,80 @@ function hatch(g, W, H, gapPx, dark) {
         else if (run) { runs.push(run); run = null; }
       }
       if (run) runs.push(run);
-      const keep = runs.filter(r => Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]) >= 1.5);
+      const keep = runs.filter(r => Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]) >= minRun);
       if (li % 2) { keep.reverse(); keep.forEach(r => r.reverse()); }    // zikzak sıra
-      out.push(...keep);
+      // Önceki satırda yakında biten bir çizgi varsa ve aradaki geçiş koyu yerden
+      // geçiyorsa kalemi kaldırmadan ona bağla: kalem inip kalkması en pahalı iş.
+      const cur = [];
+      for (const r of keep) {
+        let best = null, bd = gapPx * 2.2;
+        for (const c of prev) {
+          if (c.used) continue;
+          const e = c.pts[c.pts.length - 1], d = Math.hypot(e[0] - r[0][0], e[1] - r[0][1]);
+          if (d < bd && darkAt((e[0] + r[0][0]) / 2, (e[1] + r[0][1]) / 2)) { bd = d; best = c; }
+        }
+        if (best) { best.used = true; best.pts.push(r[0], r[1]); cur.push(best); }
+        else { const c = {pts: [r[0], r[1]]}; out.push(c.pts); cur.push(c); }
+      }
+      for (const c of cur) c.used = false;
+      prev = cur;
     }
   }
   return out;
 }
 
+function grayFor(det) {
+  const key = det + ($("inv").checked ? "i" : "");
+  if (!grayCache.has(key)) { if (grayCache.size > 8) grayCache.clear(); grayCache.set(key, grayImage(det)); }
+  return grayCache.get(key);
+}
+function params() {
+  return {mode, det: +$("det").value, gap: +$("gap").value, dark: +$("dark").value, min: +$("min").value,
+          size: +$("size").value, thr: $("auto").checked ? null : +$("thr").value};
+}
+function build(p) {          // parametrelerden mm cinsinden yollar
+  const {g, W, H} = grayFor(p.det);
+  const T = p.thr == null ? otsu(g) : p.thr, mm = p.size / Math.max(W, H);
+  const paths = [];
+  if (p.mode !== "hatch")
+    for (const c of contours(g, W, H, T)) {
+      if (pathLen(c) < Math.max(p.min, 2)) continue;
+      paths.push(rdp(c, Math.min(Math.max(0.15 / mm, 0.25), 0.6)));
+    }
+  if (p.mode !== "line") paths.push(...hatch(g, W, H, p.gap / mm, p.dark, Math.max(1.5, p.min * 0.3)));
+  const ox = (AREA.w - W * mm) / 2, oy = (AREA.h - H * mm) / 2;
+  return {T, paths: paths.map(q => q.map(([x, y]) => [+(ox + x * mm).toFixed(2), +(oy + (H - y) * mm).toFixed(2)]))};
+}
+function simpler(p, k) {     // k. sadeleştirme adımı: aralık büyür, kırıntı ve ayrıntı azalır
+  return Object.assign({}, p, {gap: Math.min(p.gap * 1.2 ** k, 5), min: p.min + 3 * k,
+    det: Math.max(140, Math.round(p.det * 0.94 ** k / 20) * 20), dark: Math.max(0.6, p.dark - 0.03 * k)});
+}
+let lastEst = 0;
 function processPhoto() {
   if (!bitmap) return;
-  const det = +$("det").value, size = +$("size").value;
-  const {g, W, H} = grayImage(det);
-  if ($("auto").checked) $("thr").value = otsu(g);
-  const T = +$("thr").value, mm = size / Math.max(W, H), minPx = +$("min").value;
-  let paths = [];
-  if (mode !== "hatch")
-    for (const c of contours(g, W, H, T)) {
-      if (pathLen(c) < Math.max(minPx, 2)) continue;
-      paths.push(rdp(c, 0.15 / mm > 0.6 ? 0.6 : Math.max(0.15 / mm, 0.25)));
+  const p = params(), lim = limitMin * 60;
+  let r = build(p), est = estimate(r.paths), note = "";
+  if (lim && est > lim) {
+    let found = null, last = null;
+    for (const m of p.mode === "line" ? ["line"] : [p.mode, "line"]) {
+      const base = Object.assign({}, p, {mode: m});
+      let lo = m === p.mode ? 1 : 0, hi = 12;
+      while (lo <= hi) {               // en az sadeleştirmeyle sınıra inen adım
+        const mid = (lo + hi) >> 1, pp = simpler(base, mid), rr = build(pp), e = estimate(rr.paths);
+        last = {rr, e, pp, k: mid};
+        if (e <= lim) { found = last; hi = mid - 1; } else lo = mid + 1;
+      }
+      if (found) break;
     }
-  if (mode !== "line") paths.push(...hatch(g, W, H, +$("gap").value / mm, +$("dark").value));
-  const ox = (AREA.w - W * mm) / 2, oy = (AREA.h - H * mm) / 2;
-  photoPaths = paths.map(p => p.map(([x, y]) => [+(ox + x * mm).toFixed(2), +(oy + (H - y) * mm).toFixed(2)]));
+    const use = found || last;
+    r = use.rr; est = use.e;
+    note = found
+      ? `${limitMin} dk sınırı için sadeleştirildi` + (use.pp.mode !== p.mode ? ": sadece çizgi" : `: gölge aralığı ${use.pp.gap.toFixed(1)} mm`)
+      : `En sade hali bile ~${Math.round(est / 60)} dk: boyutu küçültün ya da sınırı artırın.`;
+  }
+  if (p.thr == null) $("thr").value = r.T;
+  $("limit-note").textContent = note;
+  photoPaths = r.paths; lastEst = est;
   labels();
   drawPreview();
 }
@@ -359,15 +457,77 @@ function labels() {
   $("size").max = Math.floor(Math.min(AREA.w, AREA.h) * 0.95 / 5) * 5;
   $("v-size").textContent = $("size").value + " mm";
 }
-for (const id of ["det", "gap", "dark", "min", "size", "inv"]) $(id).addEventListener("input", () => schedule());
+for (const id of ["det", "gap", "dark", "min", "inv"]) $(id).addEventListener("input", () => { markPreset(""); schedule(); });
+$("size").addEventListener("input", () => schedule());
 $("thr").addEventListener("input", () => { $("auto").checked = false; schedule(); });
 $("auto").addEventListener("change", () => schedule());
+
+// ---------------------------------------------------------------- süre
+function moveT(d, v) {       // ivmeyle kalkış ve duruş (motion.c'deki gibi)
+  const a = MACH.accel, v0 = Math.min(MACH.v0, v), da = (v * v - v0 * v0) / (2 * a);
+  return d >= 2 * da ? 2 * (v - v0) / a + (d - 2 * da) / v : 2 * (Math.sqrt(v0 * v0 + a * d) - v0) / a;
+}
+function travels(paths) {    // masaüstündeki sıralama gibi: hep en yakın uca geç (ızgarayla)
+  const n = paths.length, out = []; if (!n) return out;
+  const E = e => { const p = paths[e >> 1]; return e & 1 ? p[p.length - 1] : p[0]; };
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let e = 0; e < 2 * n; e++) { const q = E(e); x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
+  const cell = Math.max(Math.max(x1 - x0, y1 - y0) / Math.sqrt(n / 2), 1e-3);
+  const GX = Math.floor((x1 - x0) / cell) + 1, GY = Math.floor((y1 - y0) / cell) + 1;
+  const grid = Array.from({length: GX * GY}, () => []);
+  for (let e = 0; e < 2 * n; e++) { const q = E(e); grid[Math.floor((q[1] - y0) / cell) * GX + Math.floor((q[0] - x0) / cell)].push(e); }
+  const done = new Uint8Array(n); let x = 0, y = 0;
+  for (let s = 0; s < n; s++) {
+    const cx = Math.floor((x - x0) / cell), cy = Math.floor((y - y0) / cell);
+    const rmax = Math.max(cx, GX - 1 - cx, cy, GY - 1 - cy, 0);
+    let bd = Infinity, be = -1;
+    for (let r = 0; r <= rmax; r++) {
+      for (let gy = cy - r; gy <= cy + r; gy++) {
+        if (gy < 0 || gy >= GY) continue;
+        const step = gy === cy - r || gy === cy + r ? 1 : 2 * r;
+        for (let gx = cx - r; gx <= cx + r; gx += step) {
+          if (gx < 0 || gx >= GX) continue;
+          const b = grid[gy * GX + gx]; let w = 0;
+          for (const e of b) {
+            if (done[e >> 1]) continue;
+            b[w++] = e; const q = E(e), d = Math.hypot(q[0] - x, q[1] - y);
+            if (d < bd) { bd = d; be = e; }
+          }
+          b.length = w;
+        }
+      }
+      if (be >= 0 && bd < r * cell) break;
+    }
+    out.push(bd); done[be >> 1] = 1;
+    const q = E(be ^ 1); x = q[0]; y = q[1];
+  }
+  out.push(Math.hypot(x, y));        // sonda G0 X0 Y0
+  return out;
+}
+function estimate(paths) {   // saniye: çizme + boşta gitme + kalem inip kalkma
+  const vd = MACH.feed / 60, vt = MACH.feed_max / 60;
+  let t = 0;
+  for (const p of paths) for (let i = 1; i < p.length; i++) t += moveT(Math.hypot(p[i][0] - p[i-1][0], p[i][1] - p[i-1][1]), vd);
+  const tr = travels(paths);
+  tr.forEach((d, i) => { if (i === tr.length - 1 || d > 0.05) t += moveT(d, vt) + (i < tr.length - 1 ? 2 * MACH.servo : 0); });
+  return t;
+}
+function exact(paths) {      // bilgisayarın kesin hesabı (Çizim sayfasıyla aynı)
+  const seq = ++exactSeq; clearTimeout(exactTimer);
+  if (!paths.length) return;
+  exactTimer = setTimeout(async () => {
+    try {
+      const r = await api("/api/estimate", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({paths})});
+      if (seq === exactSeq) $("exact").textContent = `Bilgisayarın hesabı: ${fmtMin(r.seconds / 60)} (${r.lines} satır)`;
+    } catch (e) { if (seq === exactSeq) $("exact").textContent = ""; }
+  }, 500);
+}
 
 // ---------------------------------------------------------------- önizleme
 function stats(paths) {
   let len = 0, pts = 0; for (const p of paths) { len += pathLen(p); pts += p.length; }
-  const min = (len / 25 + paths.length * 1.4) / 60;      // ~1500 mm/dk + kalem inip kalkma, ivme
-  return {len, pts, min};
+  return {len, pts};
 }
 function fmtMin(m) { return m < 1 ? "1 dk'dan az" : m < 90 ? `~${Math.round(m)} dk` : `~${(m / 60).toFixed(1)} sa`; }
 function fitCanvas(c) {
@@ -389,9 +549,11 @@ function drawPreview() {
   drawPaths(c, photoPaths, k, ink());
   const s = stats(photoPaths);
   $("info").textContent = photoPaths.length
-    ? `${photoPaths.length} yol · ${s.pts} nokta · ${(s.len / 1000).toFixed(1)} m çizgi · ${fmtMin(s.min)}`
+    ? `${photoPaths.length} yol · ${(s.len / 1000).toFixed(1)} m çizgi · tahmini ${fmtMin(lastEst / 60)}`
       + (photoPaths.length > 15000 ? " · çok fazla: ayrıntıyı azaltın" : "")
     : "Çizilecek bir şey çıkmadı: eşiği değiştirin.";
+  $("exact").textContent = "";
+  exact(photoPaths);
   updateSend();
 }
 

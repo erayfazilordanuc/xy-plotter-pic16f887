@@ -16,7 +16,7 @@ from xyplotter.config import MachineConfig  # noqa: E402
 from xyplotter.gcode import drawing  # noqa: E402
 from xyplotter.gcode.drawing import Group, Path, generate, keep_inside  # noqa: E402
 from xyplotter.gcode.program import load_program  # noqa: E402
-from xyplotter.remote import DrawingError, RemoteServer, parse_drawing  # noqa: E402
+from xyplotter.remote import DrawingError, RemoteServer, estimate_paths, parse_drawing  # noqa: E402
 
 CFG = MachineConfig()
 W, H = CFG.area.width_mm, CFG.area.height_mm
@@ -63,7 +63,8 @@ def test_parse_name_default_and_limit():
 # ------------------------------------------------------------------ sunucu
 @pytest.fixture
 def server(qapp):
-    s = RemoteServer((W, H), status=lambda: {"connected": True, "state": "hazır", "busy": False})
+    s = RemoteServer((W, H), status=lambda: {"connected": True, "state": "hazır", "busy": False},
+                     machine={"feed": 1500.0}, estimate=lambda paths: estimate_paths(paths, CFG))
     assert s.start(port=0, bind="127.0.0.1")
     yield s
     s.stop()
@@ -88,8 +89,8 @@ def test_server_requires_key(server):
     assert code == 200 and b"XY Plotter" in page
     code, info = request(base + "/api/info", key=server.token)
     assert code == 200
-    assert json.loads(info) == {"area": {"w": W, "h": H}, "connected": True, "state": "hazır",
-                                "busy": False}
+    assert json.loads(info) == {"area": {"w": W, "h": H}, "machine": {"feed": 1500.0},
+                                "connected": True, "state": "hazır", "busy": False}
     assert request(base + "/api/drawing", body({"paths": [[[0, 0], [1, 1]]]}), "yanlis")[0] == 403
 
 
@@ -106,6 +107,29 @@ def test_server_delivers_drawing(server, qapp):
     assert got == [("ev", [[(10.0, 10.0), (20.0, 30.0), (40.0, 10.0)]])]
     code, reply = request(url, b"{}", server.token)
     assert code == 400 and "paths" in json.loads(reply)["error"]
+
+
+def test_estimate_matches_draw_page(server):
+    paths = [[[10, 10], [110, 10]], [[10, 20], [110, 20]]]
+    code, reply = request(f"http://127.0.0.1:{server.port}/api/estimate", body({"paths": paths}),
+                          server.token)
+    r = json.loads(reply)
+    assert code == 200 and r["paths"] == 2
+    group = Group((((10.0, 10.0), (110.0, 10.0)), ((10.0, 20.0), (110.0, 20.0))))
+    expected = load_program(generate([group], CFG).text, CFG)
+    assert r["seconds"] == pytest.approx(expected.total_time, abs=0.1)
+    assert request(f"http://127.0.0.1:{server.port}/api/estimate", body({"paths": paths}),
+                   "yanlis")[0] == 403
+
+
+def test_estimate_off_without_callback(qapp):
+    s = RemoteServer((W, H))
+    assert s.start(port=0, bind="127.0.0.1")
+    try:
+        assert request(f"http://127.0.0.1:{s.port}/api/estimate",
+                       body({"paths": [[[0, 0], [1, 1]]]}), s.token)[0] == 404
+    finally:
+        s.stop()
 
 
 def test_new_token_invalidates_old(server):

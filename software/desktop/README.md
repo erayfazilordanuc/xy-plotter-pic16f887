@@ -292,8 +292,12 @@ gönderebilir. Telefona uygulama kurmak gerekmez.
      - **Gölge:** koyuluğa göre 1–3 yönde tarama çizgileri
      - ya da ikisi birlikte
 
-     Eşik, ayrıntı, tarama aralığı ve boyut ayarlanır. Önizleme yol sayısını ve
-     yaklaşık süreyi gösterir.
+     **Sade / Dengeli / Ayrıntılı** hazır ayarlardan birini, sonra bir **süre sınırı**
+     (5, 10, 20 dk ya da sınırsız) seçin. Çizim sınırı aşarsa sayfa onu kendiliğinden
+     sadeleştirir: önce tarama aralığını açar, yetmezse sadece çizgiye geçer. Eşik,
+     ayrıntı ve aralık **İnce ayar** altında elle de ayarlanabilir. Önizleme, telefonun
+     tahminini ve bilgisayarın Çizim sayfasıyla aynı yoldan yaptığı kesin hesabı
+     gösterir.
    - **Elle çiz:** parmakla kağıda çizin. Kağıt, çalışma alanıyla aynı orandadır.
 3. **Masaüstüne gönder.** Çizim uygulamanın **Çizim** sayfasına tek parça olarak eklenir.
    Orada taşınıp büyütülebilir. **Gönderime hazırla** ile her zamanki gibi makineye gider.
@@ -305,9 +309,11 @@ Güvenlik:
 - Sunucu yalnızca pencere ilk açıldığında başlar ve uygulama kapanınca durur.
 
 Görüntü işleme telefonun tarayıcısında yapılır, bilgisayara sadece mm cinsinden yollar
-gelir. Bu yüzden masaüstüne OpenCV gibi büyük bir kütüphane eklenmedi. Gölgeli fotoğraflar
-binlerce kısa yol üretir ve her yolda kalem iner kalkar. Süre uzunsa **Çizgi** biçimini
-seçin ya da tarama aralığını büyütün.
+gelir. Bu yüzden masaüstüne OpenCV gibi büyük bir kütüphane eklenmedi. Sürenin büyük
+kısmı kalemin inip kalkmasıdır (her seferinde 2 × 0,25 s). Bu yüzden tarama çizgileri
+satırdan satıra, koyu bölgenin içinde kalarak kalem kaldırılmadan zikzakla bağlanır.
+Telefonun tahmini, firmware'in ivmeli hareketini ve masaüstündeki yol sırasını taklit
+eder. Denemelerde kesin hesaptan en çok %2 saptı.
 
 ### Uygulamanın uyguladığı protokol kuralları
 

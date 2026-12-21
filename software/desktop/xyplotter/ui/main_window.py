@@ -27,7 +27,7 @@ from .. import PROTOCOL_URL
 from ..config import MachineConfig
 from ..controller import LOG_SYSTEM, LOG_WARN, PlotterController
 from ..gcode.drawing import Group, keep_inside
-from ..remote import RemoteServer
+from ..remote import RemoteServer, estimate_paths
 from .about import AboutDialog
 from .control_panel import ControlPanel
 from .draw_panel import DrawPanel
@@ -170,8 +170,13 @@ class MainWindow(QMainWindow):
         # Telefondan gönderme: sunucu ilk kez pencere açılınca başlar. Durum
         # sunucu thread'inden okunduğu için hazır bir sözlükte tutulur.
         self._remote_state = {"connected": False, "busy": False, "state": ""}
-        self.remote = RemoteServer((cfg.area.width_mm, cfg.area.height_mm),
-                                   status=lambda: dict(self._remote_state), parent=self)
+        m = cfg.motion
+        self.remote = RemoteServer(
+            (cfg.area.width_mm, cfg.area.height_mm),
+            status=lambda: dict(self._remote_state),
+            machine={"feed": m.feed_default, "feed_max": m.feed_max, "accel": m.accel_mm_s2,
+                     "v0": m.start_speed_mm_s, "servo": cfg.pen.servo_wait_s},
+            estimate=lambda paths: estimate_paths(paths, cfg), parent=self)
         self.remote.drawing_received.connect(self._remote_drawing)
         self.remote.error.connect(lambda msg: self.terminal.append(LOG_WARN, msg))
         self._remote_dialog = None
