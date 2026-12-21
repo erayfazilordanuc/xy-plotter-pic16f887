@@ -62,6 +62,25 @@ varsayılan değerlerle yazılır. Varsayılanlar firmware B12 ile aynıdır:
 Dosyayı **Ayarlar → Makine ayar dosyasını aç** ile düzenleyebilirsiniz. Farklı
 bir dosya kullanmak için: `python -m xyplotter --config yol\machine.toml`.
 
+### Makine ayarları: alan ve kalem
+
+**Ayarlar → Makine ayarları** penceresinden üç değer girilir. Kaydedince dosyaya yazılır
+ve uygulamada hemen geçerli olur: çizim sayfası, 3B görünüm, açık dosyanın kontrolü,
+telefon sayfası.
+
+- **X uzunluğu**, **Y uzunluğu:** makine kurulunca kalemin gerçekten gidebildiği mesafeyi
+  ölçüp yazın.
+- **Kalem kalınlığı:** firmware bu değeri bilmez. Uygulama onu önizlemelerde çizgi
+  kalınlığı olarak, telefon sayfası da tarama aralığının alt sınırı olarak kullanır.
+
+Firmware'in kendi sınırı ayrıdır: `config.h`'deki `X_MAX_MM` = 420, `Y_MAX_MM` = 360.
+- **Alan bundan küçükse** firmware'e dokunmak gerekmez. Uygulama hiçbir komutu ayarlardaki
+  alanın dışına göndermez: dosya kontrolü, jog ve çizim hep bu alana göre yapılır.
+  Terminalden elle yazılan komutları ise yalnızca firmware'in sınırı durdurur.
+- **Alan bundan büyükse** kart o hedeflerde ERR 4 verir. `X_MAX_MM`/`Y_MAX_MM`'yi ve
+  `ARC_X_HALF`/`ARC_Y_HALF` satırlarını değiştirip firmware'i yeniden derlemek gerekir.
+  Eksen 450 mm'yi geçerse `HOME_MAX_MM` de büyütülmeli. Pencere bu durumda uyarır.
+
 ## Kullanım (aşama 1)
 
 Ekran üç bölümden oluşuyor: üstte bağlantı çubuğu, solda kontrol paneli,

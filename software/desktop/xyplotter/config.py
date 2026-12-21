@@ -18,6 +18,10 @@ from pathlib import Path
 from typing import Any
 
 
+PEN_WIDTH_RANGE = (0.05, 5.0)         # mm
+AREA_RANGE = (50.0, 2000.0)           # mm, ayarlar penceresinin izin verdiği
+
+
 @dataclass
 class SerialConfig:
     baud: int = 9600                  # config.h: #use rs232(baud=9600)
@@ -53,6 +57,9 @@ class MotionConfig:
 @dataclass
 class PenConfig:
     servo_wait_s: float = 0.25        # config.h: SERVO_WAIT_MS
+    #: Kalem ucunun çizdiği çizginin kalınlığı. Firmware bilmez; önizlemelerde
+    #: çizgi kalınlığı ve telefonda tarama aralığının alt sınırı olarak kullanılır.
+    width_mm: float = 0.4
 
 
 @dataclass
@@ -112,6 +119,9 @@ class MachineConfig:
             problems.append("arc_mode 'g2g3' ya da 'segments' olmalı")
         if self.serial.baud <= 0:
             problems.append("baud pozitif olmalı")
+        if not (PEN_WIDTH_RANGE[0] <= self.pen.width_mm <= PEN_WIDTH_RANGE[1]):
+            problems.append(f"Kalem kalınlığı {PEN_WIDTH_RANGE[0]:g}–{PEN_WIDTH_RANGE[1]:g} mm "
+                            "arasında olmalı")
         return problems
 
 

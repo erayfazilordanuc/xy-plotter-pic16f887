@@ -1,0 +1,102 @@
+"""
+ui/machine_dialog.py - "Makine ayarları": çalışma alanı (X, Y) ve kalem kalınlığı.
+
+Değerler machine.toml'a yazılır ve uygulamada hemen geçerli olur. Firmware'in
+kendi sınırı (config.h: X_MAX_MM, Y_MAX_MM) ayrıdır: uygulamadaki alan ondan
+küçükse firmware'e dokunmak gerekmez; büyükse kart o hedeflerde ERR 4 verir.
+"""
+from __future__ import annotations
+
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLabel,
+                               QVBoxLayout)
+
+from ..config import AREA_RANGE, PEN_WIDTH_RANGE, MachineConfig
+from ..protocol import FIRMWARE_AREA_MM, FIRMWARE_HOME_MAX_MM
+from .theme import set_role
+
+
+def firmware_notes(width: float, height: float) -> list[str]:
+    """Alanın firmware ile uyumu için uyarılar (boş = firmware'e dokunmak gerekmez)."""
+    fx, fy = FIRMWARE_AREA_MM
+    out = []
+    if width > fx or height > fy:
+        out.append(f"Firmware {fx:g} × {fy:g} mm ile derlendi. Bu alanın dışındaki hedeflerde "
+                   "kart ERR 4 verir: config.h'de X_MAX_MM / Y_MAX_MM (ve ARC_*_HALF "
+                   "satırlarını) değiştirip firmware'i yeniden derleyin.")
+    if max(width, height) > FIRMWARE_HOME_MAX_MM:
+        out.append(f"Eksen {FIRMWARE_HOME_MAX_MM:g} mm'den uzun: G28 anahtarı bulamadan durur. "
+                   "config.h'de HOME_MAX_MM'yi de büyütün.")
+    return out
+
+
+class MachineDialog(QDialog):
+    def __init__(self, cfg: MachineConfig, busy: bool = False, parent=None) -> None:
+        super().__init__(parent)
+        self.cfg = cfg
+        self.setWindowTitle("Makine ayarları")
+        self.setMinimumWidth(440)
+        lay = QVBoxLayout(self)
+
+        form = QFormLayout()
+        self.width_mm = self._spin(cfg.area.width_mm, *AREA_RANGE, 1.0, 0, " mm")
+        self.height_mm = self._spin(cfg.area.height_mm, *AREA_RANGE, 1.0, 0, " mm")
+        self.pen_mm = self._spin(cfg.pen.width_mm, *PEN_WIDTH_RANGE, 0.05, 2, " mm")
+        self.width_mm.setToolTip("Kalemin X'te gidebildiği uzunluk (sıfır noktası limit anahtarında)")
+        self.height_mm.setToolTip("Kalemin Y'de gidebildiği uzunluk")
+        self.pen_mm.setToolTip("Kalem ucunun çizgi kalınlığı: ince keçeli kalem ~0,4 mm")
+        form.addRow("X uzunluğu", self.width_mm)
+        form.addRow("Y uzunluğu", self.height_mm)
+        form.addRow("Kalem kalınlığı", self.pen_mm)
+        lay.addLayout(form)
+
+        info = QLabel("Makineyi kurduktan sonra kalemin gerçekten gidebildiği uzunlukları "
+                      "ölçüp yazın. Firmware'in sınırından küçük bir alan için firmware'e "
+                      "dokunmak gerekmez: uygulama hiçbir komutu bu alanın dışına göndermez.")
+        info.setWordWrap(True)
+        set_role(info, "muted")
+        lay.addWidget(info)
+        self.warn = QLabel()
+        self.warn.setWordWrap(True)
+        self.warn.setStyleSheet("color:#c2410c")
+        lay.addWidget(self.warn)
+
+        self.buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        self.buttons.button(QDialogButtonBox.Save).setText("Kaydet")
+        self.buttons.button(QDialogButtonBox.Cancel).setText("İptal")
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        lay.addWidget(self.buttons)
+
+        if busy:
+            self.buttons.button(QDialogButtonBox.Save).setEnabled(False)
+            self.warn.setText("Gönderim sürerken ayarlar değiştirilemez.")
+        else:
+            for s in (self.width_mm, self.height_mm):
+                s.valueChanged.connect(self._check)
+            self._check()
+
+    @staticmethod
+    def _spin(value: float, lo: float, hi: float, step: float, decimals: int,
+              suffix: str) -> QDoubleSpinBox:
+        s = QDoubleSpinBox()
+        s.setRange(lo, hi)
+        s.setDecimals(decimals)
+        s.setSingleStep(step)
+        s.setSuffix(suffix)
+        s.setValue(value)
+        return s
+
+    def _check(self, *_args) -> None:
+        self.warn.setText("\n\n".join(firmware_notes(self.width_mm.value(),
+                                                     self.height_mm.value())))
+
+    def values(self) -> tuple[float, float, float]:
+        return self.width_mm.value(), self.height_mm.value(), self.pen_mm.value()
+
+    def apply(self) -> bool:
+        """Değerleri cfg'ye yaz. Değişiklik oldu mu?"""
+        w, h, pen = self.values()
+        a, p = self.cfg.area, self.cfg.pen
+        changed = (w, h, pen) != (a.width_mm, a.height_mm, p.width_mm)
+        a.width_mm, a.height_mm, p.width_mm = w, h, pen
+        return changed

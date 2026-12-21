@@ -404,7 +404,7 @@ class DrawCanvas(QWidget):
         self._draw_scale(p, paper, k, c)
 
     def paintEvent(self, event) -> None:  # noqa: N802 (Qt adı)
-        t, width = self.view(), max(0.7 * self.scale(), 1.6)
+        t, width = self.view(), max(self.cfg.pen.width_mm * self.scale(), 1.6)   # kalem kalınlığı
         w, h = self.cfg.area.width_mm, self.cfg.area.height_mm
         i = self.selected
         rest = self.shapes if i is None else self.shapes[:i] + self.shapes[i + 1:]

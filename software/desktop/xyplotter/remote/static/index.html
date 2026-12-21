@@ -141,7 +141,7 @@ details summary{margin-top:14px;font-weight:600;color:var(--acc);cursor:pointer}
 const $ = id => document.getElementById(id);
 const KEY = new URLSearchParams(location.search).get("k") || "";
 let AREA = {w: 420, h: 360};
-let MACH = {feed: 1500, feed_max: 3000, accel: 500, v0: 5, servo: 0.25};   // /api/info ile gelir
+let MACH = {feed: 1500, feed_max: 3000, accel: 500, v0: 5, servo: 0.25, pen: 0.4};   // /api/info ile gelir
 let limitMin = 10;           // süre sınırı (dk), 0 = sınırsız
 let exactSeq = 0, exactTimer = 0;
 const grayCache = new Map();
@@ -191,6 +191,7 @@ async function poll() {
     const i = await api("/api/info");
     AREA = i.area;
     if (i.machine) MACH = Object.assign(MACH, i.machine);
+    $("gap").min = Math.max(0.3, Math.ceil(MACH.pen * 10) / 10);   // kalemden sık tarama üst üste biner
     if (!i.connected) { s.className = "pill wa"; s.textContent = "makine bağlı değil"; }
     else if (i.state === "hazır") { s.className = "pill ok"; s.textContent = "makine hazır"; }
     else { s.className = i.state === "hata" ? "pill er" : "pill wa"; s.textContent = "makine: " + i.state; }
@@ -404,7 +405,7 @@ function build(p) {          // parametrelerden mm cinsinden yollar
       if (pathLen(c) < Math.max(p.min, 2)) continue;
       paths.push(rdp(c, Math.min(Math.max(0.15 / mm, 0.25), 0.6)));
     }
-  if (p.mode !== "line") paths.push(...hatch(g, W, H, p.gap / mm, p.dark, Math.max(1.5, p.min * 0.3)));
+  if (p.mode !== "line") paths.push(...hatch(g, W, H, Math.max(p.gap, MACH.pen) / mm, p.dark, Math.max(1.5, p.min * 0.3)));
   const ox = (AREA.w - W * mm) / 2, oy = (AREA.h - H * mm) / 2;
   return {T, paths: paths.map(q => q.map(([x, y]) => [+(ox + x * mm).toFixed(2), +(oy + (H - y) * mm).toFixed(2)]))};
 }
@@ -538,7 +539,7 @@ function fitCanvas(c) {
 }
 function drawPaths(c, paths, k, color) {
   const x = c.getContext("2d");
-  x.strokeStyle = color; x.lineWidth = Math.max(1, k * 0.4); x.lineJoin = x.lineCap = "round";
+  x.strokeStyle = color; x.lineWidth = Math.max(1, k * MACH.pen);      // gerçek kalem kalınlığı x.lineJoin = x.lineCap = "round";
   x.beginPath();
   for (const p of paths) { x.moveTo(p[0][0] * k, c.height - p[0][1] * k); for (const q of p) x.lineTo(q[0] * k, c.height - q[1] * k); }
   x.stroke();
@@ -578,7 +579,7 @@ pad.addEventListener("pointermove", e => {
   if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3) return;
   cur.push(p);
   const x = pad.getContext("2d"); x.strokeStyle = ink();
-  x.lineWidth = Math.max(1.5, padK * 0.6); x.lineCap = "round";
+  x.lineWidth = Math.max(1.5, padK * MACH.pen); x.lineCap = "round";
   x.beginPath(); x.moveTo(q[0] * padK, pad.height - q[1] * padK); x.lineTo(p[0] * padK, pad.height - p[1] * padK); x.stroke();
 });
 const endStroke = () => {

@@ -19,16 +19,18 @@ from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
-from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QHBoxLayout, QLabel, QMainWindow,
+from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel,
+                               QMainWindow,
                                QPushButton, QScrollArea, QStackedWidget, QSizePolicy, QSplitter, QToolBar, QToolButton,
                                QWidget)
 
 from .. import PROTOCOL_URL
-from ..config import MachineConfig
+from ..config import MachineConfig, save_config
 from ..controller import LOG_SYSTEM, LOG_WARN, PlotterController
 from ..gcode.drawing import Group, keep_inside
 from ..remote import RemoteServer, estimate_paths
 from .about import AboutDialog
+from .machine_dialog import firmware_notes
 from .control_panel import ControlPanel
 from .draw_panel import DrawPanel
 from . import theme
@@ -175,7 +177,8 @@ class MainWindow(QMainWindow):
             (cfg.area.width_mm, cfg.area.height_mm),
             status=lambda: dict(self._remote_state),
             machine={"feed": m.feed_default, "feed_max": m.feed_max, "accel": m.accel_mm_s2,
-                     "v0": m.start_speed_mm_s, "servo": cfg.pen.servo_wait_s},
+                     "v0": m.start_speed_mm_s, "servo": cfg.pen.servo_wait_s,
+                     "pen": cfg.pen.width_mm},
             estimate=lambda paths: estimate_paths(paths, cfg), parent=self)
         self.remote.drawing_received.connect(self._remote_drawing)
         self.remote.error.connect(lambda msg: self.terminal.append(LOG_WARN, msg))
@@ -263,6 +266,8 @@ class MainWindow(QMainWindow):
         self._action(file_menu, "Çıkış", "log-out", self.close, QKeySequence.Quit)
 
         settings = style_menu(bar.addMenu("&Ayarlar"))
+        self._action(settings, "Makine ayarları…", "file-cog", self.open_machine_settings)
+        settings.addSeparator()
         self._action(settings, "Makine ayar dosyasını aç", "file-cog", self._open_config)
         self._action(settings, "Ayar klasörünü göster", "folder-open", self._open_config_dir)
 
@@ -439,6 +444,36 @@ class MainWindow(QMainWindow):
     def _open_config_dir(self) -> None:
         if self.config_path:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.config_path.parent)))
+
+    # ------------------------------------------------------------ makine ayarları
+    def open_machine_settings(self) -> None:
+        from .machine_dialog import MachineDialog
+        d = MachineDialog(self.cfg, busy=self.ctrl.streamer.job_active, parent=self)
+        if d.exec() != QDialog.Accepted or not d.apply():
+            return
+        try:
+            path = save_config(self.cfg, self.config_path)
+            self.terminal.append(LOG_SYSTEM, f"Makine ayarları kaydedildi: {path}")
+        except OSError as e:
+            self.terminal.append(LOG_WARN, f"Ayarlar kaydedilemedi: {e}")
+        self.apply_machine()
+
+    def apply_machine(self) -> None:
+        """Alan ya da kalem değişti: onları önbellekte tutan görünümleri yenile."""
+        a = self.cfg.area
+        self.panel.show_area()
+        self.draw_panel.canvas.reset_view()
+        self.draw_panel._on_changed()                 # alan dışı şekiller kırmızı, süre yeniden
+        canvas = self.live_panel.canvas
+        canvas.cam.reset(canvas.cam.top)
+        canvas._on_theme()                            # durağan katmanı baştan çiz
+        self.job_panel.recheck()
+        self.remote.area = (a.width_mm, a.height_mm)
+        self.remote.machine["pen"] = self.cfg.pen.width_mm
+        self.terminal.append(LOG_SYSTEM, f"Çalışma alanı {a.width_mm:g} × {a.height_mm:g} mm, "
+                                         f"kalem {self.cfg.pen.width_mm:g} mm")
+        for note in firmware_notes(a.width_mm, a.height_mm):
+            self.terminal.append(LOG_WARN, note)
 
     # ------------------------------------------------------------ telefon
     def open_remote(self) -> None:

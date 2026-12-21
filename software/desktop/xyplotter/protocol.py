@@ -30,6 +30,12 @@ from typing import Optional
 #: yani en fazla 31 karakter kabul ediliyor. Fazlası B12'de ERR 6 verir.
 FIRMWARE_LINE_MAX = 31
 
+# Firmware'in derlendiği çalışma alanı (config.h: X_MAX_MM, Y_MAX_MM). Hedef bu
+# alanın dışındaysa kart ERR 4 verir. Uygulamadaki alan bundan küçük olabilir;
+# büyükse firmware de değiştirilip yeniden derlenmeli.
+FIRMWARE_AREA_MM = (420.0, 360.0)
+FIRMWARE_HOME_MAX_MM = 450.0          # config.h: HOME_MAX_MM (G28'in arama boyu)
+
 #: PC'nin göndereceği en uzun satır. Firmware'in halka tamponu en fazla 31 bayt
 #: tutar. 31 karakter + '\r' = 32 bayt, firmware meşgulken '\r' düşebilir.
 #: Bir karakter pay bırakıyoruz (§9).

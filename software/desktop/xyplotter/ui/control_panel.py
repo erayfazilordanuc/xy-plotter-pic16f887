@@ -70,9 +70,10 @@ class ControlPanel(QWidget):
         layout.addWidget(self._build_dro())
         layout.addWidget(self._build_jog())
         layout.addWidget(self._build_machine())
-        area = QLabel(f"Çalışma alanı {cfg.area.width_mm:g} × {cfg.area.height_mm:g} mm")
+        self.area_label = area = QLabel()
         set_role(area, "muted")
         area.setAlignment(Qt.AlignCenter)
+        self.show_area()
         layout.addWidget(area)
         layout.addStretch(1)
 
@@ -220,6 +221,10 @@ class ControlPanel(QWidget):
             apply_choice(self.ctrl, choice)
 
     # ------------------------------------------------------------- güncelleme
+    def show_area(self) -> None:
+        a = self.cfg.area
+        self.area_label.setText(f"Çalışma alanı {a.width_mm:g} × {a.height_mm:g} mm")
+
     def set_enabled(self, enabled: bool) -> None:
         for w in self._buttons:
             w.setEnabled(enabled)

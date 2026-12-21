@@ -232,6 +232,15 @@ class JobPanel(QWidget):
         self.program_changed.emit(self.program)
         return True
 
+    def recheck(self) -> None:
+        """Makine ayarları değişti: açık programı yeni alana göre yeniden kontrol et."""
+        if self.program is None or self.ctrl.streamer.job_active:
+            return
+        if self.path is not None:
+            self.load_file(self.path)
+        else:
+            self._load(self._text, self.program.name)
+
     def reload(self) -> None:
         if self.path is not None and not self.ctrl.streamer.job_active:
             self.load_file(self.path)
