@@ -39,9 +39,11 @@ ve parça listesi [elektronik sayfasında](electronics/README.md).
 
 ### PCB
 
-[![PCB, üstten 3B görünüm](electronics/hardware/xy_plotter_pcb.png)](electronics/hardware/xy_plotter_pcb.pdf)
+| 3B görünüm | Yerleşim ve izler (PDF) |
+|---|---|
+| [![PCB, üstten 3B görünüm](electronics/hardware/xy_plotter_pcb.png)](electronics/hardware/xy_plotter_pcb.pdf) | [![PCB yerleşimi: iki katman, izler ve serigrafi](electronics/hardware/xy_plotter_pcb_layout.png)](electronics/hardware/xy_plotter_pcb.pdf) |
 
-97 × 80 mm, iki katmanlı kart. Motor, limit, servo ve USB-TTL bağlantıları normal jumper
+90 × 70 mm, iki katmanlı kart. Motor, limit, servo ve USB-TTL bağlantıları normal jumper
 kabloya uyan 2,54 mm pin header; her pinin adı kartın üstünde yazılı. Modüller ve PIC
 sökülebilir. KiCad 9 dosyaları ve Gerber
 [`electronics/hardware/`](electronics/hardware) klasöründe,

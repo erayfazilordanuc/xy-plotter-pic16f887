@@ -10,22 +10,27 @@
 
 ## PCB
 
-[![PCB, üstten 3B görünüm](hardware/xy_plotter_pcb.png)](hardware/xy_plotter_pcb.pdf)
+| 3B görünüm | Yerleşim ve izler (PDF) |
+|---|---|
+| [![PCB, üstten 3B görünüm](hardware/xy_plotter_pcb.png)](hardware/xy_plotter_pcb.pdf) | [![PCB yerleşimi: iki katman, izler ve serigrafi](hardware/xy_plotter_pcb_layout.png)](hardware/xy_plotter_pcb.pdf) |
 
-97 × 80 mm, iki katmanlı, köşelerinde dört M3 delik var. Motor, limit, servo ve
+90 × 70 mm, iki katmanlı, köşelerinde dört M3 delik var. Motor, limit, servo ve
 USB-TTL bağlantıları 2,54 mm erkek pin header: hepsine normal dişi jumper kablo takılır.
 Kartın üstünde her pinin adı (1A/1B/2A/2B, SIG/GND, SIG/+5V/GND, GND/RXI/TXO) ve her
 bloğun görevi (MOTOR X, LIM Y, SERVO, 12V DC IN, POWER, STATUS…) yazılı; A4988
 yuvalarında VMOT/EN/DIR/GND işareti modülün ters takılmasını önler.
 A4988'ler ve LM2596 modülü dişi header'lara, PIC 40 pinli
 sokete takılır. İzler Freerouting ile döşendi: 12 V ve GND 1 mm, motor hatları ve 5 V
-0,6 mm, sinyaller 0,3 mm. İki yüzde de GND dökümü var, DRC temiz.
+0,6 mm, sinyaller 0,3 mm. İki yüzde de GND dökümü var. Kristalin 22 pF'ları ve PIC'in
+100 nF'ları pinlerin hemen yanında, limit RC filtreleri PIC girişinde. DRC (uyarılar
+dahil) ve şema eşleşmesi temiz; yazılar en az 1 mm / 0,15 mm, en küçük delik 0,8 mm.
 
 Sipariş için Gerber ve delik dosyaları:
 [`hardware/fab/xy_plotter_gerber.zip`](hardware/fab/xy_plotter_gerber.zip).
 
 Siparişten önce iki ölçü kumpasla kontrol edilmeli: LM2596 modülünün köşe pedleri
-arası (38,1 × 17,78 mm varsayıldı) ve mini rocker anahtarın bacak aralığı (5 mm). İkisi
+arası (38,1 × 17,78 mm varsayıldı) ve KCD1 rocker anahtarın iki bacağı arası (10 mm
+varsayıldı; yarık delikler ±0,6 mm tolere eder). İkisi
 de projenin kendi footprint kütüphanesinde: [`xy_plotter.pretty`](hardware/xy_plotter.pretty).
 
 ## Kurulum çizimleri
