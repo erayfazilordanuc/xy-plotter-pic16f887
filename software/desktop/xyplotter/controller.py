@@ -203,18 +203,26 @@ class PlotterController(QObject):
             return False
         base = self.planned
         w, h = self.cfg.area.width_mm, self.cfg.area.height_mm
-        tx = quantize(min(max(base.x + dx, 0.0), w), self.cfg)
-        ty = quantize(min(max(base.y + dy, 0.0), h), self.cfg)
+        # Kalem kağıttayken kenar payına girilmez; kalkıkken alanın tamamı serbest
+        # (köşeye gidip konum tanımlamak için).
+        x0, y0, x1, y1 = (self.cfg.area.drawable() if base.pen_down and base.pen_known
+                          else (0.0, 0.0, w, h))
+        tx = quantize(min(max(base.x + dx, min(x0, base.x)), max(x1, base.x)), self.cfg)
+        ty = quantize(min(max(base.y + dy, min(y0, base.y)), max(y1, base.y)), self.cfg)
         if (tx, ty) == (base.x, base.y):
             if not base.position_known:
                 self.log.emit(LOG_WARN, "Konum bilinmiyor ve (0, 0) kabul ediliyor: eksi yöne "
                               "gidilemez. Önce G28 yapın ya da 'Konumu tanımla' ile G92 verin.")
+            elif (x0, y0) != (0.0, 0.0):
+                self.log.emit(LOG_WARN, f"Kalem aşağıda: kenar payına ({self.cfg.area.margin_mm:g} mm) "
+                              "girilmez. Kenara gitmek için önce kalemi kaldırın.")
             else:
                 self.log.emit(LOG_WARN, f"Çalışma alanının kenarındasınız "
                               f"(X 0–{w:g}, Y 0–{h:g} mm)")
             return False
         if (tx, ty) != (quantize(base.x + dx, self.cfg), quantize(base.y + dy, self.cfg)):
-            self.log.emit(LOG_WARN, "Hedef çalışma alanının kenarına kırpıldı")
+            self.log.emit(LOG_WARN, "Kalem aşağıda: hedef kenar payının sınırına kırpıldı"
+                          if (x0, y0) != (0.0, 0.0) else "Hedef çalışma alanının kenarına kırpıldı")
         feed = feed or self.cfg.jog.feed_mm_min
         # X ve Y her zaman birlikte gönderilir (docs/protocol.md §7).
         return self._submit(protocol.build_line("G1", X=tx, Y=ty, F=feed))

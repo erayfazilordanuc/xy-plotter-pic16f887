@@ -56,8 +56,10 @@ pip install -r requirements-dev.txt
 İlk açılışta makine ayarları `%APPDATA%\xyplotter\machine.toml` dosyasına
 varsayılan değerlerle yazılır. Çalışma alanı **A4**'tür: X 297 × Y 210 mm,
 kağıdın uzun kenarı X'te, (0, 0) kağıdın sol alt köşesi. Makine ayarları →
-Hazır alan'dan değiştirilir (firmware'in sınırı X 420 × Y 360 mm). Öteki
-varsayılanlar firmware B12 ile aynıdır:
+Hazır alan'dan değiştirilir (firmware'in sınırı X 420 × Y 360 mm). Kalem
+kağıttayken kenarlardan **20 mm** içeride kalınır (Makine ayarları → Kenar payı):
+elle çizim, jog, SVG ve dosyalar bu şeride kalem indirmez; kalem kalkıkken
+kenara gidilebilir. Öteki varsayılanlar firmware B12 ile aynıdır:
 - 9600 baud
 - hızlar ve ivme
 
@@ -284,7 +286,7 @@ Fotoğrafı çizgiye çevirme bu sürümde uygulamanın içinde yok. Bunun için
 2. **File → Import** ile resmi açın. Açık zemin üstünde belirgin, kontrastı yüksek
    resimler daha iyi sonuç verir.
 3. **Drawing Area** panelinde genişlik ve yüksekliği mm olarak girin. Makinenin
-   alanı A4 (X 297 × Y 210 mm); kenar payıyla en çok **277 × 190**.
+   alanı A4 (X 297 × Y 210 mm); 20 mm kenar payıyla en çok **257 × 170**.
 4. **Rescale to Pen Width**'i açıp kalem ucunuzun kalınlığını yazın (ince keçeli
    kalemde ~0,4 mm). Çizgi aralığı buna göre ayarlanır; yanlışsa çizgiler üst üste
    biner.

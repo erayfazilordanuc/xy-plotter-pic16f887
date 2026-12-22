@@ -11,6 +11,7 @@ ayar değişirse bitince yalnızca EN SON ayarla bir kez daha çalıştırılır
 """
 from __future__ import annotations
 
+import math
 import threading
 from pathlib import Path
 from typing import Optional
@@ -149,8 +150,11 @@ class SvgDialog(QDialog):
         self.center.setChecked(True)
         grid.addWidget(self.center, 0, 0, 1, 2)
         self.margin = QSpinBox()
-        self.margin.setRange(0, 150)
-        self.margin.setValue(10)
+        # Makinenin kenar payından az olamaz: kalem o şeride girmez.
+        self.margin.setRange(int(math.ceil(cfg.area.margin_mm)), 150)
+        self.margin.setValue(int(math.ceil(cfg.area.margin_mm)))
+        self.margin.setToolTip("Kağıdın kenarından boşluk. Makine ayarlarındaki kenar "
+                               f"payından ({cfg.area.margin_mm:g} mm) az olamaz.")
         self.margin.setSuffix(" mm")
         self.rotate = QPushButton("90° döndür")
         bind_icon(self.rotate, "rotate-ccw", 16)

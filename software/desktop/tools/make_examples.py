@@ -4,8 +4,9 @@ tools/make_examples.py - examples/ altındaki deneme G-code dosyalarını üreti
 Her dosya aşama 2'nin (dosya gönderme) bir davranışını denemek için:
 docs/test-plan.md; dosyaların listesi examples/README.md. Dosyalar
 elle de okunabilsin diye yorumlu. Hepsi A4 alanın içinde: X 297 x Y 210 mm,
-kağıdın uzun kenarı X'te (X uzun eksen). Bilerek alan dışına çıkan satırlar
-yalnızca 04 ve 05'te. 01 ve 05 küçük (sol alt köşe).
+kağıdın uzun kenarı X'te (X uzun eksen). Kalem kağıttayken 20 mm kenar payının
+içinde kalınır (config: area.margin_mm); kalem kalkıkken kenara gidilebilir.
+Bilerek alan dışına çıkan satırlar yalnızca 04 ve 05'te. 01 ve 05 küçük (sol alt köşe).
 
 Çalıştırma:  .venv\\Scripts\\python tools\\make_examples.py
 """
@@ -63,7 +64,7 @@ G0 X0 Y0
 
 
 def yildiz() -> str:
-    cx, cy, ro, ri = 75.0, 105.0, 60.0, 24.0    # A4 (297 x 210) içinde
+    cx, cy, ro, ri = 85.0, 105.0, 60.0, 24.0    # A4'te, 20 mm kenar payının içinde
     lines = ["; Örnek 2 - yıldız ve iç içe kareler (~1 dk)",
              "; G28 YOK: önce Sıfırla (G28) ya da 'Konumu tanımla' yapın.",
              "; Konum bilinmiyorsa Gönder önce taşıyıcının yerini sorar (beklenen davranış).",
@@ -88,7 +89,7 @@ def yildiz() -> str:
 
 def spiral() -> str:
     cx, cy = 148.5, 105.0                     # A4'ün ortası
-    turns, r_max, step_mm = 8, 90.0, 2.5
+    turns, r_max, step_mm = 8, 80.0, 2.5     # Y 25..185: kenar payının içinde
     lines = ["; Örnek 3 - uzun spiral (~1000 satır, ~3 dk)",
              "; Duraklat / Devam / Durdur, ilerleme ve kalan süre denemesi için.",
              "; Duraklatınca jog yapın ya da kalemi kaldırın: Devam'da uygulama kalemi",
@@ -169,6 +170,7 @@ M2
 
 
 A4_W, A4_H = 297.0, 210.0          # uzun kenar X'te (X uzun eksen)
+M = 20.0                           # kenar payı: kalem kağıttayken kenardan uzaklık
 A4_HEAD = """\
 ; Alan: A4, X 297 x Y 210 mm, uzun kenar X'te (Makine ayarları > Hazır alan > A4).
 ; G28 YOK: (0, 0) kağıdın sol alt köşesi. Kalemi oraya getirip
@@ -189,8 +191,8 @@ def a4_kenar() -> str:
 
 
 def a4_cerceve() -> str:
-    """Örnek 9: A4'e 10 mm içeriden çerçeve ve ortada artı (ölçü kontrolü)."""
-    m, cx, cy = 10.0, A4_W / 2, A4_H / 2
+    """Örnek 9: kenar payının sınırında (20 mm içeride) çerçeve ve ortada artı."""
+    m, cx, cy = M, A4_W / 2, A4_H / 2
     return f"""\
 ; Örnek 9 - A4 çerçeve ve orta işareti (~1 dk)
 {A4_HEAD}; Cetvelle ölçün: çerçeve {f(A4_W - 2 * m)} x {f(A4_H - 2 * m)} mm olmalı. Farklıysa
@@ -218,10 +220,11 @@ G0 X0 Y0
 def a4_test_sayfasi() -> str:
     """Örnek 10: A4 test sayfası: çerçeve, cetvel çizgileri, iç içe daireler,
     köşegenler. Doğruluk (ölçü), daire yuvarlaklığı ve kalem inip kalkması."""
-    m, cx, cy = 10.0, A4_W / 2, A4_H / 2
+    m, cx, cy = M, A4_W / 2, A4_H / 2
     out = ["; Örnek 10 - A4 test sayfası (~3 dk)", A4_HEAD.rstrip("\n"),
-           "; Çerçeve, alt kenarda 10 mm'lik cetvel, ortada R30/60/90 daireler,",
-           "; köşegenler. Daireler yuvarlak değilse X ve Y adım/mm'si farklı.",
+           "; Çerçeve (20 mm kenar payında), alt kenarda 10 mm'lik cetvel, ortada",
+           "; R30/50/70 daireler, köşegenler. Daireler yuvarlak değilse X ve Y",
+           "; adım/mm'si farklı.",
            "M5", f"G0 X{f(m)} Y{f(m)}", "M3", f"G1 X{f(A4_W - m)} Y{f(m)} F1500",
            f"G1 X{f(A4_W - m)} Y{f(A4_H - m)}", f"G1 X{f(m)} Y{f(A4_H - m)}",
            f"G1 X{f(m)} Y{f(m)}", "M5"]
@@ -229,7 +232,7 @@ def a4_test_sayfasi() -> str:
         tall = 8.0 if x % 50 == 0 else 4.0
         y0, y1 = (m, m + tall) if k % 2 == 0 else (m + tall, m)   # zikzak: boşta az yol
         out += [f"G0 X{x} Y{f(y0)}", "M3", f"G1 X{x} Y{f(y1)}", "M5"]
-    for r in (30.0, 60.0, 90.0):
+    for r in (30.0, 50.0, 70.0):
         out += [f"G0 X{f(cx + r)} Y{f(cy)}", "M3", f"G2 I{f(-r)} J0", "M5"]
     out += [f"G0 X{f(m)} Y{f(m + 20)}", "M3", f"G1 X{f(A4_W - m)} Y{f(A4_H - m)}", "M5",
             f"G0 X{f(A4_W - m)} Y{f(m + 20)}", "M3", f"G1 X{f(m)} Y{f(A4_H - m)}", "M5",

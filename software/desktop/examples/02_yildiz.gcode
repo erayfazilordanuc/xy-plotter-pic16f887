@@ -1,18 +1,18 @@
 ; Örnek 2 - yıldız ve iç içe kareler (~1 dk)
 ; G28 YOK: önce Sıfırla (G28) ya da 'Konumu tanımla' yapın.
 ; Konum bilinmiyorsa Gönder önce taşıyıcının yerini sorar (beklenen davranış).
-G0 X75 Y165
+G0 X85 Y165
 M3
-G1 X60.89 Y124.42 F1200
-G1 X17.94 Y123.54
-G1 X52.17 Y97.58
-G1 X39.73 Y56.46
-G1 X75 Y81
-G1 X110.27 Y56.46
-G1 X97.83 Y97.58
-G1 X132.06 Y123.54
-G1 X89.11 Y124.42
-G1 X75 Y165
+G1 X70.89 Y124.42 F1200
+G1 X27.94 Y123.54
+G1 X62.17 Y97.58
+G1 X49.73 Y56.46
+G1 X85 Y81
+G1 X120.27 Y56.46
+G1 X107.83 Y97.58
+G1 X142.06 Y123.54
+G1 X99.11 Y124.42
+G1 X85 Y165
 M5
 G0 X170 Y65
 M3

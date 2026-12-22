@@ -91,6 +91,8 @@ class Program:
     times: list[float] = field(default_factory=list)       # satır başına tahmini süre (s)
     states: list[MachineState] = field(default_factory=list)  # states[i] = i. satırdan ÖNCEKİ durum
     bbox: Optional[tuple[float, float, float, float]] = None  # hareketlerin kapladığı alan
+    #: Kalem aşağıdayken gidilen yerlerin kapladığı alan (mürekkebin düştüğü yer).
+    ink_bbox: Optional[tuple[float, float, float, float]] = None
     draw_mm: float = 0.0                                   # kalem aşağıdayken gidilen yol
     homes_first: bool = False    # ilk hareketten önce G28 ya da G92 var mı
     #: Konum bilinmeden yapılacak G28'lerin satır indeksleri. Süreleri taşıyıcının
@@ -140,6 +142,8 @@ class _Builder:
         self.ys: list[float] = []
         self._seen: dict[tuple[str, str], int] = {}   # (düzey, mesaj) -> issues içindeki yeri
         self._oob_lines: set[int] = set()
+        self._margin_lines: set[int] = set()
+        self.ink: list[tuple[float, float, float, float]] = []   # kalem aşağıdaki parçaların kutuları
 
     def issue(self, line_no: int, level: str, msg: str, sendable: bool = True) -> None:
         """Sorun ekle. Aynı mesaj başka satırda da çıkarsa yeni kayıt açılmaz,
@@ -178,6 +182,8 @@ class _Builder:
         # Firmware alan dışı satırı çalıştırmaz: konum ilerlemez (sonraki
         # satırlar bu yüzden ayrıca hata vermez).
         after = before if outside else apply(before, out, self.cfg)
+        if not outside:
+            self._check_ink(line_no, out, before, after)
         if cmd.name in _MOTION and not outside:
             self.xs.append(after.x)
             self.ys.append(after.y)
@@ -193,6 +199,39 @@ class _Builder:
         self.p.states.append(before)
         self.p.times.append(command_time(out, before, self.cfg))
         self.state = after
+
+    def _check_ink(self, line_no: int, cmd: GCommand, before: MachineState,
+                   after: MachineState) -> None:
+        """Kalem kağıda değerken kenar payına girilmesin (config: area.margin_mm).
+
+        Kalem kalkıkken alanın tamamı serbest: köşeye gidip konum tanımlamak ve
+        işin sonunda (0, 0)'a dönmek kenardan geçer. Firmware bunu bilmez (kart
+        kendi alanında her yere gider), bu yüzden "Yine de gönder" ile de
+        gönderilmez."""
+        box = None
+        if cmd.name == "M3":
+            box = (before.x, before.y, before.x, before.y)          # kalemin indiği yer
+        elif cmd.name in _MOTION and before.pen_down:
+            if cmd.name in ("G2", "G3"):
+                cx = before.x + quantize(cmd.params.get("I", 0.0), self.cfg)
+                cy = before.y + quantize(cmd.params.get("J", 0.0), self.cfg)
+                r = math.hypot(cx - before.x, cy - before.y)
+                box = (cx - r, cy - r, cx + r, cy + r)              # tam daire (güvenli taraf)
+            else:
+                box = (min(before.x, after.x), min(before.y, after.y),
+                       max(before.x, after.x), max(before.y, after.y))
+        if box is None:
+            return
+        self.ink.append(box)
+        a = self.cfg.area
+        if (a.in_drawable(box[0], box[1]) and a.in_drawable(box[2], box[3])) \
+                or line_no in self._margin_lines:
+            return
+        self._margin_lines.add(line_no)
+        what = "Kalem kenar payında iniyor" if cmd.name == "M3" else "Kalem aşağıdayken kenar payına giriyor"
+        x0, y0, x1, y1 = a.drawable()
+        self.issue(line_no, ERROR, f"{what}: kalem kağıtta X {x0:g}–{x1:g}, Y {y0:g}–{y1:g} mm "
+                   f"arasında kalmalı (kenar payı {a.margin_mm:g} mm)", sendable=False)
 
     def raw(self, line_no: int, body: str) -> None:
         """Firmware'in reddedeceği satırı olduğu gibi ekle ("yine de gönder"
@@ -262,6 +301,9 @@ class _Builder:
             self.issue(0, INFO, "Dosya kalem aşağıdayken bitiyordu: sonuna M5 eklendi")
         if self.xs:
             self.p.bbox = (min(self.xs), min(self.ys), max(self.xs), max(self.ys))
+        if self.ink:
+            self.p.ink_bbox = (min(b[0] for b in self.ink), min(b[1] for b in self.ink),
+                               max(b[2] for b in self.ink), max(b[3] for b in self.ink))
         return self.p
 
 

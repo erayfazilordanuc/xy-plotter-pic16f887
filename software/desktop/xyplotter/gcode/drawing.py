@@ -178,31 +178,35 @@ def bounds_of(shapes: Iterable[Shape]) -> Optional[Box]:
 
 
 def fits(shape: Shape, cfg: MachineConfig) -> bool:
+    """Şekil kalemin değebileceği alanda mı (kağıt eksi kenar payı)."""
     b = shape.bounds
     e = 1e-6
-    return b is None or (b[0] >= -e and b[1] >= -e and b[2] <= cfg.area.width_mm + e
-                         and b[3] <= cfg.area.height_mm + e)
+    x0, y0, x1, y1 = cfg.area.drawable()
+    return b is None or (b[0] >= x0 - e and b[1] >= y0 - e and b[2] <= x1 + e and b[3] <= y1 + e)
 
 
 def keep_inside(shape: Shape, cfg: MachineConfig) -> Shape:
-    """Alanın dışına taşan şekli içeri kaydır (sığmayacak kadar büyükse sol alta)."""
+    """Kenar payına taşan şekli içeri kaydır (sığmayacak kadar büyükse sol alta)."""
     b = shape.bounds
     if b is None or fits(shape, cfg):
         return shape
-    dx = max(-b[0], min(0.0, cfg.area.width_mm - b[2]))
-    dy = max(-b[1], min(0.0, cfg.area.height_mm - b[3]))
+    x0, y0, x1, y1 = cfg.area.drawable()
+    dx = max(x0 - b[0], min(0.0, x1 - b[2]))
+    dy = max(y0 - b[1], min(0.0, y1 - b[3]))
     return shape.moved(dx, dy)
 
 
-def fit_to_area(shapes: list[Shape], cfg: MachineConfig, margin: float = 10.0) -> list[Shape]:
-    """Çizimin tamamını oranını bozmadan çalışma alanına sığdır ve ortala."""
+def fit_to_area(shapes: list[Shape], cfg: MachineConfig, pad: float = 0.0) -> list[Shape]:
+    """Çizimin tamamını oranını bozmadan çizilebilir alana (kenar payının
+    içine, istenirse pad kadar daha içeri) sığdır ve ortala."""
     b = bounds_of(shapes)
     if b is None:
         return shapes
+    x0, y0, x1, y1 = cfg.area.drawable()
     w, h = max(b[2] - b[0], 1e-6), max(b[3] - b[1], 1e-6)
-    k = min((cfg.area.width_mm - 2 * margin) / w, (cfg.area.height_mm - 2 * margin) / h)
-    dx = cfg.area.width_mm / 2 - (b[0] + w * k / 2)
-    dy = cfg.area.height_mm / 2 - (b[1] + h * k / 2)
+    k = min((x1 - x0 - 2 * pad) / w, (y1 - y0 - 2 * pad) / h)
+    dx = (x0 + x1) / 2 - (b[0] + w * k / 2)
+    dy = (y0 + y1) / 2 - (b[1] + h * k / 2)
     return [s.scaled(k, b[0], b[1]).moved(dx, dy) for s in shapes]
 
 

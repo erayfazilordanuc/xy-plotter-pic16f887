@@ -58,7 +58,7 @@ class SvgDrawing:
 class SvgOptions:
     fit: bool = True                         # çalışma alanına sığdır; değilse scale
     scale: float = 1.0                       # gerçek boyutun katı (fit kapalıyken)
-    margin_mm: float = 10.0
+    margin_mm: float = 10.0                  # makinenin kenar payı büyükse o kullanılır
     rotate: int = 0                          # saat yönünün tersine, 90'ın katı
     center: bool = True                      # değilse sol alta (kenar boşluğuyla)
     tolerance_mm: float = 0.2
@@ -131,14 +131,15 @@ def convert(drawing: SvgDrawing, opt: SvgOptions, cfg: MachineConfig,
     lines.rotate(math.radians(opt.rotate))
     x0, y0, x1, y1 = lines.bounds()
     area_w, area_h = cfg.area.width_mm, cfg.area.height_mm
-    room_w, room_h = area_w - 2 * opt.margin_mm, area_h - 2 * opt.margin_mm
+    margin = max(opt.margin_mm, cfg.area.margin_mm)   # kalem kenar payına girmesin
+    room_w, room_h = area_w - 2 * margin, area_h - 2 * margin
     k = opt.scale
     if opt.fit:
         k = min(room_w / max(x1 - x0, 1e-6), room_h / max(y1 - y0, 1e-6))
     if opt.center:
         dx, dy = (area_w - (x1 - x0) * k) / 2, (area_h - (y1 - y0) * k) / 2
     else:
-        dx = dy = opt.margin_mm
+        dx = dy = margin
     lines.translate(-x0, -y0)
     lines.scale(k)
     lines.translate(dx, dy)

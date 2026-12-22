@@ -19,8 +19,8 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import (QColor, QFont, QKeySequence, QPainter, QPen, QPixmap, QPolygonF,
-                           QShortcut, QTransform)
+from PySide6.QtGui import (QColor, QFont, QKeySequence, QPainter, QPainterPath, QPen, QPixmap,
+                           QPolygonF, QShortcut, QTransform)
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDoubleSpinBox, QFileDialog, QFrame,
                                QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
                                QSizePolicy, QSpinBox, QToolButton, QVBoxLayout, QWidget)
@@ -108,12 +108,12 @@ class DrawCanvas(QWidget):
         return q.x(), q.y()
 
     def _point(self, p: QPointF, snap: bool = True) -> Point:
-        """Fare konumu, mm: alana kırpılmış ve istenirse ızgaraya oturtulmuş."""
+        """Fare konumu, mm: kenar payının içine kırpılmış ve istenirse ızgaraya oturtulmuş."""
         x, y = self.to_mm(p)
         if self.snap and snap:
             x, y = round(x / GRID_MM) * GRID_MM, round(y / GRID_MM) * GRID_MM
-        return (min(max(x, 0.0), self.cfg.area.width_mm),
-                min(max(y, 0.0), self.cfg.area.height_mm))
+        x0, y0, x1, y1 = self.cfg.area.drawable()
+        return (min(max(x, x0), x1), min(max(y, y0), y1))
 
     def reset_view(self) -> None:
         self.zoom = 1.0
@@ -265,22 +265,22 @@ class DrawCanvas(QWidget):
             return Polyline(tuple(self._free))
         b = self._point(pos)
         dx, dy = b[0] - a[0], b[1] - a[1]
-        w, h = self.cfg.area.width_mm, self.cfg.area.height_mm
+        x0, y0, x1, y1 = self.cfg.area.drawable()     # kalem kenar payına girmez
         if self.tool == LINE:
             if shift:
                 ang = round(math.atan2(dy, dx) / (math.pi / 4)) * math.pi / 4
                 d = dx * math.cos(ang) + dy * math.sin(ang)
                 b = (a[0] + d * math.cos(ang), a[1] + d * math.sin(ang))
-                if not (-1e-6 <= b[0] <= w + 1e-6 and -1e-6 <= b[1] <= h + 1e-6):
+                if not self.cfg.area.in_drawable(*b):
                     return self._new                  # 45°'ye oturunca alandan taştı: sonuncuyu koru
             return Polyline((a, b), "line")
         if self.tool == RECT:
             if shift:
-                side = min(max(abs(dx), abs(dy)), w - a[0] if dx >= 0 else a[0],
-                           h - a[1] if dy >= 0 else a[1])
+                side = min(max(abs(dx), abs(dy)), x1 - a[0] if dx >= 0 else a[0] - x0,
+                           y1 - a[1] if dy >= 0 else a[1] - y0)
                 b = (a[0] + math.copysign(side, dx), a[1] + math.copysign(side, dy))
             return rectangle(a, b)
-        r = min(math.hypot(dx, dy), a[0], a[1], w - a[0], h - a[1])   # daire alana sığsın
+        r = min(math.hypot(dx, dy), a[0] - x0, a[1] - y0, x1 - a[0], y1 - a[1])   # daire alana sığsın
         return Circle(a[0], a[1], r)
 
     def _edit(self, pos: QPointF) -> None:
@@ -361,7 +361,7 @@ class DrawCanvas(QWidget):
         hepsini yeniden çizmek yoğun çizimde 150 ms sürüyordu; fare olayları
         birikip serbest çizgi köşeli çıkıyordu."""
         dpr = self.devicePixelRatioF()
-        key = (rest, t, self.size(), dpr, theme.current_name())
+        key = (rest, t, self.size(), dpr, theme.current_name(), self.cfg.area.drawable())
         if self._layer is None or key != self._layer_key:
             pm = QPixmap(round(self.width() * dpr), round(self.height() * dpr))
             pm.setDevicePixelRatio(dpr)
@@ -388,6 +388,7 @@ class DrawCanvas(QWidget):
         p.setBrush(QColor("#dfe3ea" if dark else "#ffffff"))
         p.setPen(QPen(QColor("#8b95a5" if dark else "#b9c0cc"), 1))
         p.drawRect(paper)
+        self._draw_margin(p, t, w, h, dark)
         p.setRenderHint(QPainter.Antialiasing, False)
         for step, color in ((GRID_MM, "#d7dbe3" if dark else "#f0f2f6"),
                             (50.0, "#bac2ce" if dark else "#d5dbe4")):
@@ -402,6 +403,21 @@ class DrawCanvas(QWidget):
                 p.drawLine(QPointF(paper.left(), y), QPointF(paper.right(), y))
         p.setRenderHint(QPainter.Antialiasing)
         self._draw_scale(p, paper, k, c)
+
+    def _draw_margin(self, p: QPainter, t: QTransform, w: float, h: float, dark: bool) -> None:
+        """Kenar payı: kalemin girmediği şerit soluk, sınırı kesikli çizgi."""
+        x0, y0, x1, y1 = self.cfg.area.drawable()
+        if x0 <= 0 and y0 <= 0:
+            return
+        band = QPainterPath()
+        band.addRect(t.mapRect(QRectF(0, 0, w, h)))
+        inner = t.mapRect(QRectF(x0, y0, x1 - x0, y1 - y0))
+        band.addRect(inner)                            # iki dikdörtgen: arası (şerit) dolar
+        p.fillPath(band, QColor(148, 163, 184, 60 if dark else 45))
+        pen = QPen(QColor("#94a3b8"), 1, Qt.DashLine)
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        p.drawRect(inner)
 
     def paintEvent(self, event) -> None:  # noqa: N802 (Qt adı)
         t, width = self.view(), max(self.cfg.pen.width_mm * self.scale(), 1.6)   # kalem kalınlığı

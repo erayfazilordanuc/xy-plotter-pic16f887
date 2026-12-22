@@ -100,7 +100,8 @@ def test_shapes_move_scale_and_stay_inside():
 
 
 def test_fit_to_area_keeps_proportions():
-    shapes = fit_to_area([rectangle((0, 0), (10, 5)), Text("Ağ", 2, 1, 2), Circle(5, 2, 1)], CFG)
+    shapes = fit_to_area([rectangle((0, 0), (10, 5)), Text("Ağ", 2, 1, 2), Circle(5, 2, 1)], CFG,
+                         pad=10)
     b = bounds_of(shapes)
     assert b[2] - b[0] == pytest.approx(400) and b[3] - b[1] == pytest.approx(200)
     assert (b[1] + b[3]) / 2 == pytest.approx(180)

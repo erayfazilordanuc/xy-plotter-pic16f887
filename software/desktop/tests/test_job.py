@@ -13,13 +13,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+from fullarea import full_area_config  # noqa: E402
 from xyplotter.config import MachineConfig  # noqa: E402
 from xyplotter.controller import LOG_ERROR, LOG_WARN, PlotterController  # noqa: E402
 from xyplotter.gcode import load_program  # noqa: E402
 from xyplotter.mock_device import MockDevice  # noqa: E402
 from xyplotter.transport import MOCK_PORT_NAME, MockTransport  # noqa: E402
 
-CFG = MachineConfig()
+CFG = full_area_config()      # gönderim mekaniği; A4 + kenar payı ayrı sınanır
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 

@@ -21,6 +21,7 @@ from typing import Any
 
 PEN_WIDTH_RANGE = (0.05, 5.0)         # mm
 AREA_RANGE = (50.0, 2000.0)           # mm, ayarlar penceresinin izin verdiği
+MARGIN_RANGE = (0.0, 50.0)            # mm, kenar payı
 
 
 @dataclass
@@ -38,10 +39,24 @@ class AreaConfig:
     # komut göndermez. Makine ayarlarından değiştirilebilir.
     width_mm: float = 297.0           # A4 uzun kenar (X)
     height_mm: float = 210.0          # A4 kısa kenar (Y)
+    #: Kenar payı: kalem kağıda değerken kenardan bu kadar içeride kalınır.
+    #: Kalem kalkıkken (köşeye gidip konum tanımlamak, işin sonunda (0, 0)'a
+    #: dönmek) alanın tamamı kullanılabilir. Kağıt 0,0'a tam oturmasa da
+    #: kalem kağıttan taşmasın diye.
+    margin_mm: float = 20.0
     #: G2/G3 yaylarının tam dairesi hiçbir eksende bu değeri aşamaz: firmware
     #: yay hesabını 16 bitle yapıyor (16383 x 2 = 32766 adım = 409,575 mm).
     #: 420 mm'lik X'te üst kenara ~10 mm kalan yaylar bu yüzden ERR 4 verir.
     arc_max_mm: float = 409.575
+
+    def drawable(self) -> tuple[float, float, float, float]:
+        """Kalemin kağıda değebileceği dikdörtgen (x0, y0, x1, y1), mm."""
+        m = self.margin_mm
+        return (m, m, self.width_mm - m, self.height_mm - m)
+
+    def in_drawable(self, x: float, y: float, eps: float = 1e-6) -> bool:
+        x0, y0, x1, y1 = self.drawable()
+        return x0 - eps <= x <= x1 + eps and y0 - eps <= y <= y1 + eps
 
     def arc_limits(self) -> tuple[float, float]:
         """Yayın tam dairesinin sığması gereken alan (X, Y üst sınırı, mm)."""
@@ -118,6 +133,9 @@ class MachineConfig:
         problems = []
         if self.area.width_mm <= 0 or self.area.height_mm <= 0:
             problems.append("Çalışma alanı pozitif olmalı")
+        elif not (0 <= self.area.margin_mm and 2 * self.area.margin_mm < min(self.area.width_mm,
+                                                                          self.area.height_mm)):
+            problems.append("Kenar payı 0 ile alanın yarısı arasında olmalı")
         if not (self.motion.feed_min <= self.motion.feed_default <= self.motion.feed_max):
             problems.append("feed_default, feed_min ile feed_max arasında olmalı")
         if self.stream.arc_mode not in ("g2g3", "segments"):

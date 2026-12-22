@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLa
 from .. import PROTOCOL_URL
 from ..config import MachineConfig, save_config
 from ..controller import LOG_SYSTEM, LOG_WARN, PlotterController
-from ..gcode.drawing import Group, keep_inside
+from ..gcode.drawing import Group, fit_to_area, fits, keep_inside
 from ..remote import RemoteServer, estimate_paths
 from .about import AboutDialog
 from .machine_dialog import firmware_notes
@@ -471,6 +471,7 @@ class MainWindow(QMainWindow):
         self.remote.area = (a.width_mm, a.height_mm)
         self.remote.machine["pen"] = self.cfg.pen.width_mm
         self.terminal.append(LOG_SYSTEM, f"Çalışma alanı {a.width_mm:g} × {a.height_mm:g} mm, "
+                                         f"kenar payı {a.margin_mm:g} mm, "
                                          f"kalem {self.cfg.pen.width_mm:g} mm")
         for note in firmware_notes(a.width_mm, a.height_mm):
             self.terminal.append(LOG_WARN, note)
@@ -487,6 +488,8 @@ class MainWindow(QMainWindow):
 
     def _remote_drawing(self, name: str, paths) -> None:
         shape = keep_inside(Group(tuple(tuple(p) for p in paths), name), self.cfg)
+        if not fits(shape, self.cfg):                 # kenar payına sığmıyor: küçült
+            shape = fit_to_area([shape], self.cfg)[0]
         self.draw_panel.canvas.add(shape)
         self.show_page(DRAW_PAGE)
         self.terminal.append(LOG_SYSTEM, f"Telefondan çizim geldi: {name} ({len(paths)} yol). "

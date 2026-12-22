@@ -2,15 +2,15 @@
 ; Alan: A4, X 297 x Y 210 mm, uzun kenar X'te (Makine ayarları > Hazır alan > A4).
 ; G28 YOK: (0, 0) kağıdın sol alt köşesi. Kalemi oraya getirip
 ; "Konumu tanımla" (G92) verin; uygulama Gönder'de de soruyor.
-; Cetvelle ölçün: çerçeve 277 x 190 mm olmalı. Farklıysa
+; Cetvelle ölçün: çerçeve 257 x 170 mm olmalı. Farklıysa
 ; adım/mm (STEPS_PER_MM) ya da kayış gerginliği yanlış.
 M5
-G0 X10 Y10
+G0 X20 Y20
 M3
-G1 X287 Y10 F1500
-G1 X287 Y200
-G1 X10 Y200
-G1 X10 Y10
+G1 X277 Y20 F1500
+G1 X277 Y190
+G1 X20 Y190
+G1 X20 Y20
 M5
 G0 X138.5 Y105
 M3

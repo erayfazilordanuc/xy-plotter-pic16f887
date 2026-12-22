@@ -140,7 +140,8 @@ class JobPanel(QWidget):
         self.btn_frame.setObjectName("job_frame")
         bind_icon(self.btn_frame, "scan", 18)
         self.btn_frame.setIconSize(QSize(18, 18))
-        self.btn_frame.setToolTip("Kalem kalkık, çizimin kapladığı dikdörtgenin köşelerini gezer. "
+        self.btn_frame.setToolTip("Kalem kalkık, çizimin (kalemin kağıda değeceği yerlerin) "
+                                  "kapladığı dikdörtgenin köşelerini gezer. "
                                   "Göndermeden önce kağıt doğru yerde mi, makine bir yere "
                                   "çarpıyor mu görün. Durdur ile kesilebilir.")
         self.btn_frame.clicked.connect(self._trace_frame)
@@ -311,7 +312,8 @@ class JobPanel(QWidget):
                 "Çerçeveyi gezmeden önce konumu belirleyin: Sıfırla (G28) ya da kalemi "
                 "kağıdın sol alt köşesine getirip 'Konumu tanımla' (G92).")
             return False
-        text = "\n".join(frame_lines(p.bbox, self.cfg.jog.feed_mm_min))
+        # Mürekkebin düşeceği alan; kalemsiz dosyada (yalnız boşta hareket) tüm hareketler.
+        text = "\n".join(frame_lines(p.ink_bbox or p.bbox, self.cfg.jog.feed_mm_min))
         frame = load_program(text, self.cfg, self.ctrl.planned, name=f"Çerçeve: {p.name}")
         return frame.ok and self.ctrl.start_job(frame)
 

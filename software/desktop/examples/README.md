@@ -20,14 +20,20 @@ değiştirmek için betiği düzenleyip yeniden çalıştırın:
 | `06_baska_program.gcode` | Başka bir CAM programının dosyası: `%`, parantez yorumları, `G21 G90 G17`, `N` numaraları ve `*` sağlama toplamı, komutsuz satırlar, `M3 S1000`, G4, M2. G28 yok | Hata yok, 2 uyarı ve 5 bilgi satırı. Daire (merkez 230, 150) G2 olarak gider |
 | `07_cicek.svg` | SVG açma: Bézier yapraklar, daireler, uç uca gelen ayrı çizgiler. 120 × 120 mm | Yerleşim penceresi açılır; 15 çizgi 13 yola iner, uyarı yok |
 | `08_a4_kenar_testi.gcode` | A4 alanında **kalem hiç inmeden** kağıdın dört köşesini gezme: çarpma testi. G28 yok | Gönder'e basınca konum sorulur; kalem kağıdın sol alt köşesindeyken "Konumu tanımla" (0, 0). ~1,5 dk |
-| `09_a4_cerceve.gcode` | A4'e 10 mm içeriden çerçeve ve ortada artı. G28 yok | Çerçeve cetvelle X 277 × Y 190 mm çıkmalı (adım/mm doğru mu). ~50 s |
-| `10_a4_test_sayfasi.gcode` | A4 test sayfası: çerçeve, 10 mm'lik cetvel, R30/60/90 daireler, köşegenler. G28 yok | Daireler yuvarlak, çizgiler köşelerde buluşmalı. ~3 dk |
+| `09_a4_cerceve.gcode` | Kenar payının sınırında (20 mm içeride) çerçeve ve ortada artı. G28 yok | Çerçeve cetvelle X 257 × Y 170 mm çıkmalı (adım/mm doğru mu). ~50 s |
+| `10_a4_test_sayfasi.gcode` | A4 test sayfası: çerçeve, 10 mm'lik cetvel, R30/50/70 daireler, köşegenler. G28 yok | Daireler yuvarlak, çizgiler köşelerde buluşmalı. ~3 dk |
 
 ## Kağıt ve alan
 
 Bütün dosyalar **A4** için: X 297 × Y 210 mm, kağıdın uzun kenarı X'te (X
 uzun eksen). Uygulamada Makine ayarları > Hazır alan > A4. Bilerek alan
 dışına çıkan satırlar yalnızca 04 ve 05'te.
+
+Kalem kağıttayken **20 mm kenar payının** içinde kalınır: X 20–277, Y 20–190
+mm (Makine ayarları > Kenar payı). Kalem kalkıkken kenara gidilebilir; köşede
+"Konumu tanımla" ve dosya sonundaki `G0 X0 Y0` bu yüzden hata değil. Kalem
+aşağıdayken kenar payına giren satır hatadır ve "Yine de gönder" ile de
+gönderilmez.
 
 - 01 ve 05 küçük, sol alt köşede (X ≤ 180, Y ≤ 100 mm).
 - 02, 03 ve 06 kağıdın ortasına uzanır (X ≤ 250, Y ≤ 190 mm).

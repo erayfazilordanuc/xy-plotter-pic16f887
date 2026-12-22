@@ -8,4 +8,5 @@ from xyplotter.protocol import FIRMWARE_AREA_MM
 def full_area_config() -> MachineConfig:
     cfg = MachineConfig()
     cfg.area.width_mm, cfg.area.height_mm = FIRMWARE_AREA_MM
+    cfg.area.margin_mm = 0.0          # eski testler kenara kadar çizer; kenar payı ayrı sınanır
     return cfg

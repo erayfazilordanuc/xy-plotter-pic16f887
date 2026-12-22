@@ -14,7 +14,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
                                QLabel, QVBoxLayout)
 
-from ..config import AREA_RANGE, PEN_WIDTH_RANGE, MachineConfig
+from ..config import AREA_RANGE, MARGIN_RANGE, PEN_WIDTH_RANGE, MachineConfig
 from ..protocol import FIRMWARE_AREA_MM, FIRMWARE_HOME_MAX_MM
 from .theme import set_role
 
@@ -70,12 +70,18 @@ class MachineDialog(QDialog):
         form.addRow("Hazır alan", self.preset)
         self.width_mm = self._spin(cfg.area.width_mm, *AREA_RANGE, 1.0, 0, " mm")
         self.height_mm = self._spin(cfg.area.height_mm, *AREA_RANGE, 1.0, 0, " mm")
+        self.margin_mm = self._spin(cfg.area.margin_mm, *MARGIN_RANGE, 1.0, 0, " mm")
+        self.margin_mm.setObjectName("area_margin")
+        self.margin_mm.setToolTip("Kalem kağıda değerken kenardan bu kadar içeride kalır: elle "
+                                  "çizim, jog, SVG ve dosyalar dahil. Kalem kalkıkken kenara "
+                                  "gidilebilir (köşede konum tanımlamak için).")
         self.pen_mm = self._spin(cfg.pen.width_mm, *PEN_WIDTH_RANGE, 0.05, 2, " mm")
         self.width_mm.setToolTip("Kalemin X'te gidebildiği uzunluk (sıfır noktası limit anahtarında)")
         self.height_mm.setToolTip("Kalemin Y'de gidebildiği uzunluk")
         self.pen_mm.setToolTip("Kalem ucunun çizgi kalınlığı: ince keçeli kalem ~0,4 mm")
         form.addRow("X uzunluğu", self.width_mm)
         form.addRow("Y uzunluğu", self.height_mm)
+        form.addRow("Kenar payı", self.margin_mm)
         form.addRow("Kalem kalınlığı", self.pen_mm)
         lay.addLayout(form)
 
@@ -102,7 +108,7 @@ class MachineDialog(QDialog):
             self.buttons.button(QDialogButtonBox.Save).setEnabled(False)
             self.warn.setText("Gönderim sürerken ayarlar değiştirilemez.")
         else:
-            for s in (self.width_mm, self.height_mm):
+            for s in (self.width_mm, self.height_mm, self.margin_mm):
                 s.valueChanged.connect(self._check)
             self.preset.activated.connect(self._use_preset)
             self._check()
@@ -131,16 +137,24 @@ class MachineDialog(QDialog):
 
     def _check(self, *_args) -> None:
         self._show_preset()
-        self.warn.setText("\n\n".join(firmware_notes(self.width_mm.value(),
-                                                     self.height_mm.value())))
+        w, h, m = self.width_mm.value(), self.height_mm.value(), self.margin_mm.value()
+        notes = firmware_notes(w, h)
+        too_big = 2 * m >= min(w, h)
+        if too_big:
+            notes.insert(0, f"Kenar payı çok büyük: iki kenardan {2 * m:g} mm, alanın kısa "
+                            f"kenarı {min(w, h):g} mm. Çizilecek yer kalmıyor.")
+        self.warn.setText("\n\n".join(notes))
+        self.buttons.button(QDialogButtonBox.Save).setEnabled(not too_big)
 
-    def values(self) -> tuple[float, float, float]:
-        return self.width_mm.value(), self.height_mm.value(), self.pen_mm.value()
+    def values(self) -> tuple[float, float, float, float]:
+        """(X, Y, kalem kalınlığı, kenar payı) mm."""
+        return (self.width_mm.value(), self.height_mm.value(), self.pen_mm.value(),
+                self.margin_mm.value())
 
     def apply(self) -> bool:
         """Değerleri cfg'ye yaz. Değişiklik oldu mu?"""
-        w, h, pen = self.values()
+        w, h, pen, margin = self.values()
         a, p = self.cfg.area, self.cfg.pen
-        changed = (w, h, pen) != (a.width_mm, a.height_mm, p.width_mm)
-        a.width_mm, a.height_mm, p.width_mm = w, h, pen
+        changed = (w, h, pen, margin) != (a.width_mm, a.height_mm, p.width_mm, a.margin_mm)
+        a.width_mm, a.height_mm, p.width_mm, a.margin_mm = w, h, pen, margin
         return changed
