@@ -3,9 +3,9 @@ tools/make_examples.py - examples/ altındaki deneme G-code dosyalarını üreti
 
 Her dosya aşama 2'nin (dosya gönderme) bir davranışını denemek için:
 docs/test-plan.md; dosyaların listesi examples/README.md. Dosyalar
-elle de okunabilsin diye yorumlu. 01-07 420 x 360 mm alanın içinde, 08-10
-A4 dikey (210 x 297 mm) alanın içinde. 01 ve 05
-küçük (sol alt köşe); 06 yay bölmeyi denemek için bilerek X 415'e kadar gider.
+elle de okunabilsin diye yorumlu. Hepsi A4 alanın içinde: X 297 x Y 210 mm,
+kağıdın uzun kenarı X'te (X uzun eksen). Bilerek alan dışına çıkan satırlar
+yalnızca 04 ve 05'te. 01 ve 05 küçük (sol alt köşe).
 
 Çalıştırma:  .venv\\Scripts\\python tools\\make_examples.py
 """
@@ -43,7 +43,7 @@ def f(v: float) -> str:
 
 def kare_daire() -> str:
     return """\
-; Örnek 1 - kare ve daire (~30 s, artı G28)
+; Örnek 1 - kare ve daire (~30 s, artı G28). A4: X 297 x Y 210 mm
 ; İlk gönderim denemesi. G28 ile başladığı için konum bilinmese de çalışır.
 ; Beklenen: hata/uyarı yok, "gönderilmeye hazır".
 G28
@@ -63,7 +63,7 @@ G0 X0 Y0
 
 
 def yildiz() -> str:
-    cx, cy, ro, ri = 110.0, 220.0, 60.0, 24.0
+    cx, cy, ro, ri = 75.0, 105.0, 60.0, 24.0    # A4 (297 x 210) içinde
     lines = ["; Örnek 2 - yıldız ve iç içe kareler (~1 dk)",
              "; G28 YOK: önce Sıfırla (G28) ya da 'Konumu tanımla' yapın.",
              "; Konum bilinmiyorsa Gönder önce taşıyıcının yerini sorar (beklenen davranış).",
@@ -79,7 +79,7 @@ def yildiz() -> str:
     lines += [f"G1 X{f(x)} Y{f(y)}" for x, y in pts[2:]]
     lines.append("M5")
     for half in (40, 30, 20, 10):
-        x0, y0, x1, y1 = 260 - half, 220 - half, 260 + half, 220 + half
+        x0, y0, x1, y1 = 210 - half, 105 - half, 210 + half, 105 + half
         lines += [f"G0 X{x0} Y{y0}", "M3", f"G1 X{x1} Y{y0}", f"G1 X{x1} Y{y1}",
                   f"G1 X{x0} Y{y1}", f"G1 X{x0} Y{y0}", "M5"]
     lines.append("G0 X0 Y0")
@@ -87,8 +87,8 @@ def yildiz() -> str:
 
 
 def spiral() -> str:
-    cx, cy = 210.0, 180.0
-    turns, r_max, step_mm = 8, 100.0, 2.5
+    cx, cy = 148.5, 105.0                     # A4'ün ortası
+    turns, r_max, step_mm = 8, 90.0, 2.5
     lines = ["; Örnek 3 - uzun spiral (~1000 satır, ~3 dk)",
              "; Duraklat / Devam / Durdur, ilerleme ve kalan süre denemesi için.",
              "; Duraklatınca jog yapın ya da kalemi kaldırın: Devam'da uygulama kalemi",
@@ -115,8 +115,8 @@ G28
 G91                          ; göreli koordinat: desteklenmiyor
 G1 X10 Y10 F1000
 G1 Z-1                       ; Z ekseni yok: kalem M3/M5 ile
-G1 X123.456789 Y234.567891 F2999.99   ; fazla ondalık: uyarısız düzeltilir
-G1 X130 Y240 E0.5            ; E: 3B yazıcı dosyası
+G1 X123.456789 Y134.567891 F2999.99   ; fazla ondalık: uyarısız düzeltilir
+G1 X130 Y140 E0.5            ; E: 3B yazıcı dosyası
 M3 S255                      ; S: atılır (uyarı)
 G1 X500 Y10                  ; alan dışı
 M5
@@ -135,7 +135,7 @@ G0 X30 Y30
 M3
 G1 X90 Y30 F1500
 G1 X90 Y90
-G1 X450 Y90                  ; alan dışı (X en fazla 420): firmware ERR 4
+G1 X450 Y90                  ; alan dışı: A4'te X en fazla 297, firmware'de 420 -> ERR 4
 G1 X30 Y90
 G1 X30 Y30
 M5
@@ -157,9 +157,9 @@ X80.0000 Y60.0000
 X20.0000 Y60.0000
 X20.0000 Y20.0000
 N70 M5
-G0 X395 Y200
+G0 X250 Y150
 M3 S1000
-G2 X395 Y200 I10 J0  (X 395..415: firmware yay alanina sigmaz, parcalara bolunur)
+G2 X250 Y150 I-20 J0  (tam daire: merkez 230,150, yaricap 20)
 M5
 G4 P0.5
 G0 X0 Y0
@@ -168,9 +168,9 @@ M2
 """
 
 
-A4_W, A4_H = 210.0, 297.0
+A4_W, A4_H = 297.0, 210.0          # uzun kenar X'te (X uzun eksen)
 A4_HEAD = """\
-; Alan: A4 dikey 210 x 297 mm (Makine ayarları > Hazır alan > A4 dikey).
+; Alan: A4, X 297 x Y 210 mm, uzun kenar X'te (Makine ayarları > Hazır alan > A4).
 ; G28 YOK: (0, 0) kağıdın sol alt köşesi. Kalemi oraya getirip
 ; "Konumu tanımla" (G92) verin; uygulama Gönder'de de soruyor.
 """

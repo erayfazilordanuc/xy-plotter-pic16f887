@@ -1,4 +1,4 @@
-; Örnek 1 - kare ve daire (~30 s, artı G28)
+; Örnek 1 - kare ve daire (~30 s, artı G28). A4: X 297 x Y 210 mm
 ; İlk gönderim denemesi. G28 ile başladığı için konum bilinmese de çalışır.
 ; Beklenen: hata/uyarı yok, "gönderilmeye hazır".
 G28

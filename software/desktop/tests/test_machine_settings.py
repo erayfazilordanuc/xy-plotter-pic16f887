@@ -74,12 +74,12 @@ def test_no_change_reports_false(qapp):
 def test_area_presets(qapp):
     from xyplotter.ui.machine_dialog import AREA_PRESETS, preset_index
     assert all(firmware_notes(w, h) == [] for _n, w, h in AREA_PRESETS)   # hepsi firmware'e sığar
-    assert preset_index(210, 297) == 0 and preset_index(420, 360) == 3
+    assert preset_index(297, 210) == 0 and preset_index(210, 297) == 1 and preset_index(420, 360) == 3
     assert preset_index(300, 200) == -1
     d = MachineDialog(MachineConfig())
     assert d.preset.currentText().startswith("Makinenin tamamı")
     d._use_preset(0)
-    assert d.values()[:2] == (210.0, 297.0)
+    assert d.values()[:2] == (297.0, 210.0)
     assert d.preset.currentIndex() == 0
     d.width_mm.setValue(200)                               # elle değişince "Özel"
     assert d.preset.currentText() == "Özel"

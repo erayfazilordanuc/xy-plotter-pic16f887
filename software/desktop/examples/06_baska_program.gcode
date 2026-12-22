@@ -11,9 +11,9 @@ X80.0000 Y60.0000
 X20.0000 Y60.0000
 X20.0000 Y20.0000
 N70 M5
-G0 X395 Y200
+G0 X250 Y150
 M3 S1000
-G2 X395 Y200 I10 J0  (X 395..415: firmware yay alanina sigmaz, parcalara bolunur)
+G2 X250 Y150 I-20 J0  (tam daire: merkez 230,150, yaricap 20)
 M5
 G4 P0.5
 G0 X0 Y0

@@ -8,7 +8,7 @@ G0 X30 Y30
 M3
 G1 X90 Y30 F1500
 G1 X90 Y90
-G1 X450 Y90                  ; alan dışı (X en fazla 420): firmware ERR 4
+G1 X450 Y90                  ; alan dışı: A4'te X en fazla 297, firmware'de 420 -> ERR 4
 G1 X30 Y90
 G1 X30 Y30
 M5

@@ -208,10 +208,10 @@ def test_job_panel_trace_frame_needs_position_then_runs_pen_up(ctrl, monkeypatch
 def test_a4_examples_fit_a4_area(name):
     from xyplotter.gcode import MachineState
     cfg = MachineConfig()
-    cfg.area.width_mm, cfg.area.height_mm = 210.0, 297.0
+    cfg.area.width_mm, cfg.area.height_mm = 297.0, 210.0
     p = load_program((EXAMPLES / name).read_text(encoding="utf-8"), cfg,
                      MachineState(position_known=True), name)
     assert p.ok and not p.warnings
     x0, y0, x1, y1 = p.bbox
-    assert x0 >= 0 and y0 >= 0 and x1 <= 210 and y1 <= 297
+    assert x0 >= 0 and y0 >= 0 and x1 <= 297 and y1 <= 210
     assert not p.homes_first                               # G28 yok: sıfır kağıdın köşesi
