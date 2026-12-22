@@ -6,7 +6,7 @@ Dosya yoksa varsayılan değerlerle yorumlu olarak oluşturulur. Kullanıcı dos
 elle düzenleyebilir; eksik anahtarlar varsayılan değeri alır.
 
 Varsayılanlar firmware B12 ile aynı (kaynak: firmware/firmware_css/inc/config.h).
-Tek fark çalışma alanı: varsayılan A4 (X 297 x Y 210 mm), firmware'inki 420 x 360.
+Tek fark çalışma alanı: varsayılan A4 dikey (X 210 x Y 297 mm), firmware'inki 420 x 360.
 Firmware değişirse önce buradaki DEFAULTS güncellenmeli. Her değerin hangi
 firmware sabitinden geldiği yanında yazıyor.
 """
@@ -33,12 +33,12 @@ class SerialConfig:
 class AreaConfig:
     # X: X motorundan avara kulesine uzanan çift destekli raylar (uzun eksen).
     # Y: kalemi taşıyan kol; tek taraftan tutulduğu için kısa eksen o.
-    # Varsayılan alan A4, kağıdın uzun kenarı X'te: (0, 0) kağıdın sol alt
+    # Varsayılan alan A4 dikey, kağıdın uzun kenarı Y'de: (0, 0) kağıdın sol alt
     # köşesi. Firmware'in kendi sınırı daha büyük (config.h: X_MAX_MM = 420,
     # Y_MAX_MM = 360; protocol.FIRMWARE_AREA_MM); uygulama A4'ün dışına
     # komut göndermez. Makine ayarlarından değiştirilebilir.
-    width_mm: float = 297.0           # A4 uzun kenar (X)
-    height_mm: float = 210.0          # A4 kısa kenar (Y)
+    width_mm: float = 210.0           # A4 kısa kenar (X)
+    height_mm: float = 297.0          # A4 uzun kenar (Y)
     #: Kenar payı: kalem kağıda değerken kenardan bu kadar içeride kalınır.
     #: Kalem kalkıkken (köşeye gidip konum tanımlamak, işin sonunda (0, 0)'a
     #: dönmek) alanın tamamı kullanılabilir. Kağıt 0,0'a tam oturmasa da

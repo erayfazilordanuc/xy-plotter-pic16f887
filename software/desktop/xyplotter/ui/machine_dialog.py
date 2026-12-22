@@ -1,7 +1,7 @@
 """
 ui/machine_dialog.py - "Makine ayarları": çalışma alanı (X, Y) ve kalem kalınlığı.
 
-Hazır alanlar (A4, A4 döndürülmüş, A3, makinenin tamamı) tek tıkla seçilir.
+Hazır alanlar (A4 dikey, A4 yatay, A3, makinenin tamamı) tek tıkla seçilir.
 A4 seçilince (0, 0) kağıdın sol alt köşesi olur: kalem oraya getirilip
 "Konumu tanımla" (G92) verilir; uygulama kağıdın dışına hiçbir komut göndermez.
 
@@ -21,9 +21,8 @@ from .theme import set_role
 
 #: (ad, X, Y) mm. Hepsi firmware'in 420 x 360 mm alanına sığar.
 AREA_PRESETS: list[tuple[str, float, float]] = [
-    # X uzun eksen: kağıdın uzun kenarı X'e gelir.
-    ("A4 (X 297 × Y 210 mm)", 297.0, 210.0),
-    ("A4 döndürülmüş (X 210 × Y 297 mm)", 210.0, 297.0),
+    ("A4 dikey (X 210 × Y 297 mm)", 210.0, 297.0),
+    ("A4 yatay (X 297 × Y 210 mm)", 297.0, 210.0),
     ("A3 (X 420 × Y 297 mm)", 420.0, 297.0),
     ("Makinenin tamamı (420 × 360 mm)", 420.0, 360.0),
 ]

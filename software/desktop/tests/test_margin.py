@@ -1,5 +1,5 @@
 """Kenar payı (area.margin_mm): kalem kağıttayken kenardan uzak durur,
-kalem kalkıkken alanın tamamı serbest. Varsayılan A4 (X 297 x Y 210), pay 20 mm."""
+kalem kalkıkken alanın tamamı serbest. Varsayılan A4 dikey (X 210 x Y 297), pay 20 mm."""
 import os
 from pathlib import Path
 
@@ -32,8 +32,8 @@ def load(text):
 
 def test_defaults():
     a = CFG.area
-    assert (a.width_mm, a.height_mm, a.margin_mm) == (297.0, 210.0, 20.0)
-    assert a.drawable() == (20.0, 20.0, 277.0, 190.0)
+    assert (a.width_mm, a.height_mm, a.margin_mm) == (210.0, 297.0, 20.0)
+    assert a.drawable() == (20.0, 20.0, 190.0, 277.0)
     assert CFG.validate() == []
     bad = MachineConfig()
     bad.area.margin_mm = 105                                   # 2 x 105 >= 210
@@ -41,19 +41,19 @@ def test_defaults():
 
 
 def test_pen_up_may_use_the_whole_paper():
-    p = load("G0 X0 Y0\nG0 X297 Y210\nG0 X5 Y5\nG0 X0 Y0\n")
+    p = load("G0 X0 Y0\nG0 X210 Y297\nG0 X5 Y5\nG0 X0 Y0\n")
     assert p.ok and p.ink_bbox is None
 
 
 def test_pen_down_inside_margin_is_ok_and_ink_bbox_ignores_travel():
-    p = load("G0 X20 Y20\nM3\nG1 X277 Y20 F1500\nG1 X277 Y190\nM5\nG0 X0 Y0\n")
+    p = load("G0 X20 Y20\nM3\nG1 X190 Y20 F1500\nG1 X190 Y277\nM5\nG0 X0 Y0\n")
     assert p.ok
-    assert p.ink_bbox == (20, 20, 277, 190) and p.bbox == (0, 0, 277, 190)
+    assert p.ink_bbox == (20, 20, 190, 277) and p.bbox == (0, 0, 190, 277)
 
 
 @pytest.mark.parametrize("text, line", [
     ("G0 X30 Y30\nM3\nG1 X10 Y30 F1500\nM5\n", 3),            # çizgi sol kenar payına
-    ("G0 X30 Y30\nM3\nG1 X30 Y200 F1500\nM5\n", 3),           # üst kenar payına
+    ("G0 X30 Y30\nM3\nG1 X30 Y285 F1500\nM5\n", 3),           # üst kenar payına
     ("G0 X10 Y100\nM3\nM5\n", 2),                             # kalem payın içinde iniyor
     ("G0 X60 Y100\nM3\nG2 I-50 J0\nM5\n", 3),                 # daire (merkez 10,100) taşıyor
 ])
@@ -70,7 +70,7 @@ def test_examples_respect_the_margin():
         assert not [e for e in p.errors if "kenar payı" in e.message], path.name
         if p.ink_bbox:
             x0, y0, x1, y1 = p.ink_bbox
-            assert x0 >= 20 and y0 >= 20 and x1 <= 277 and y1 <= 190, path.name
+            assert x0 >= 20 and y0 >= 20 and x1 <= 190 and y1 <= 277, path.name
 
 
 def test_shapes_stay_out_of_the_margin():
@@ -79,7 +79,7 @@ def test_shapes_stay_out_of_the_margin():
     assert bounds_of([keep_inside(near_edge, CFG)]) == pytest.approx((20, 20, 75, 55))
     big = fit_to_area([Circle(0, 0, 500)], CFG)
     x0, y0, x1, y1 = bounds_of(big)
-    assert y0 == pytest.approx(20) and y1 == pytest.approx(190) and x0 >= 20 and x1 <= 277
+    assert x0 == pytest.approx(20) and x1 == pytest.approx(190) and y0 >= 20 and y1 <= 277
 
 
 @pytest.fixture
@@ -111,7 +111,7 @@ def test_svg_is_placed_inside_the_margin():
         p = load_program(c.text, CFG, KNOWN)
         assert p.ok
         x0, y0, x1, y1 = p.ink_bbox
-        assert x0 >= 20 - 0.01 and y0 >= 20 - 0.01 and x1 <= 277.01 and y1 <= 190.01
+        assert x0 >= 20 - 0.01 and y0 >= 20 - 0.01 and x1 <= 190.01 and y1 <= 277.01
 
 
 def test_dialog_edits_margin_and_refuses_too_big(qapp):
@@ -122,8 +122,8 @@ def test_dialog_edits_margin_and_refuses_too_big(qapp):
     d.margin_mm.setValue(50)
     assert save.isEnabled()
     d._use_preset(0)
-    d.height_mm.setValue(90)                                  # 2 x 50 >= 90: yer kalmıyor
+    d.width_mm.setValue(90)                                   # 2 x 50 >= 90: yer kalmıyor
     assert not save.isEnabled() and "Kenar payı çok büyük" in d.warn.text()
-    d.height_mm.setValue(210)
+    d.width_mm.setValue(210)
     d.margin_mm.setValue(15)
     assert save.isEnabled() and d.apply() and cfg.area.margin_mm == 15
