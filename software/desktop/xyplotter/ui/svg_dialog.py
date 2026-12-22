@@ -2,7 +2,9 @@
 ui/svg_dialog.py - SVG açma penceresi: yerleşim ayarları ve canlı önizleme.
 
 Dosya kartında .svg seçilince açılır. Ayar değiştikçe çizim yeniden çevrilir
-(gcode/svg_import.py) ve kağıt üzerinde gösterilir. "Dosya kartına aç" üretilen
+(gcode/svg_import.py) ve kağıt üzerinde gösterilir. Çizimin yeri 9 hazır
+konumdan seçilir, X/Y kutularına yazılır ya da önizlemede fareyle sürüklenir;
+her durumda kenar payının içinde kalır. "Dosya kartına aç" üretilen
 G-code'u Dosya kartına verir; kontrol, 3B önizleme ve gönderim oradan sürer.
 
 Okuma ve çevirme ayrı bir thread'de yapılır: karmaşık bir SVG saniyeler
@@ -20,7 +22,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QDoubleSpinBox, QGridLayout,
                                QHBoxLayout, QLabel, QPushButton, QRadioButton, QSizePolicy,
-                               QSpinBox, QVBoxLayout, QWidget)
+                               QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
 from ..config import MachineConfig
 from ..gcode import Program, load_program
@@ -31,13 +33,20 @@ from .theme import set_role
 
 
 class PaperPreview(QWidget):
-    """Çalışma alanı ve üstünde çizim."""
+    """Çalışma alanı ve üstünde çizim. Çizim fareyle sürüklenebilir: bırakınca
+    dragged(dx, dy) mm gönderilir, pencere yeni konumla yeniden çevirir."""
+
+    dragged = Signal(float, float)
 
     def __init__(self, cfg: MachineConfig, parent=None) -> None:
         super().__init__(parent)
         self.cfg = cfg
         self.path = QPainterPath()               # makine mm, Y yukarı
         self.message = ""
+        self._k = 1.0                            # 1 mm kaç piksel (son çizimde)
+        self._press: Optional[QPointF] = None
+        self.offset = (0.0, 0.0)                 # sürüklenirken çizimin kayması, mm
+        self.setMouseTracking(True)
         self.setMinimumSize(380, 300)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
@@ -45,6 +54,7 @@ class PaperPreview(QWidget):
         return QSize(560, 460)
 
     def show_lines(self, polylines: list[list[tuple[float, float]]]) -> None:
+        self.offset = (0.0, 0.0)
         self.path = QPainterPath()
         for line in polylines:
             self.path.moveTo(*line[0])
@@ -61,6 +71,7 @@ class PaperPreview(QWidget):
         dark = theme.current_name() == theme.DARK
         w, h = self.cfg.area.width_mm, self.cfg.area.height_mm
         k = min((self.width() - 24) / w, (self.height() - 24) / h)
+        self._k = k
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
@@ -73,6 +84,17 @@ class PaperPreview(QWidget):
         p.setPen(border)
         p.setBrush(QColor("#dfe3ea" if dark else "#ffffff"))
         p.drawRect(QRectF(0, 0, w, h))
+        x0, y0, x1, y1 = self.cfg.area.drawable()
+        if x0 > 0 or y0 > 0:                     # kenar payı: kalemin girmediği şerit
+            band = QPainterPath()
+            band.addRect(QRectF(0, 0, w, h))
+            band.addRect(QRectF(x0, y0, x1 - x0, y1 - y0))
+            p.fillPath(band, QColor(148, 163, 184, 60 if dark else 45))
+            dash = QPen(QColor("#94a3b8"), 1, Qt.DashLine)
+            dash.setCosmetic(True)
+            p.setPen(dash)
+            p.drawRect(QRectF(x0, y0, x1 - x0, y1 - y0))
+        p.translate(*self.offset)
         ink = QPen(QColor("#1e3a8a"), 1.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
         ink.setCosmetic(True)
         p.setPen(ink)
@@ -84,6 +106,38 @@ class PaperPreview(QWidget):
             p.drawText(QRectF(self.rect()).adjusted(40, 20, -40, -20),
                        Qt.AlignCenter | Qt.TextWordWrap, self.message)
         p.end()
+
+    def _on_drawing(self, pos: QPointF) -> bool:
+        """Fare çizimin üstünde mi (kutusunun 5 mm yakınında)?"""
+        if self.path.isEmpty():
+            return False
+        w, h = self.cfg.area.width_mm, self.cfg.area.height_mm
+        k = self._k
+        x = (pos.x() - (self.width() - w * k) / 2) / k
+        y = ((self.height() + h * k) / 2 - pos.y()) / k
+        return self.path.boundingRect().adjusted(-5, -5, 5, 5).contains(QPointF(x, y))
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802 (Qt adı)
+        if event.button() == Qt.LeftButton and self._on_drawing(event.position()):
+            self._press = event.position()
+            self.setCursor(Qt.ClosedHandCursor)
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802 (Qt adı)
+        if self._press is None:
+            self.setCursor(Qt.OpenHandCursor if self._on_drawing(event.position())
+                           else Qt.ArrowCursor)
+            return
+        d = event.position() - self._press
+        self.offset = (d.x() / self._k, -d.y() / self._k)
+        self.update()
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802 (Qt adı)
+        if self._press is None:
+            return
+        self._press = None
+        self.setCursor(Qt.OpenHandCursor)
+        if abs(self.offset[0]) > 0.05 or abs(self.offset[1]) > 0.05:
+            self.dragged.emit(*self.offset)      # çizim yeni yerine çevrilince offset sıfırlanır
 
 
 class SvgDialog(QDialog):
@@ -146,9 +200,43 @@ class SvgDialog(QDialog):
         grid = QGridLayout()
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(8)
-        self.center = QCheckBox("Ortala (değilse sol alta)")
-        self.center.setChecked(True)
-        grid.addWidget(self.center, 0, 0, 1, 2)
+        self.anchor, self.pos = "mc", None      # hazır konum ya da elle konum (sol alt köşe)
+        self.anchors = QButtonGroup(self)
+        cells = QGridLayout()
+        cells.setSpacing(2)
+        for r, row in enumerate("tmb"):
+            for c, col in enumerate("lcr"):
+                b = QToolButton()
+                b.setText("↖↑↗←•→↙↓↘"[r * 3 + c])
+                b.setCheckable(True)
+                b.setFixedSize(30, 26)
+                b.setObjectName(f"svg_anchor_{row}{col}")
+                b.setToolTip({"t": "üst", "m": "orta", "b": "alt"}[row] + " "
+                             + {"l": "sol", "c": "orta", "r": "sağ"}[col])
+                b.setChecked(row + col == "mc")
+                self.anchors.addButton(b)
+                b.clicked.connect(lambda _=False, a=row + col: self._set_anchor(a))
+                cells.addWidget(b, r, c)
+        self.pos_x = self._mm_spin(cfg.area.width_mm)
+        self.pos_y = self._mm_spin(cfg.area.height_mm)
+        xy = QHBoxLayout()
+        xy.setSpacing(6)
+        for name, spin in (("X", self.pos_x), ("Y", self.pos_y)):
+            xy.addWidget(QLabel(name))
+            xy.addWidget(spin, 1)
+            spin.valueChanged.connect(self._typed_pos)
+        place_box = QVBoxLayout()
+        place_box.setSpacing(4)
+        place_box.addLayout(xy)
+        hint = QLabel("Sol alt köşe. Önizlemede çizimi fareyle de sürükleyebilirsiniz.")
+        hint.setWordWrap(True)
+        set_role(hint, "muted")
+        place_box.addWidget(hint)
+        grid.addWidget(QLabel("Konum"), 0, 0, Qt.AlignTop)
+        konum = QHBoxLayout()
+        konum.addLayout(cells)
+        konum.addLayout(place_box, 1)
+        grid.addLayout(konum, 0, 1)
         self.margin = QSpinBox()
         # Makinenin kenar payından az olamaz: kalem o şeride girmez.
         self.margin.setRange(int(math.ceil(cfg.area.margin_mm)), 150)
@@ -226,7 +314,8 @@ class SvgDialog(QDialog):
         self._later.timeout.connect(self._start)
         self._finished.connect(self._on_finished)
         self.fit.toggled.connect(lambda on: self.scale.setEnabled(not on))
-        for signal in (self.fit.toggled, self.scale.valueChanged, self.center.toggled,
+        self.preview.dragged.connect(self._dragged)
+        for signal in (self.fit.toggled, self.scale.valueChanged,
                        self.margin.valueChanged, self.tolerance.valueChanged,
                        self.feed.valueChanged, self.home.toggled):
             signal.connect(self._changed)
@@ -237,8 +326,48 @@ class SvgDialog(QDialog):
     def options(self) -> SvgOptions:
         return SvgOptions(fit=self.fit.isChecked(), scale=self.scale.value() / 100,
                           margin_mm=float(self.margin.value()), rotate=self.angle,
-                          center=self.center.isChecked(), tolerance_mm=self.tolerance.value(),
+                          anchor="" if self.pos else self.anchor, pos=self.pos,
+                          tolerance_mm=self.tolerance.value(),
                           feed=float(self.feed.value()), home=self.home.isChecked())
+
+    @staticmethod
+    def _mm_spin(top: float) -> QDoubleSpinBox:
+        s = QDoubleSpinBox()
+        s.setRange(0.0, top)
+        s.setDecimals(1)
+        s.setSingleStep(5.0)
+        s.setSuffix(" mm")
+        s.setKeyboardTracking(False)             # yazarken her rakamda çevirmesin
+        return s
+
+    def _set_anchor(self, anchor: str) -> None:
+        self.anchor, self.pos = anchor, None
+        self._changed()
+
+    def _clear_anchor(self) -> None:
+        self.anchors.setExclusive(False)         # hiçbiri seçili olmasın: elle konum
+        for b in self.anchors.buttons():
+            b.setChecked(False)
+        self.anchors.setExclusive(True)
+
+    def set_position(self, x: float, y: float) -> None:
+        """Elle konum (sol alt köşe, mm). Kenar payının dışına taşan değer içeri alınır."""
+        self.pos = (x, y)
+        self._clear_anchor()
+        self._changed()
+
+    def _typed_pos(self, *_args) -> None:
+        self.set_position(self.pos_x.value(), self.pos_y.value())
+
+    def _dragged(self, dx: float, dy: float) -> None:
+        ox, oy = self._current.origin if self._current is not None else (0.0, 0.0)
+        self.set_position(ox + dx, oy + dy)
+
+    def _show_origin(self, origin: tuple[float, float]) -> None:
+        for spin, v in zip((self.pos_x, self.pos_y), origin):
+            spin.blockSignals(True)
+            spin.setValue(v)
+            spin.blockSignals(False)
 
     def _turn(self) -> None:
         self.angle = (self.angle + 90) % 360
@@ -289,6 +418,7 @@ class SvgDialog(QDialog):
         result, p = result
         self._current, self._program = result, p
         self.preview.show_lines(result.polylines)
+        self._show_origin(result.origin)
         d, k = self.drawing, result.scale
         w, h = d.width_mm * k, d.height_mm * k
         if self.angle % 180:

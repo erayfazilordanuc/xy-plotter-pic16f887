@@ -8,7 +8,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QToolButton  # noqa: E402
 
 from fullarea import full_area_config  # noqa: E402
 from xyplotter import protocol  # noqa: E402
@@ -180,3 +180,41 @@ def test_selftest_used_by_the_exe_build_passes(tmp_path):
                           timeout=60)
     assert done.returncode == 0, report.read_text(encoding="utf-8")
     assert "KALDI" not in report.read_text(encoding="utf-8")
+
+
+def test_place_anchors_and_position_stay_inside_the_margin():
+    from xyplotter.gcode.svg_import import place
+    a = (50, 40, 210, 297, 20)                                   # 50 x 40 çizim, A4 dikey, pay 20
+    assert place(SvgOptions(anchor="tl"), *a) == (20, 237)
+    assert place(SvgOptions(anchor="br"), *a) == (140, 20)
+    assert place(SvgOptions(anchor="mc"), *a) == (80, 128.5)
+    assert place(SvgOptions(pos=(60, 70)), *a) == (60, 70)
+    assert place(SvgOptions(pos=(-30, 999)), *a) == (20, 237)   # kağıttan taşan konum içeri
+
+
+def test_dialog_places_the_drawing_where_chosen(qapp):
+    from xyplotter.config import MachineConfig
+    from xyplotter.ui.svg_dialog import SvgDialog
+    cfg = MachineConfig()                                         # A4 dikey, 20 mm pay
+    d = SvgDialog(EXAMPLE, cfg)
+    d.show()
+    d.real.setChecked(True)
+    d.scale.setValue(50)                                          # 60 x 60 mm çiçek
+    wait(qapp, d)
+    d.findChild(QToolButton, "svg_anchor_tl").click()             # sol üst
+    wait(qapp, d)
+    x0, y0, x1, y1 = box(d._current.polylines)
+    assert x0 == pytest.approx(20, abs=.05) and y1 == pytest.approx(277, abs=.05)
+    assert (d.pos_x.value(), d.pos_y.value()) == pytest.approx(d._current.origin, abs=.05)
+    d.pos_x.setValue(100)                                         # elle X/Y
+    d.pos_y.setValue(50)
+    wait(qapp, d)
+    assert d._current.origin == pytest.approx((100, 50))
+    assert not any(b.isChecked() for b in d.anchors.buttons())    # elle konum: hazır konum yok
+    d.preview.dragged.emit(10.0, 20.0)                            # önizlemede sürükleme
+    wait(qapp, d)
+    assert d._current.origin == pytest.approx((110, 70))
+    d.preview.dragged.emit(500.0, 0.0)                            # sağa çok sürükle: payda durur
+    wait(qapp, d)
+    x0, y0, x1, y1 = box(d._current.polylines)
+    assert x1 <= 190 + .05 and d.btn_ok.isEnabled()

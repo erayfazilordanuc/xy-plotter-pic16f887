@@ -26,7 +26,7 @@ import re
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 from ..config import MachineConfig
 
@@ -61,6 +61,12 @@ class SvgOptions:
     margin_mm: float = 10.0                  # makinenin kenar payı büyükse o kullanılır
     rotate: int = 0                          # saat yönünün tersine, 90'ın katı
     center: bool = True                      # değilse sol alta (kenar boşluğuyla)
+    #: Hazır konum: satır b/m/t (alt, orta, üst) + sütun l/c/r (sol, orta, sağ),
+    #: ör. "tl" = sol üst. Boşsa center kullanılır.
+    anchor: str = ""
+    #: Elle konum: çizimin sol alt köşesi (mm). Verilirse anchor ve center
+    #: yok sayılır. Kenar payının dışına taşmasın diye içeri kırpılır.
+    pos: Optional[tuple[float, float]] = None
     tolerance_mm: float = 0.2
     feed: float = 1500.0
     home: bool = False
@@ -72,6 +78,7 @@ class Converted:
     polylines: list[list[tuple[float, float]]]   # önizleme, makine mm
     paths_before: int                        # birleştirmeden önceki çizgi sayısı
     scale: float                             # uygulanan ölçek
+    origin: tuple[float, float] = (0.0, 0.0)  # çizimin sol alt köşesi, makine mm
 
 
 def check_content(svg: str) -> list[str]:
@@ -136,10 +143,7 @@ def convert(drawing: SvgDrawing, opt: SvgOptions, cfg: MachineConfig,
     k = opt.scale
     if opt.fit:
         k = min(room_w / max(x1 - x0, 1e-6), room_h / max(y1 - y0, 1e-6))
-    if opt.center:
-        dx, dy = (area_w - (x1 - x0) * k) / 2, (area_h - (y1 - y0) * k) / 2
-    else:
-        dx = dy = margin
+    dx, dy = place(opt, (x1 - x0) * k, (y1 - y0) * k, area_w, area_h, margin)
     lines.translate(-x0, -y0)
     lines.scale(k)
     lines.translate(dx, dy)
@@ -165,8 +169,25 @@ def convert(drawing: SvgDrawing, opt: SvgOptions, cfg: MachineConfig,
     head = (f"; {name} - XY Plotter Kontrol (vpype) ile çevrildi\n"
             f"; {len(polylines)} yol (birleştirmeden önce {before}), ölçek {k * 100:.1f}%, "
             f"tolerans {opt.tolerance_mm:g} mm\n")
-    return Converted(head + ("G28\n" if opt.home else "") + body, polylines, before, k)
+    return Converted(head + ("G28\n" if opt.home else "") + body, polylines, before, k, (dx, dy))
+
+
+def place(opt: SvgOptions, w: float, h: float, area_w: float, area_h: float,
+          margin: float) -> tuple[float, float]:
+    """w x h mm'lik çizimin sol alt köşesi nereye gelsin (kenar payının içinde)."""
+    lo_x, hi_x = margin, max(area_w - margin - w, margin)
+    lo_y, hi_y = margin, max(area_h - margin - h, margin)
+    if opt.pos is not None:
+        return (min(max(opt.pos[0], lo_x), hi_x), min(max(opt.pos[1], lo_y), hi_y))
+    if opt.anchor:
+        row, col = opt.anchor[0], opt.anchor[1]
+        x = {"l": lo_x, "c": (area_w - w) / 2, "r": hi_x}[col]
+        y = {"b": lo_y, "m": (area_h - h) / 2, "t": hi_y}[row]
+        return x, y
+    if opt.center:
+        return (area_w - w) / 2, (area_h - h) / 2
+    return margin, margin
 
 
 __all__ = ["Converted", "SvgDrawing", "SvgError", "SvgOptions", "check_content", "convert",
-           "read_svg"]
+           "place", "read_svg"]
