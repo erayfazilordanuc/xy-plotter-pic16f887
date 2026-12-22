@@ -8,13 +8,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication, QPushButton, QToolButton  # noqa: E402
 
+from fullarea import full_area_config  # noqa: E402
 from xyplotter.config import MachineConfig  # noqa: E402
 from xyplotter.mock_device import MockDevice  # noqa: E402
 from xyplotter.transport import MOCK_PORT_NAME, MockTransport  # noqa: E402
 from xyplotter.ui import theme  # noqa: E402
 from xyplotter.ui.main_window import MainWindow  # noqa: E402
 
-CFG = MachineConfig()
+CFG = full_area_config()
 NO_HOME = "G0 X10 Y10\nM3\nG1 X50 Y10\nM5\n"
 
 

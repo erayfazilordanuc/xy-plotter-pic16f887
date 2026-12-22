@@ -3,12 +3,13 @@ from pathlib import Path
 
 import pytest
 
+from fullarea import full_area_config  # noqa: E402
 from xyplotter.config import MachineConfig
 from xyplotter.gcode import MachineState, load_program, resume_lines
 from xyplotter.gcode.program import ERROR, INFO, WARNING, split_commands
 from xyplotter.mock_device import MockDevice
 
-CFG = MachineConfig()
+CFG = full_area_config()
 HOMED = MachineState(position_known=True, homed=True)
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 

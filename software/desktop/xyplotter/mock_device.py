@@ -37,6 +37,7 @@ from collections import deque
 from typing import Callable, Optional
 
 from .config import MachineConfig
+from .protocol import FIRMWARE_AREA_MM
 from .gcode.timing import arc_time
 
 VERSION = "B12"
@@ -376,8 +377,11 @@ class MockDevice:
         return E_OK
 
     def _half_steps(self) -> tuple[int, int]:
+        # Firmware'in sınırı (config.h), uygulamanın alanı değil: uygulama A4'e
+        # kısıtlasa da kart 420 x 360'a kadar kabul eder.
         spm = self.cfg.motion.steps_per_mm
-        return (int(self.cfg.area.width_mm * spm) // 2, int(self.cfg.area.height_mm * spm) // 2)
+        fx, fy = FIRMWARE_AREA_MM
+        return (int(fx * spm) // 2, int(fy * spm) // 2)
 
     def _exec_g(self) -> int:
         code = self._code

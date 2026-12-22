@@ -10,13 +10,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+from fullarea import full_area_config  # noqa: E402
 from xyplotter import protocol  # noqa: E402
 from xyplotter.config import MachineConfig  # noqa: E402
 from xyplotter.gcode import MachineState, load_program  # noqa: E402
 from xyplotter.gcode.svg_import import SvgError, SvgOptions, convert, read_svg  # noqa: E402
 from xyplotter.mock_device import MockDevice  # noqa: E402
 
-CFG = MachineConfig()
+CFG = full_area_config()
 HOME = MachineState(position_known=True, homed=True)
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "07_cicek.svg"
 

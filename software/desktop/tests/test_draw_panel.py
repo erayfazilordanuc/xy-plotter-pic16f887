@@ -10,6 +10,7 @@ from PySide6.QtCore import QPointF, Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+from fullarea import full_area_config  # noqa: E402
 from xyplotter.config import MachineConfig, load_config  # noqa: E402
 from xyplotter.gcode.drawing import Circle, Polyline, Text  # noqa: E402
 from xyplotter.mock_device import MockDevice  # noqa: E402
@@ -17,7 +18,7 @@ from xyplotter.transport import MOCK_PORT_NAME, MockTransport  # noqa: E402
 from xyplotter.ui import theme  # noqa: E402
 from xyplotter.ui.draw_panel import CIRCLE, LINE, RECT, SELECT, TEXT, DrawPanel  # noqa: E402
 
-CFG = MachineConfig()
+CFG = full_area_config()
 
 
 @pytest.fixture(scope="module")

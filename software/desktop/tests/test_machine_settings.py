@@ -76,7 +76,10 @@ def test_area_presets(qapp):
     assert all(firmware_notes(w, h) == [] for _n, w, h in AREA_PRESETS)   # hepsi firmware'e sığar
     assert preset_index(297, 210) == 0 and preset_index(210, 297) == 1 and preset_index(420, 360) == 3
     assert preset_index(300, 200) == -1
+    assert (MachineConfig().area.width_mm, MachineConfig().area.height_mm) == (297.0, 210.0)
     d = MachineDialog(MachineConfig())
+    assert d.preset.currentIndex() == 0                    # varsayılan A4, uzun kenar X'te
+    d._use_preset(3)
     assert d.preset.currentText().startswith("Makinenin tamamı")
     d._use_preset(0)
     assert d.values()[:2] == (297.0, 210.0)

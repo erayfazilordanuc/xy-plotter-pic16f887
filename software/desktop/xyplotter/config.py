@@ -6,6 +6,7 @@ Dosya yoksa varsayılan değerlerle yorumlu olarak oluşturulur. Kullanıcı dos
 elle düzenleyebilir; eksik anahtarlar varsayılan değeri alır.
 
 Varsayılanlar firmware B12 ile aynı (kaynak: firmware/firmware_css/inc/config.h).
+Tek fark çalışma alanı: varsayılan A4 (X 297 x Y 210 mm), firmware'inki 420 x 360.
 Firmware değişirse önce buradaki DEFAULTS güncellenmeli. Her değerin hangi
 firmware sabitinden geldiği yanında yazıyor.
 """
@@ -31,8 +32,12 @@ class SerialConfig:
 class AreaConfig:
     # X: X motorundan avara kulesine uzanan çift destekli raylar (uzun eksen).
     # Y: kalemi taşıyan kol; tek taraftan tutulduğu için kısa eksen o.
-    width_mm: float = 420.0           # config.h: X_MAX_MM (X ekseni 0..420)
-    height_mm: float = 360.0          # config.h: Y_MAX_MM (Y ekseni 0..360)
+    # Varsayılan alan A4, kağıdın uzun kenarı X'te: (0, 0) kağıdın sol alt
+    # köşesi. Firmware'in kendi sınırı daha büyük (config.h: X_MAX_MM = 420,
+    # Y_MAX_MM = 360; protocol.FIRMWARE_AREA_MM); uygulama A4'ün dışına
+    # komut göndermez. Makine ayarlarından değiştirilebilir.
+    width_mm: float = 297.0           # A4 uzun kenar (X)
+    height_mm: float = 210.0          # A4 kısa kenar (Y)
     #: G2/G3 yaylarının tam dairesi hiçbir eksende bu değeri aşamaz: firmware
     #: yay hesabını 16 bitle yapıyor (16383 x 2 = 32766 adım = 409,575 mm).
     #: 420 mm'lik X'te üst kenara ~10 mm kalan yaylar bu yüzden ERR 4 verir.

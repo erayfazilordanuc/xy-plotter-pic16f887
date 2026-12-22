@@ -10,6 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QLibraryInfo, QPointF, QTranslator  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
+from fullarea import full_area_config  # noqa: E402
 from xyplotter.config import MachineConfig  # noqa: E402
 from xyplotter.controller import PlotterController  # noqa: E402
 from xyplotter.gcode import MachineState, load_program, move_time  # noqa: E402
@@ -21,7 +22,7 @@ from xyplotter.ui import theme  # noqa: E402
 from xyplotter.ui.live_view import LivePanel  # noqa: E402
 from xyplotter.ui.scene3d import Camera  # noqa: E402
 
-CFG = MachineConfig()
+CFG = full_area_config()
 HOME = MachineState(position_known=True, homed=True)
 
 

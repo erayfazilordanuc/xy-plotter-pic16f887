@@ -4,6 +4,7 @@ import random
 
 import pytest
 
+from fullarea import full_area_config  # noqa: E402
 from xyplotter import protocol
 from xyplotter.config import MachineConfig
 from xyplotter.gcode import MachineState, load_program
@@ -15,7 +16,7 @@ from xyplotter.gcode.simplify import rdp, resample, segment_distance, smooth
 from xyplotter.gcode.strokefont import _G, glyph, missing, text_strokes
 from xyplotter.mock_device import MockDevice
 
-CFG = MachineConfig()
+CFG = full_area_config()
 HOME = MachineState(position_known=True, homed=True)
 
 

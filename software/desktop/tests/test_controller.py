@@ -11,6 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication, QPushButton  # noqa: E402
 
+from fullarea import full_area_config  # noqa: E402
 from xyplotter.config import MachineConfig  # noqa: E402
 from xyplotter.controller import LOG_ERR, LOG_WARN, PlotterController  # noqa: E402
 from xyplotter.mock_device import MockDevice  # noqa: E402
@@ -24,7 +25,7 @@ def qapp():
 
 @pytest.fixture
 def ctrl(qapp):
-    c = PlotterController(MachineConfig())
+    c = PlotterController(full_area_config())
     c.logs = []
     c.log.connect(lambda kind, text: c.logs.append((kind, text)))
     t = MockTransport(MockDevice(), threaded=False)
@@ -101,7 +102,7 @@ def test_timeout_scales_with_move_length(ctrl):
 
 def test_main_window_smoke(qapp):
     from xyplotter.ui.main_window import MainWindow
-    w = MainWindow(MachineConfig())
+    w = MainWindow(full_area_config())
     w.ctrl.connect_to(MOCK_PORT_NAME, transport=MockTransport(MockDevice(), threaded=False))
     assert w.connect_btn.text() == "Bağlantıyı kes"
     w.panel.findChild(QPushButton, "quick_G28").click()
@@ -312,7 +313,7 @@ def test_dark_theme_switch_repaints(qapp, monkeypatch):
     btn = QToolButton()
     bind_icon(btn, "house", 18)
     before = btn.icon().cacheKey()
-    w = MainWindow(MachineConfig())
+    w = MainWindow(full_area_config())
     assert w.theme_action.text() == "Koyu temaya geç"
     w.toggle_theme()
     try:
@@ -346,7 +347,7 @@ def test_connect_survives_arduino_style_reset(qapp):
                 return
             super().write(data)
 
-    c = PlotterController(MachineConfig())
+    c = PlotterController(full_area_config())
     logs = []
     c.log.connect(lambda k, t: logs.append((k, t)))
     c.connect_to(MOCK_PORT_NAME, transport=LossyTransport())
