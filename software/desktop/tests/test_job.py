@@ -179,3 +179,39 @@ def test_job_panel_errors_disable_send_and_offer_force(qapp, monkeypatch):
     force.click()
     assert "ERR 4" in panel.lbl_result.text() and "Satır 11" in panel.lbl_result.text()
     w.close()
+
+
+def test_frame_lines_pen_up_corners():
+    from xyplotter.gcode import frame_lines
+    assert frame_lines((10, 10, 200, 287), 1500) == [
+        "M5", "G1 X10 Y10 F1500", "G1 X200 Y10", "G1 X200 Y287", "G1 X10 Y287", "G1 X10 Y10"]
+
+
+def test_job_panel_trace_frame_needs_position_then_runs_pen_up(ctrl, monkeypatch):
+    from xyplotter.ui import job_panel as jp
+    panel = jp.JobPanel(ctrl, CFG)
+    asked = []
+    monkeypatch.setattr(jp.QMessageBox, "information", lambda *a, **k: asked.append(a))
+    panel.load_text("G0 X20 Y30\nM3\nG1 X120 Y30 F1500\nG1 X120 Y80\nM5\n", "t.gcode")
+    assert panel.btn_frame.isEnabled()
+    assert not panel.trace_frame() and asked              # konum bilinmiyor: gezmez
+    assert ctrl.set_position(0, 0)
+    assert panel.trace_frame()
+    assert ctrl.results[-1].status == "done"
+    dev = ctrl.mock.device
+    assert dev.position_mm == (20, 30) and not dev.pen_down  # başladığı köşede bitti, kalem kalkık
+    assert "M3" not in [c for c, _ in dev.executed[-6:]]  # gezerken kalem hiç inmedi
+
+
+@pytest.mark.parametrize("name", ["08_a4_kenar_testi.gcode", "09_a4_cerceve.gcode",
+                                  "10_a4_test_sayfasi.gcode"])
+def test_a4_examples_fit_a4_area(name):
+    from xyplotter.gcode import MachineState
+    cfg = MachineConfig()
+    cfg.area.width_mm, cfg.area.height_mm = 210.0, 297.0
+    p = load_program((EXAMPLES / name).read_text(encoding="utf-8"), cfg,
+                     MachineState(position_known=True), name)
+    assert p.ok and not p.warnings
+    x0, y0, x1, y1 = p.bbox
+    assert x0 >= 0 and y0 >= 0 and x1 <= 210 and y1 <= 297
+    assert not p.homes_first                               # G28 yok: sıfır kağıdın köşesi

@@ -389,5 +389,19 @@ def resume_lines(program: Program, index: int, now: MachineState,
     return out
 
 
+def frame_lines(bbox: tuple[float, float, float, float], feed: float) -> list[str]:
+    """Çizimin kapladığı dikdörtgeni kalem kalkıkken gezen satırlar.
+
+    Çizmeden önce kağıdın ve kalemin yeri, makinenin bir yere çarpıp
+    çarpmadığı görülsün diye. Kalem önce kalkar; köşelere G1 ile (feed hızında,
+    G0'ın tam hızıyla değil) gidilir ve başlanan köşede durulur.
+    """
+    x0, y0, x1, y1 = bbox
+    out = ["M5", protocol.build_line("G1", X=x0, Y=y0, F=feed)]
+    for x, y in ((x1, y0), (x1, y1), (x0, y1), (x0, y0)):
+        out.append(protocol.build_line("G1", X=x, Y=y))
+    return out
+
+
 __all__ = ["ERROR", "INFO", "WARNING", "Issue", "Program", "describe_time",
-           "load_program", "resume_lines"]
+           "frame_lines", "load_program", "resume_lines"]

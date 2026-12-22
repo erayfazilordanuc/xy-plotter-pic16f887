@@ -1,18 +1,40 @@
 """
 ui/machine_dialog.py - "Makine ayarları": çalışma alanı (X, Y) ve kalem kalınlığı.
 
+Hazır alanlar (A4 dikey / yatay, A3 yatay, makinenin tamamı) tek tıkla seçilir.
+A4 seçilince (0, 0) kağıdın sol alt köşesi olur: kalem oraya getirilip
+"Konumu tanımla" (G92) verilir; uygulama kağıdın dışına hiçbir komut göndermez.
+
 Değerler machine.toml'a yazılır ve uygulamada hemen geçerli olur. Firmware'in
 kendi sınırı (config.h: X_MAX_MM, Y_MAX_MM) ayrıdır: uygulamadaki alan ondan
 küçükse firmware'e dokunmak gerekmez; büyükse kart o hedeflerde ERR 4 verir.
 """
 from __future__ import annotations
 
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLabel,
-                               QVBoxLayout)
+from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
+                               QLabel, QVBoxLayout)
 
 from ..config import AREA_RANGE, PEN_WIDTH_RANGE, MachineConfig
 from ..protocol import FIRMWARE_AREA_MM, FIRMWARE_HOME_MAX_MM
 from .theme import set_role
+
+
+#: (ad, X, Y) mm. Hepsi firmware'in 420 x 360 mm alanına sığar.
+AREA_PRESETS: list[tuple[str, float, float]] = [
+    ("A4 dikey (210 × 297 mm)", 210.0, 297.0),
+    ("A4 yatay (297 × 210 mm)", 297.0, 210.0),
+    ("A3 yatay (420 × 297 mm)", 420.0, 297.0),
+    ("Makinenin tamamı (420 × 360 mm)", 420.0, 360.0),
+]
+CUSTOM = "Özel"
+
+
+def preset_index(width: float, height: float) -> int:
+    """Alan hazır alanlardan birine eşitse onun sırası, değilse -1."""
+    for i, (_name, w, h) in enumerate(AREA_PRESETS):
+        if abs(w - width) < 1e-6 and abs(h - height) < 1e-6:
+            return i
+    return -1
 
 
 def firmware_notes(width: float, height: float) -> list[str]:
@@ -38,6 +60,13 @@ class MachineDialog(QDialog):
         lay = QVBoxLayout(self)
 
         form = QFormLayout()
+        self.preset = QComboBox()
+        self.preset.setObjectName("area_preset")
+        for name, _w, _h in AREA_PRESETS:
+            self.preset.addItem(name)
+        self.preset.addItem(CUSTOM)
+        self.preset.setToolTip("Kağıt boyuna göre hazır alan. (0, 0) kağıdın sol alt köşesidir.")
+        form.addRow("Hazır alan", self.preset)
         self.width_mm = self._spin(cfg.area.width_mm, *AREA_RANGE, 1.0, 0, " mm")
         self.height_mm = self._spin(cfg.area.height_mm, *AREA_RANGE, 1.0, 0, " mm")
         self.pen_mm = self._spin(cfg.pen.width_mm, *PEN_WIDTH_RANGE, 0.05, 2, " mm")
@@ -49,9 +78,10 @@ class MachineDialog(QDialog):
         form.addRow("Kalem kalınlığı", self.pen_mm)
         lay.addLayout(form)
 
-        info = QLabel("Makineyi kurduktan sonra kalemin gerçekten gidebildiği uzunlukları "
-                      "ölçüp yazın. Firmware'in sınırından küçük bir alan için firmware'e "
-                      "dokunmak gerekmez: uygulama hiçbir komutu bu alanın dışına göndermez.")
+        info = QLabel("Uygulama hiçbir komutu bu alanın dışına göndermez; elle hareketler de "
+                      "kenarda durur. Kağıt boyunu seçtiyseniz kalemi kağıdın sol alt köşesine "
+                      "getirip 'Konumu tanımla' (G92) verin: (0, 0) orası olur. Firmware'in "
+                      "sınırından küçük bir alan için firmware'e dokunmak gerekmez.")
         info.setWordWrap(True)
         set_role(info, "muted")
         lay.addWidget(info)
@@ -73,7 +103,9 @@ class MachineDialog(QDialog):
         else:
             for s in (self.width_mm, self.height_mm):
                 s.valueChanged.connect(self._check)
+            self.preset.activated.connect(self._use_preset)
             self._check()
+        self._show_preset()
 
     @staticmethod
     def _spin(value: float, lo: float, hi: float, step: float, decimals: int,
@@ -86,7 +118,18 @@ class MachineDialog(QDialog):
         s.setValue(value)
         return s
 
+    def _use_preset(self, index: int) -> None:
+        if 0 <= index < len(AREA_PRESETS):
+            _name, w, h = AREA_PRESETS[index]
+            self.width_mm.setValue(w)
+            self.height_mm.setValue(h)
+
+    def _show_preset(self) -> None:
+        i = preset_index(self.width_mm.value(), self.height_mm.value())
+        self.preset.setCurrentIndex(i if i >= 0 else len(AREA_PRESETS))
+
     def _check(self, *_args) -> None:
+        self._show_preset()
         self.warn.setText("\n\n".join(firmware_notes(self.width_mm.value(),
                                                      self.height_mm.value())))
 

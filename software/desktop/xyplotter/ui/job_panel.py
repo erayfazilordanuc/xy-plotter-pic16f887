@@ -29,7 +29,8 @@ from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QListWi
 
 from ..config import MachineConfig
 from ..controller import PlotterController
-from ..gcode.program import ERROR, INFO, WARNING, Program, describe_time, load_program
+from ..gcode.program import (ERROR, INFO, WARNING, Program, describe_time, frame_lines,
+                             load_program)
 from ..streamer import JobResult, State
 from . import theme
 from .icons import ON_ACCENT, bind_icon, icon
@@ -135,6 +136,14 @@ class JobPanel(QWidget):
         self.btn_send.setIconSize(QSize(18, 18))
         set_role(self.btn_send, "primary")
         self.btn_send.clicked.connect(lambda: self._send_clicked(force=False))
+        self.btn_frame = QPushButton("Çerçeveyi gez")
+        self.btn_frame.setObjectName("job_frame")
+        bind_icon(self.btn_frame, "scan", 18)
+        self.btn_frame.setIconSize(QSize(18, 18))
+        self.btn_frame.setToolTip("Kalem kalkık, çizimin kapladığı dikdörtgenin köşelerini gezer. "
+                                  "Göndermeden önce kağıt doğru yerde mi, makine bir yere "
+                                  "çarpıyor mu görün. Durdur ile kesilebilir.")
+        self.btn_frame.clicked.connect(self._trace_frame)
         self.btn_pause = QPushButton("Duraklat")
         self.btn_pause.setObjectName("job_pause")
         bind_icon(self.btn_pause, "pause", 18)
@@ -155,7 +164,7 @@ class JobPanel(QWidget):
         self.btn_force.setToolTip("Firmware hatalı satırda ERR verip durur; ERR'de durmayı "
                                   "denemek için")
         self.btn_force.clicked.connect(self._confirm_force)
-        for b in (self.btn_send, self.btn_pause, self.btn_stop, self.btn_force):
+        for b in (self.btn_send, self.btn_frame, self.btn_pause, self.btn_stop, self.btn_force):
             row.addWidget(b)
         row.addStretch(1)
         self.lbl_result = QLabel("")
@@ -287,6 +296,27 @@ class JobPanel(QWidget):
         self._fit_later()
         if not apply_choice(self.ctrl, choice):
             self._forget_send()
+
+    def trace_frame(self) -> bool:
+        """Açık dosyanın kapladığı alanı kalem kalkıkken gez (küçük bir iş olarak:
+        ilerleme, Duraklat ve Durdur aynen çalışır)."""
+        p = self.program
+        if p is None or not p.bbox or self.ctrl.streamer.job_active:
+            return False
+        if not self.ctrl.planned.position_known:
+            # Konum bilinmeden gezmek anlamsız: çerçeve kağıdın değil, kalemin
+            # rastgele durduğu yere göre olurdu (ve alan dışına taşabilirdi).
+            QMessageBox.information(
+                self, "Konum bilinmiyor",
+                "Çerçeveyi gezmeden önce konumu belirleyin: Sıfırla (G28) ya da kalemi "
+                "kağıdın sol alt köşesine getirip 'Konumu tanımla' (G92).")
+            return False
+        text = "\n".join(frame_lines(p.bbox, self.cfg.jog.feed_mm_min))
+        frame = load_program(text, self.cfg, self.ctrl.planned, name=f"Çerçeve: {p.name}")
+        return frame.ok and self.ctrl.start_job(frame)
+
+    def _trace_frame(self) -> None:
+        self.trace_frame()
 
     def _forget_send(self) -> None:
         if self._after_position is not None:
@@ -439,6 +469,8 @@ class JobPanel(QWidget):
         self.btn_send.setVisible(not active)
         self.btn_send.setEnabled(connected and p is not None and p.ok)
         self.btn_send.setToolTip("" if connected else "Önce bağlanın")
+        self.btn_frame.setVisible(not active and p is not None and bool(p.bbox))
+        self.btn_frame.setEnabled(connected and p is not None and p.ok)
         self.btn_force.setVisible(not active and p is not None and p.sendable_anyway)
         self.btn_force.setEnabled(connected)
         self.btn_pause.setVisible(active)

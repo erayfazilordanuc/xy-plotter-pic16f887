@@ -1,0 +1,107 @@
+; Örnek 10 - A4 test sayfası (~3 dk)
+; Alan: A4 dikey 210 x 297 mm (Makine ayarları > Hazır alan > A4 dikey).
+; G28 YOK: (0, 0) kağıdın sol alt köşesi. Kalemi oraya getirip
+; "Konumu tanımla" (G92) verin; uygulama Gönder'de de soruyor.
+; Çerçeve, alt kenarda 10 mm'lik cetvel, ortada R30/60/90 daireler,
+; köşegenler. Daireler yuvarlak değilse X ve Y adım/mm'si farklı.
+M5
+G0 X10 Y10
+M3
+G1 X200 Y10 F1500
+G1 X200 Y287
+G1 X10 Y287
+G1 X10 Y10
+M5
+G0 X20 Y10
+M3
+G1 X20 Y14
+M5
+G0 X30 Y14
+M3
+G1 X30 Y10
+M5
+G0 X40 Y10
+M3
+G1 X40 Y14
+M5
+G0 X50 Y18
+M3
+G1 X50 Y10
+M5
+G0 X60 Y10
+M3
+G1 X60 Y14
+M5
+G0 X70 Y14
+M3
+G1 X70 Y10
+M5
+G0 X80 Y10
+M3
+G1 X80 Y14
+M5
+G0 X90 Y14
+M3
+G1 X90 Y10
+M5
+G0 X100 Y10
+M3
+G1 X100 Y18
+M5
+G0 X110 Y14
+M3
+G1 X110 Y10
+M5
+G0 X120 Y10
+M3
+G1 X120 Y14
+M5
+G0 X130 Y14
+M3
+G1 X130 Y10
+M5
+G0 X140 Y10
+M3
+G1 X140 Y14
+M5
+G0 X150 Y18
+M3
+G1 X150 Y10
+M5
+G0 X160 Y10
+M3
+G1 X160 Y14
+M5
+G0 X170 Y14
+M3
+G1 X170 Y10
+M5
+G0 X180 Y10
+M3
+G1 X180 Y14
+M5
+G0 X190 Y14
+M3
+G1 X190 Y10
+M5
+G0 X135 Y148.5
+M3
+G2 I-30 J0
+M5
+G0 X165 Y148.5
+M3
+G2 I-60 J0
+M5
+G0 X195 Y148.5
+M3
+G2 I-90 J0
+M5
+G0 X10 Y30
+M3
+G1 X200 Y287
+M5
+G0 X200 Y30
+M3
+G1 X10 Y287
+M5
+G0 X0 Y0

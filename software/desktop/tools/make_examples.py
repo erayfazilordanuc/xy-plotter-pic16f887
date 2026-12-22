@@ -3,7 +3,8 @@ tools/make_examples.py - examples/ altındaki deneme G-code dosyalarını üreti
 
 Her dosya aşama 2'nin (dosya gönderme) bir davranışını denemek için:
 docs/test-plan.md; dosyaların listesi examples/README.md. Dosyalar
-elle de okunabilsin diye yorumlu. Hepsi 420 x 360 mm alanın içinde. 01 ve 05
+elle de okunabilsin diye yorumlu. 01-07 420 x 360 mm alanın içinde, 08-10
+A4 dikey (210 x 297 mm) alanın içinde. 01 ve 05
 küçük (sol alt köşe); 06 yay bölmeyi denemek için bilerek X 415'e kadar gider.
 
 Çalıştırma:  .venv\\Scripts\\python tools\\make_examples.py
@@ -167,6 +168,75 @@ M2
 """
 
 
+A4_W, A4_H = 210.0, 297.0
+A4_HEAD = """\
+; Alan: A4 dikey 210 x 297 mm (Makine ayarları > Hazır alan > A4 dikey).
+; G28 YOK: (0, 0) kağıdın sol alt köşesi. Kalemi oraya getirip
+; "Konumu tanımla" (G92) verin; uygulama Gönder'de de soruyor.
+"""
+
+
+def a4_kenar() -> str:
+    """Örnek 8: kalem hiç inmeden A4'ün köşelerini gez (çarpma testi)."""
+    m = 5.0
+    pts = [(m, m), (A4_W - m, m), (A4_W - m, A4_H - m), (m, A4_H - m), (m, m)]
+    body = "\n".join(f"G1 X{f(x)} Y{f(y)}" + (" F1000" if i == 0 else "")
+                     for i, (x, y) in enumerate(pts))
+    return ("; Örnek 8 - A4 kenar testi, KALEM KALKIK (~1,5 dk)\n" + A4_HEAD +
+            "; Kalem hiç inmez: taşıyıcının kağıdın dört köşesine çarpmadan gittiğini\n"
+            "; görmek için. İlk gerçek denemede önce bunu çalıştırın.\n"
+            f"M5\n{body}\nG1 X{f(A4_W / 2)} Y{f(A4_H / 2)}   ; orta\nG1 X0 Y0\n")
+
+
+def a4_cerceve() -> str:
+    """Örnek 9: A4'e 10 mm içeriden çerçeve ve ortada artı (ölçü kontrolü)."""
+    m, cx, cy = 10.0, A4_W / 2, A4_H / 2
+    return f"""\
+; Örnek 9 - A4 çerçeve ve orta işareti (~1 dk)
+{A4_HEAD}; Cetvelle ölçün: çerçeve {f(A4_W - 2 * m)} x {f(A4_H - 2 * m)} mm olmalı. Farklıysa
+; adım/mm (STEPS_PER_MM) ya da kayış gerginliği yanlış.
+M5
+G0 X{f(m)} Y{f(m)}
+M3
+G1 X{f(A4_W - m)} Y{f(m)} F1500
+G1 X{f(A4_W - m)} Y{f(A4_H - m)}
+G1 X{f(m)} Y{f(A4_H - m)}
+G1 X{f(m)} Y{f(m)}
+M5
+G0 X{f(cx - 10)} Y{f(cy)}
+M3
+G1 X{f(cx + 10)} Y{f(cy)}
+M5
+G0 X{f(cx)} Y{f(cy - 10)}
+M3
+G1 X{f(cx)} Y{f(cy + 10)}
+M5
+G0 X0 Y0
+"""
+
+
+def a4_test_sayfasi() -> str:
+    """Örnek 10: A4 test sayfası: çerçeve, cetvel çizgileri, iç içe daireler,
+    köşegenler. Doğruluk (ölçü), daire yuvarlaklığı ve kalem inip kalkması."""
+    m, cx, cy = 10.0, A4_W / 2, A4_H / 2
+    out = ["; Örnek 10 - A4 test sayfası (~3 dk)", A4_HEAD.rstrip("\n"),
+           "; Çerçeve, alt kenarda 10 mm'lik cetvel, ortada R30/60/90 daireler,",
+           "; köşegenler. Daireler yuvarlak değilse X ve Y adım/mm'si farklı.",
+           "M5", f"G0 X{f(m)} Y{f(m)}", "M3", f"G1 X{f(A4_W - m)} Y{f(m)} F1500",
+           f"G1 X{f(A4_W - m)} Y{f(A4_H - m)}", f"G1 X{f(m)} Y{f(A4_H - m)}",
+           f"G1 X{f(m)} Y{f(m)}", "M5"]
+    for k, x in enumerate(range(int(m) + 10, int(A4_W - m), 10)):
+        tall = 8.0 if x % 50 == 0 else 4.0
+        y0, y1 = (m, m + tall) if k % 2 == 0 else (m + tall, m)   # zikzak: boşta az yol
+        out += [f"G0 X{x} Y{f(y0)}", "M3", f"G1 X{x} Y{f(y1)}", "M5"]
+    for r in (30.0, 60.0, 90.0):
+        out += [f"G0 X{f(cx + r)} Y{f(cy)}", "M3", f"G2 I{f(-r)} J0", "M5"]
+    out += [f"G0 X{f(m)} Y{f(m + 20)}", "M3", f"G1 X{f(A4_W - m)} Y{f(A4_H - m)}", "M5",
+            f"G0 X{f(A4_W - m)} Y{f(m + 20)}", "M3", f"G1 X{f(m)} Y{f(A4_H - m)}", "M5",
+            "G0 X0 Y0"]
+    return "\n".join(out) + "\n"
+
+
 FILES = {
     "01_kare_daire.gcode": kare_daire,
     "02_yildiz.gcode": yildiz,
@@ -175,6 +245,9 @@ FILES = {
     "05_err_testi.gcode": err_testi,
     "06_baska_program.gcode": baska_program,
     "07_cicek.svg": svg_cicek,
+    "08_a4_kenar_testi.gcode": a4_kenar,
+    "09_a4_cerceve.gcode": a4_cerceve,
+    "10_a4_test_sayfasi.gcode": a4_test_sayfasi,
 }
 
 
