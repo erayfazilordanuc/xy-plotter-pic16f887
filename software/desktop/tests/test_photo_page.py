@@ -128,3 +128,23 @@ def test_eraser_removes_an_unwanted_part(tmp_path):
     cx, cy, r = RING
     mm = 180 / max(W, H)
     assert length(out["paths"]) > 0.8 * (2 * math.pi * r + (340 - cy - r)) * mm
+
+
+def test_auto_finds_the_subject_and_fits_the_time_limit(tmp_path):
+    out = run(tmp_path, paper_photo(np.random.default_rng(6)), preset="balanced", size=180, limit=5, auto=True)
+    mw, mh, mask = out["MW"], out["MH"], out["mask"]
+    assert mask is not None, out["info"]
+    k = mw / W
+    keep = lambda x, y: mask[int(y * k) * mw + int(x * k)]
+    cx, cy, r = RING
+    assert keep(cx + r, cy) and keep(cx, cy - r) and keep(cx, 330)       # halka ve sap kalır
+    assert not keep(5, 5) and not keep(W - 5, H - 5)                     # masa ve köşeler gider
+    assert sum(mask) < 0.6 * mw * mh
+    assert out["paths"] and out["est"] <= 5 * 60
+    assert out["set"]["det"] == 520 and 76 <= out["set"]["sens"] <= 92
+
+
+def test_auto_without_background_keeps_the_whole_photo(tmp_path):
+    out = run(tmp_path, paper_photo(np.random.default_rng(7)), preset="balanced", limit=10, auto=True,
+              **{"auto-bg": False})
+    assert out["mask"] is None and out["paths"]

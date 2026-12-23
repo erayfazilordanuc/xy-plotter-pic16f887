@@ -3,12 +3,12 @@
 // Kullanım: node photo_page_harness.js index.html resim.json ayarlar.json çıktı.json
 //   resim.json : {W, H, rgba: [...]}  (W x H, 0-255)
 //   ayarlar.json: {preset, mode, limit, size, lasso: [[x,y]...], erase: [[[x,y]...], r], ...input değerleri}
-//                 lasso / erase resim pikseliyle: arka planı elle silme
+//                 lasso / erase resim pikseliyle: arka planı elle silme; auto: true = Otomatik yap
 "use strict";
 const fs = require("fs"), vm = require("vm");
 const [, , htmlPath, imgPath, optPath, outPath] = process.argv;
 const html = fs.readFileSync(htmlPath, "utf8");
-const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+const script = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]).join("\n");
 const img = JSON.parse(fs.readFileSync(imgPath, "utf8"));
 const opt = JSON.parse(fs.readFileSync(optPath, "utf8"));
 
@@ -53,12 +53,13 @@ const sandbox = {
   location: {search: ""}, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0,
   fetch: () => Promise.reject(new Error("çevrimdışı")),
   getComputedStyle: () => ({getPropertyValue: () => "#000"}),
-  document: {getElementById: el, createElement: () => ({getContext: ctx2d, width: 0, height: 0}), body: {}},
+  document: {getElementById: el, createElement: () => ({getContext: ctx2d, width: 0, height: 0}), body: {},
+             documentElement: {dataset: {}}, querySelectorAll: () => []},
   window: {addEventListener() {}, devicePixelRatio: 1},
 };
 vm.createContext(sandbox);
 vm.runInContext(script, sandbox);
-const set = Object.entries(opt).filter(([k]) => !["preset", "mode", "limit", "lasso", "erase"].includes(k));
+const set = Object.entries(opt).filter(([k]) => !["preset", "mode", "limit", "lasso", "erase", "auto"].includes(k));
 vm.runInContext(`
   AREA = ${JSON.stringify(opt.area || {w: 210, h: 297})};
   bitmap = {width: ${img.W}, height: ${img.H}};
@@ -67,15 +68,15 @@ vm.runInContext(`
     ${opt.lasso ? `maskSave(); maskLasso(s(${JSON.stringify(opt.lasso)}));` : ""}
     ${opt.erase ? `maskSave(); maskBrush(s(${JSON.stringify(opt.erase[0])}), ${opt.erase[1]} * k, 0);` : ""}
     maskChanged(); }
-  ${opt.preset ? `{ const p = PRESETS[${JSON.stringify(opt.preset)}]; setMode(p.mode); sigma = p.sigma;
-      for (const k of ["det", "sens", "gap", "dark", "min"]) $(k).value = p[k]; }` : ""}
+  ${opt.preset ? `applyPreset(${JSON.stringify(opt.preset)});` : ""}
   ${opt.mode ? `setMode(${JSON.stringify(opt.mode)});` : ""}
   limitMin = ${opt.limit ?? 10};
   ${set.map(([k, v]) => typeof v === "boolean" ? `$("${k}").checked = ${v};` : `$("${k}").value = "${v}";`).join("\n")}
   { const b = maskBox() || {sw: bitmap.width, sh: bitmap.height};   // resim (ya da kırpıntısı) 1:1 işlensin
     $("det").value = String(Math.max(b.sw, b.sh)); }
-  processPhoto();
+  ${opt.auto ? "runAuto();" : "processPhoto();"}
 `, sandbox);
 const out = vm.runInContext(`({paths: photoPaths, est: lastEst, note: $("limit-note").textContent,
-  info: $("info").textContent})`, sandbox);
+  info: $("info").textContent, mask: mask && Array.from(mask), MW, MH,
+  set: {det: +$("det").value, sigma: +$("sigma").value, sens: +$("sens").value, min: +$("min").value}})`, sandbox);
 fs.writeFileSync(outPath, JSON.stringify(out));
