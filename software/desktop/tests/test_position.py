@@ -16,6 +16,7 @@ from xyplotter.ui import theme  # noqa: E402
 from xyplotter.ui.main_window import MainWindow  # noqa: E402
 
 CFG = full_area_config()
+_timers = []                                       # answer() zamanlayıcıları: test bitince durur
 NO_HOME = "G0 X10 Y10\nM3\nG1 X50 Y10\nM5\n"
 
 
@@ -31,6 +32,9 @@ def win(qapp, monkeypatch):
     w.show()
     w.ctrl.connect_to(MOCK_PORT_NAME, transport=MockTransport(MockDevice(), threaded=False))
     yield w
+    for t in _timers:                              # basılmamış "düğmeye bas" sonraki testin
+        t.stop()                                   # penceresine basmasın
+    _timers.clear()
     w.ctrl.disconnect()
     w.close()
 
@@ -44,7 +48,11 @@ def answer(name):
         if dialog is not None:
             seen.append(dialog.windowTitle())
             dialog.findChild(QPushButton, name).click()
-    QTimer.singleShot(50, press)
+    t = QTimer()
+    t.setSingleShot(True)
+    t.timeout.connect(press)
+    t.start(50)
+    _timers.append(t)
     return seen
 
 
