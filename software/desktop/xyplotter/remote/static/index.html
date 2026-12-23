@@ -73,7 +73,7 @@ details summary{margin-top:14px;font-weight:600;color:var(--acc);cursor:pointer}
       <input type="file" id="f-gal" accept="image/*" class="hide">
       <input type="file" id="f-cam" accept="image/*" capture="environment" class="hide">
       <div class="thumb hide" id="thumb"><img id="thumb-img" alt=""><span id="thumb-txt"></span></div>
-      <p class="hint" id="photo-hint">Sade arka planlı, net kontrastlı resimler en iyi sonucu verir: çizim, logo, yüz.</p>
+      <p class="hint" id="photo-hint">Kağıda çizilmiş bir resim, logo, yüz ya da hayvan. Resmin çizgileri tek çizgi olarak alınır; ışık farkı ve arka plan elenir.</p>
     </div>
 
     <div class="card" id="opts">
@@ -94,16 +94,16 @@ details summary{margin-top:14px;font-weight:600;color:var(--acc);cursor:pointer}
       <details>
         <summary>İnce ayar</summary>
         <div class="seg" id="mode" style="margin-top:10px">
-          <button data-m="line">Çizgi</button>
-          <button data-m="both" class="on">Çizgi + gölge</button>
-          <button data-m="hatch">Gölge</button>
+          <button data-m="line" class="on">Çizgi</button>
+          <button data-m="both">Çizgi + gölge</button>
         </div>
-        <label class="sl">Eşik <span id="v-thr"></span><input type="range" id="thr" min="20" max="235" value="128"></label>
-        <label class="chk"><input type="checkbox" id="auto" checked> Eşiği otomatik seç</label>
-        <label class="sl">Ayrıntı <span id="v-det"></span><input type="range" id="det" min="120" max="520" step="20" value="300"></label>
-        <label class="sl" id="l-gap">Gölge aralığı <span id="v-gap"></span><input type="range" id="gap" min="0.8" max="6" step="0.1" value="2.2"></label>
-        <label class="sl" id="l-dark">Gölge koyuluğu <span id="v-dark"></span><input type="range" id="dark" min="0.5" max="1.6" step="0.05" value="1"></label>
-        <label class="sl">Kırıntı temizle <span id="v-min"></span><input type="range" id="min" min="0" max="40" value="10"></label>
+        <label class="sl">Hassasiyet <span id="v-sens"></span><input type="range" id="sens" min="50" max="98" value="82"></label>
+        <label class="sl">Ayrıntı <span id="v-det"></span><input type="range" id="det" min="200" max="560" step="20" value="400"></label>
+        <label class="sl">Kırıntı temizle <span id="v-min"></span><input type="range" id="min" min="2" max="40" value="12"></label>
+        <label class="sl hide" id="l-gap">Gölge aralığı <span id="v-gap"></span><input type="range" id="gap" min="0.8" max="6" step="0.1" value="2.4"></label>
+        <label class="sl hide" id="l-dark">Gölge koyuluğu <span id="v-dark"></span><input type="range" id="dark" min="0.5" max="1.6" step="0.05" value="1"></label>
+        <label class="chk"><input type="checkbox" id="edges" checked> Arka planı temizle (kağıt kenarı, kenardaki parçalar)</label>
+        <label class="chk"><input type="checkbox" id="color" checked> Renk farkını da kullan</label>
         <label class="chk"><input type="checkbox" id="inv"> Negatif (koyu zemin, açık çizgi)</label>
       </details>
     </div>
@@ -145,7 +145,7 @@ let MACH = {feed: 1500, feed_max: 3000, accel: 500, v0: 5, servo: 0.25, pen: 0.4
 let limitMin = 10;           // süre sınırı (dk), 0 = sınırsız
 let exactSeq = 0, exactTimer = 0;
 const grayCache = new Map();
-let tab = "photo", mode = "both";
+let tab = "photo", mode = "line";
 let bitmap = null;            // seçilen resim
 let photoPaths = [];          // mm
 let strokes = [];             // elle çizim, mm
@@ -209,11 +209,13 @@ $("tabs").onclick = e => {
   if (tab === "draw") sizePad();
   updateSend();
 };
+// sigma: çizgi kalınlığı ölçeği (büyük = yalnız ana hatlar); det: resmin işlenen boyu
 const PRESETS = {
-  simple:   {mode: "line", det: 220, gap: 3.2, dark: 0.9, min: 18},
-  balanced: {mode: "both", det: 300, gap: 2.2, dark: 1.0, min: 10},
-  detailed: {mode: "both", det: 440, gap: 1.4, dark: 1.1, min: 4},
+  simple:   {mode: "line", det: 320, sigma: 1.6, sens: 80, min: 22, gap: 3.0, dark: 0.9},
+  balanced: {mode: "line", det: 400, sigma: 1.1, sens: 82, min: 12, gap: 2.4, dark: 1.0},
+  detailed: {mode: "both", det: 480, sigma: 0.9, sens: 86, min: 8, gap: 1.8, dark: 1.1},
 };
+let sigma = PRESETS.balanced.sigma;
 function setMode(m) {
   mode = m;
   for (const x of $("mode").children) x.classList.toggle("on", x.dataset.m === m);
@@ -224,7 +226,8 @@ function markPreset(name) { for (const x of $("preset").children) x.classList.to
 $("preset").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   const p = PRESETS[b.dataset.p];
-  setMode(p.mode); $("det").value = p.det; $("gap").value = p.gap; $("dark").value = p.dark; $("min").value = p.min;
+  setMode(p.mode); sigma = p.sigma;
+  $("det").value = p.det; $("sens").value = p.sens; $("gap").value = p.gap; $("dark").value = p.dark; $("min").value = p.min;
   markPreset(b.dataset.p); schedule(0);
 };
 $("limit").onclick = e => {
@@ -265,91 +268,282 @@ function grayImage(det) {
   const x = c.getContext("2d", {willReadFrequently: true});
   x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);          // saydam yerler beyaz
   x.drawImage(bitmap, 0, 0, W, H);
-  const d = x.getImageData(0, 0, W, H).data, g = new Float32Array(W * H);
-  for (let i = 0; i < W * H; i++) g[i] = 0.299 * d[4*i] + 0.587 * d[4*i+1] + 0.114 * d[4*i+2];
+  const d = x.getImageData(0, 0, W, H).data, N = W * H, inv = $("inv").checked;
+  const g = new Float32Array(N), rgb = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
+  for (let i = 0; i < N; i++) {
+    g[i] = 0.299 * d[4*i] + 0.587 * d[4*i+1] + 0.114 * d[4*i+2];
+    for (let c2 = 0; c2 < 3; c2++) rgb[c2][i] = inv ? 255 - d[4*i+c2] : d[4*i+c2];
+  }
   // Kontrastı aç: %1 - %99 aralığını 0-255'e ger
   const h = new Uint32Array(256); for (const v of g) h[v | 0]++;
   let lo = 0, hi = 255, acc = 0;
-  for (; lo < 255 && (acc += h[lo]) < g.length * 0.01; lo++);
-  acc = 0; for (; hi > 0 && (acc += h[hi]) < g.length * 0.01; hi--);
-  const span = Math.max(hi - lo, 1), inv = $("inv").checked;
-  for (let i = 0; i < g.length; i++) { let v = (g[i] - lo) * 255 / span; v = v < 0 ? 0 : v > 255 ? 255 : v; g[i] = inv ? 255 - v : v; }
-  return {g: blur(blur(g, W, H), W, H), W, H};
+  for (; lo < 255 && (acc += h[lo]) < N * 0.01; lo++);
+  acc = 0; for (; hi > 0 && (acc += h[hi]) < N * 0.01; hi--);
+  const span = Math.max(hi - lo, 1);
+  for (let i = 0; i < N; i++) { let v = (g[i] - lo) * 255 / span; v = v < 0 ? 0 : v > 255 ? 255 : v; g[i] = inv ? 255 - v : v; }
+  return {g, rgb, W, H};
 }
-function blur(g, W, H) {      // 3x3 kutu, ayrık
-  const t = new Float32Array(g.length), o = new Float32Array(g.length);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x; t[i] = (g[x > 0 ? i - 1 : i] + g[i] + g[x < W - 1 ? i + 1 : i]) / 3;
+// ==== FOTO-CIZGI-BASLA: fotoğraftan plotter çizgisi (saf fonksiyonlar; testler de bu bloğu çalıştırır)
+// Yöntem: XDoG (Winnemöller 2012) çizgileri + ince koyu yerler -> arka plan temizliği ->
+// inceltme (Zhang-Suen) -> iskeleti tek çizgi olarak takip -> sahte uçları buda, yakın uçları
+// birleştir, yumuşat. Kalın bir çizgi iki kenar değil tek orta çizgi olur; kalem az kalkar.
+function boxMean(src, W, H, r) {          // (2r+1)^2 kutunun ortalaması, integral görüntüyle
+  const S = new Float64Array((W + 1) * (H + 1)), out = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    let row = 0;
+    for (let x = 0; x < W; x++) { row += src[y * W + x]; S[(y + 1) * (W + 1) + x + 1] = S[y * (W + 1) + x + 1] + row; }
   }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x; o[i] = (t[y > 0 ? i - W : i] + t[i] + t[y < H - 1 ? i + W : i]) / 3;
+  for (let y = 0; y < H; y++) {
+    const y0 = Math.max(0, y - r), y1 = Math.min(H, y + r + 1);
+    for (let x = 0; x < W; x++) {
+      const x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1);
+      out[y * W + x] = (S[y1 * (W + 1) + x1] - S[y0 * (W + 1) + x1] - S[y1 * (W + 1) + x0] + S[y0 * (W + 1) + x0])
+        / ((x1 - x0) * (y1 - y0));
+    }
   }
+  return out;
+}
+function gauss(g, W, H, sigma) {         // 3 kutu bulanıklığı ~ Gauss
+  const wIdeal = Math.sqrt(12 * sigma * sigma / 3 + 1);
+  let wl = Math.floor(wIdeal); if (wl % 2 === 0) wl--;
+  const m = Math.round((12 * sigma * sigma - 3 * wl * wl - 12 * wl - 9) / (-4 * wl - 4));
+  let o = g;
+  for (let i = 0; i < 3; i++) o = boxMean(o, W, H, ((i < m ? wl : wl + 2) - 1) >> 1);
   return o;
 }
-function otsu(g) {
-  const h = new Float64Array(256); for (const v of g) h[v | 0]++;
-  let sum = 0; for (let i = 0; i < 256; i++) sum += i * h[i];
-  let wB = 0, sB = 0, best = 0, th = 128;
-  for (let t = 0; t < 256; t++) {
-    wB += h[t]; if (!wB) continue; const wF = g.length - wB; if (!wF) break;
-    sB += t * h[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2;
-    if (v > best) { best = v; th = t; }
-  }
-  return th;
-}
-// Kareler yürüyüşü (marching squares): koyu bölgelerin sınırları
-const CASES = {1:[[3,2]],2:[[2,1]],3:[[3,1]],4:[[0,1]],6:[[0,2]],7:[[3,0]],8:[[3,0]],9:[[0,2]],
-  11:[[0,1]],12:[[3,1]],13:[[2,1]],14:[[3,2]]};
-function contours(g, W, H, T) {
-  const PW = W + 2, PH = H + 2, f = new Float32Array(PW * PH).fill(255);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) f[(y + 1) * PW + x + 1] = g[y * W + x];
-  const link = new Map(), pos = new Map();
-  const edge = (x, y, v) => (y * PW + x) * 2 + v;              // v=0 yatay, 1 dikey
-  const add = (a, b) => { (link.get(a) || link.set(a, []).get(a)).push(b); (link.get(b) || link.set(b, []).get(b)).push(a); };
-  const P = (x, y, v) => {
-    const id = edge(x, y, v);
-    if (!pos.has(id)) {
-      const a = f[y * PW + x], b = v ? f[(y + 1) * PW + x] : f[y * PW + x + 1];
-      const t = Math.abs(b - a) < 1e-6 ? 0.5 : (T - a) / (b - a);
-      pos.set(id, v ? [x - 1, y - 1 + t] : [x - 1 + t, y - 1]);
-    }
-    return id;
-  };
-  for (let y = 0; y < PH - 1; y++) for (let x = 0; x < PW - 1; x++) {
-    const a = f[y*PW+x], b = f[y*PW+x+1], c = f[(y+1)*PW+x+1], d = f[(y+1)*PW+x];
-    const n = (a < T ? 8 : 0) | (b < T ? 4 : 0) | (c < T ? 2 : 0) | (d < T ? 1 : 0);
-    if (n === 0 || n === 15) continue;
-    const E = [() => P(x, y, 0), () => P(x + 1, y, 1), () => P(x, y + 1, 0), () => P(x, y, 1)];   // üst sağ alt sol
-    let segs = CASES[n];
-    if (n === 5 || n === 10) {                                   // eyer: merkeze bak
-      const dark = (a + b + c + d) / 4 < T;
-      segs = (n === 5) === dark ? [[3,0],[2,1]] : [[0,1],[3,2]];
-    }
-    for (const [i, j] of segs) add(E[i](), E[j]());
-  }
-  const out = [], seen = new Set();
-  for (const s of link.keys()) {
-    if (seen.has(s)) continue;
-    const line = [pos.get(s)]; seen.add(s);
-    let prev = -1, cur = s;
-    for (;;) {
-      const nb = link.get(cur).find(n => n !== prev && !seen.has(n));
-      if (nb === undefined) {
-        if (link.get(cur).includes(s) && line.length > 2) line.push(pos.get(s));   // halka kapandı
-        break;
+function labelDrop(b, W, H, keep) {      // 8-komşu parçalar; keep(pixels, touchesBorder) false olanı sil
+  const lab = new Int32Array(W * H), st = [];
+  let id = 0;
+  for (let s = 0; s < W * H; s++) {
+    if (!b[s] || lab[s]) continue;
+    id++; lab[s] = id; st.push(s);
+    const px = []; let border = false;
+    while (st.length) {
+      const i = st.pop(); px.push(i);
+      const x = i % W, y = (i / W) | 0;
+      if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2) border = true;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+        const j = Y * W + X; if (b[j] && !lab[j]) { lab[j] = id; st.push(j); }
       }
-      seen.add(nb); line.push(pos.get(nb)); prev = cur; cur = nb;
     }
+    if (!keep(px, border)) for (const i of px) b[i] = 0;
+  }
+}
+function thin(b, W, H) {                  // Zhang-Suen inceltme: 1 piksellik iskelet
+  const a = b;
+  for (let x = 0; x < W; x++) a[x] = a[(H - 1) * W + x] = 0;
+  for (let y = 0; y < H; y++) a[y * W] = a[y * W + W - 1] = 0;
+  const del = [];
+  for (let changed = true; changed;) {
+    changed = false;
+    for (let pass = 0; pass < 2; pass++) {
+      del.length = 0;
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        const i = y * W + x; if (!a[i]) continue;
+        const p2 = a[i - W], p3 = a[i - W + 1], p4 = a[i + 1], p5 = a[i + W + 1],
+              p6 = a[i + W], p7 = a[i + W - 1], p8 = a[i - 1], p9 = a[i - W - 1];
+        const B = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9; if (B < 2 || B > 6) continue;
+        const A = (!p2 && p3) + (!p3 && p4) + (!p4 && p5) + (!p5 && p6) + (!p6 && p7) + (!p7 && p8) + (!p8 && p9) + (!p9 && p2);
+        if (A !== 1) continue;
+        if (pass === 0 ? (p2 && p4 && p6) || (p4 && p6 && p8) : (p2 && p4 && p8) || (p2 && p6 && p8)) continue;
+        del.push(i);
+      }
+      for (const i of del) a[i] = 0;
+      if (del.length) changed = true;
+    }
+  }
+  return a;
+}
+function skeletonPaths(a, W, H) {        // iskeleti çizgilere böl (düğüm: komşu sayısı 2 olmayan)
+  const nb = i => {                       // m-komşuluk: çapraz ancak ortak 4-komşu yoksa
+    const out = [], x = i % W;
+    const up = a[i - W], dn = a[i + W], lf = x > 0 && a[i - 1], rt = x < W - 1 && a[i + 1];
+    if (up) out.push(i - W); if (dn) out.push(i + W); if (lf) out.push(i - 1); if (rt) out.push(i + 1);
+    if (x > 0 && a[i - W - 1] && !up && !lf) out.push(i - W - 1);
+    if (x < W - 1 && a[i - W + 1] && !up && !rt) out.push(i - W + 1);
+    if (x > 0 && a[i + W - 1] && !dn && !lf) out.push(i + W - 1);
+    if (x < W - 1 && a[i + W + 1] && !dn && !rt) out.push(i + W + 1);
+    return out;
+  };
+  const N = W * H, seen = new Set(), key = (p, q) => p < q ? p * N + q : q * N + p;
+  const on = [], deg = new Map();
+  for (let i = W; i < N - W; i++) if (a[i]) { on.push(i); deg.set(i, nb(i).length); }
+  const paths = [];
+  const walk = (s, m, stopAtStart) => {
+    const path = [s, m]; seen.add(key(s, m));
+    let prev = s, cur = m;
+    while (deg.get(cur) === 2 && !(stopAtStart && cur === s)) {
+      const nx = nb(cur).find(q => q !== prev && !seen.has(key(cur, q)));
+      if (nx === undefined) break;
+      seen.add(key(cur, nx)); path.push(nx); prev = cur; cur = nx;
+    }
+    return path;
+  };
+  for (const i of on) if (deg.get(i) !== 2) for (const m of nb(i)) if (!seen.has(key(i, m))) paths.push(walk(i, m, false));
+  for (const i of on) for (const m of nb(i)) if (!seen.has(key(i, m))) paths.push(walk(i, m, true));   // halkalar
+  return paths.map(p => p.map(i => [i % W, (i / W) | 0]));
+}
+const plen = p => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
+const ptKey = q => q[0] + "," + q[1];
+function prune(paths, spur) {             // bir ucu boşta kısa kolları at, sonra düğümlerde birleştir
+  for (let round = 0; round < 2; round++) {
+    const cnt = new Map();
+    for (const p of paths) for (const q of [p[0], p[p.length - 1]]) cnt.set(ptKey(q), (cnt.get(ptKey(q)) || 0) + 1);
+    paths = paths.filter(p => {
+      const a = cnt.get(ptKey(p[0])), b = cnt.get(ptKey(p[p.length - 1]));
+      return !((a === 1) !== (b === 1) && plen(p) < spur);
+    });
+  }
+  return joinShared(paths);
+}
+function joinShared(paths) {              // tam 2 yolun buluştuğu uçta yolları tek yol yap
+  const ends = new Map();
+  const add = (k, v) => (ends.get(k) || ends.set(k, []).get(k)).push(v);
+  paths.forEach((p, i) => { add(ptKey(p[0]), i); add(ptKey(p[p.length - 1]), i); });
+  const used = new Uint8Array(paths.length), out = [];
+  const grow = (line, i) => {             // line'ın sonundan ilerle
+    for (;;) {
+      const k = ptKey(line[line.length - 1]), c = ends.get(k);
+      if (!c || c.length !== 2) return;
+      const j = c[0] === i ? c[1] : c[0];
+      if (j === i || used[j]) return;
+      used[j] = 1; let q = paths[j];
+      if (ptKey(q[0]) !== k) q = q.slice().reverse();
+      for (let t = 1; t < q.length; t++) line.push(q[t]);
+      i = j;
+    }
+  };
+  for (let i = 0; i < paths.length; i++) {
+    if (used[i]) continue;
+    used[i] = 1;
+    const line = paths[i].slice();
+    grow(line, i);
+    line.reverse(); grow(line, i); line.reverse();
     out.push(line);
   }
   return out;
 }
+function bridge(paths, gap) {             // ucu uca gap pikselden yakın yolları birleştir (kalem kalkmasın)
+  const n = paths.length, E = e => { const p = paths[e >> 1]; return e & 1 ? p[p.length - 1] : p[0]; };
+  const grid = new Map(), cell = Math.max(gap, 1), gk = (x, y) => x + ":" + y;
+  for (let e = 0; e < 2 * n; e++) {
+    const q = E(e), k = gk(Math.floor(q[0] / cell), Math.floor(q[1] / cell));
+    (grid.get(k) || grid.set(k, []).get(k)).push(e);
+  }
+  const pairs = [];                       // (uzaklık, uç, uç): yakından uzağa
+  for (let e = 0; e < 2 * n; e++) {
+    const q = E(e), cx = Math.floor(q[0] / cell), cy = Math.floor(q[1] / cell);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      for (const f of grid.get(gk(cx + dx, cy + dy)) || []) {
+        if (f <= e || (f >> 1) === (e >> 1)) continue;
+        const r = E(f), d = Math.hypot(q[0] - r[0], q[1] - r[1]);
+        if (d <= gap) pairs.push([d, e, f]);
+      }
+    }
+  }
+  pairs.sort((a, b) => a[0] - b[0]);
+  const link = new Int32Array(2 * n).fill(-1), root = Int32Array.from({length: n}, (_, i) => i);
+  const find = i => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
+  for (const [, e, f] of pairs) {
+    if (link[e] >= 0 || link[f] >= 0) continue;
+    const a = find(e >> 1), b = find(f >> 1); if (a === b) continue;          // halka olmasın
+    link[e] = f; link[f] = e; root[a] = b;
+  }
+  const out = [], used = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (used[i] || (link[2 * i] >= 0 && link[2 * i + 1] >= 0)) continue;       // zincirin bir ucundan başla
+    let e = link[2 * i] >= 0 ? 2 * i + 1 : 2 * i;                               // e: zincirin serbest ucu
+    const line = [];
+    for (;;) {
+      const p = paths[e >> 1]; used[e >> 1] = 1;
+      const seg = e & 1 ? p.slice().reverse() : p;                              // e'den karşı uca
+      for (const q of seg) line.push(q);
+      const o = link[e ^ 1]; if (o < 0) break;
+      e = o;
+    }
+    out.push(line);
+  }
+  for (let i = 0; i < n; i++) if (!used[i]) out.push(paths[i]);
+  return out;
+}
+function smooth(p, k) {
+  if (p.length < 2 * k + 2) return p;
+  const closed = p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1];
+  return p.map((q, i) => {
+    if (!closed && (i === 0 || i === p.length - 1)) return q;
+    let sx = 0, sy = 0, n = 0;
+    for (let j = i - k; j <= i + k; j++) {
+      let t = j;
+      if (closed) t = ((j % (p.length - 1)) + (p.length - 1)) % (p.length - 1);
+      else if (t < 0 || t >= p.length) continue;
+      sx += p[t][0]; sy += p[t][1]; n++;
+    }
+    return [sx / n, sy / n];
+  });
+}
+// chs: kanallar, ilki gri (0 siyah - 255 beyaz), sonra istenirse R, G, B. W x H.
+// o: {sigma, sens, min, edges, darkThr}
+// Döner: {lines: [[x,y]...] piksel, ink: Uint8Array (çizgi maskesi)}
+function photoLines(chs, W, H, o) {
+  const g = chs[0], N = W * H, tau = 0.98, t = (100 - o.sens) * 0.06;
+  // XDoG her kanalda: renk farkı olup gri tonu aynı kenarlar da (turuncu kedi / bej zemin) çıksın.
+  // Histerezis (Canny gibi): güçlü noktalar tohum, ona bağlı zayıf pikseller de çizgi.
+  const D = new Float32Array(N).fill(1e9);
+  let g1 = null;
+  for (const c of chs) {
+    const a = gauss(c, W, H, o.sigma), b2 = gauss(c, W, H, o.sigma * 1.6);
+    if (!g1) g1 = a;
+    for (let i = 0; i < N; i++) { const d = a[i] - tau * b2[i]; if (d < D[i]) D[i] = d; }
+  }
+  const b = new Uint8Array(N), strong = new Uint8Array(N);
+  for (let i = 0; i < N; i++) if (D[i] < -t * 0.5) { b[i] = 1; if (D[i] < -t * 1.4) strong[i] = 1; }
+  labelDrop(b, W, H, px => px.some(i => strong[i]));
+  // İnce koyu yerler (kalın kalem çizgisi): koyu maske eksi "kalın" koyu bölgeler
+  const dark = new Float32Array(N);
+  for (let i = 0; i < N; i++) dark[i] = g1[i] < o.darkThr ? 1 : 0;
+  const r = Math.max(1, Math.round(o.sigma * 1.5));
+  const er = boxMean(dark, W, H, r), core = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) core[i] = er[i] > 0.999 ? 1 : 0;
+  const fat = boxMean(core, W, H, r);
+  for (let i = 0; i < W * H; i++) if (dark[i] && fat[i] <= 0) b[i] = 1;
+  // Arka plan: kenara değen küçük parçalar, kağıdın kenarı (büyük, içi boş, kutusuna yapışık
+  // çerçeve) ve kırıntılar gider
+  let total = 0; for (let i = 0; i < N; i++) total += b[i];
+  const minPx = Math.max(4, o.min);
+  const isFrame = px => {
+    let x0 = W, y0 = H, x1 = 0, y1 = 0;
+    for (const i of px) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const bw = x1 - x0, bh = y1 - y0;
+    if (bw < W * 0.4 || bh < H * 0.4) return false;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    let near = 0;                         // kutunun dış kuşağındaki pikseller (yamuk kağıt da sayılır)
+    for (const i of px) {
+      const u = Math.abs(i % W - cx) / (bw / 2), v = Math.abs(((i / W) | 0) - cy) / (bh / 2);
+      if (Math.max(u, v) > 0.75) near++;
+    }
+    return near > px.length * 0.9;
+  };
+  labelDrop(b, W, H, (px, border) => px.length >= minPx
+    && !(o.edges && ((border && px.length < total * 0.25) || isFrame(px))));
+  const ink = b.slice();
+  let paths = skeletonPaths(thin(b, W, H), W, H);
+  paths = prune(paths, Math.max(3, o.sigma * 4));
+  paths = bridge(paths.filter(p => plen(p) >= 1.5), Math.max(1.5, o.sigma * 1.5));
+  const out = [];
+  for (const p of paths) {
+    if (plen(p) < o.min) continue;
+    out.push(rdp(smooth(p, 2), 0.6));
+  }
+  return {lines: out, ink};
+}
+// ==== FOTO-CIZGI-BITIS
+
 // Tarama: koyu yerleri paralel çizgilerle doldur, koyuldukça yeni açı ekle
-function hatch(g, W, H, gapPx, dark, minRun) {
-  const layers = [[45, 175], [-45, 115], [0, 60]];
+function hatch(g, W, H, gapPx, layers, minRun) {   // layers: [[açı, eşik], ...]
   const out = [];
   for (const [deg, thr0] of layers) {
-    const thr = thr0 * dark, r = deg * Math.PI / 180, dx = Math.cos(r), dy = Math.sin(r), nx = -dy, ny = dx;
+    const thr = thr0, r = deg * Math.PI / 180, dx = Math.cos(r), dy = Math.sin(r), nx = -dy, ny = dx;
     const proj = (px, py, ux, uy) => px * ux + py * uy;
     const cs = [[0,0],[W,0],[0,H],[W,H]];
     const n0 = Math.min(...cs.map(c => proj(...c, nx, ny))), n1 = Math.max(...cs.map(c => proj(...c, nx, ny)));
@@ -393,52 +587,68 @@ function grayFor(det) {
   return grayCache.get(key);
 }
 function params() {
-  return {mode, det: +$("det").value, gap: +$("gap").value, dark: +$("dark").value, min: +$("min").value,
-          size: +$("size").value, thr: $("auto").checked ? null : +$("thr").value};
+  return {mode, sigma, det: +$("det").value, sens: +$("sens").value, gap: +$("gap").value, dark: +$("dark").value,
+          min: +$("min").value, size: +$("size").value, edges: $("edges").checked, color: $("color").checked};
 }
-function build(p) {          // parametrelerden mm cinsinden yollar
-  const {g, W, H} = grayFor(p.det);
-  const T = p.thr == null ? otsu(g) : p.thr, mm = p.size / Math.max(W, H);
-  const paths = [];
-  if (p.mode !== "hatch")
-    for (const c of contours(g, W, H, T)) {
-      if (pathLen(c) < Math.max(p.min, 2)) continue;
-      paths.push(rdp(c, Math.min(Math.max(0.15 / mm, 0.25), 0.6)));
-    }
-  if (p.mode !== "line") paths.push(...hatch(g, W, H, Math.max(p.gap, MACH.pen) / mm, p.dark, Math.max(1.5, p.min * 0.3)));
+const lineCache = new Map();
+function linesFor(p) {       // çizgiler (en pahalı adım): aynı ayarla bir kez hesaplanır
+  const key = [p.det, p.sigma, p.sens, p.min, p.edges, p.color, $("inv").checked].join("|");
+  if (!lineCache.has(key)) {
+    if (lineCache.size > 6) lineCache.clear();
+    const {g, rgb, W, H} = grayFor(p.det);
+    lineCache.set(key, photoLines(p.color ? [g, ...rgb] : [g], W, H,
+      {sigma: p.sigma, sens: p.sens, min: p.min, edges: p.edges, darkThr: 70}));
+  }
+  return lineCache.get(key);
+}
+function shade(g, ink, W, H, gapPx, dark, minRun) {
+  // Gölge yalnız konunun çevresinde (çizgilerden uzak yer beyaz sayılır) ve yalnız en koyu
+  // yerlerde: eşik sabit değil, konunun en koyu %18'i (çapraz tarama en koyu %6'sı). Böylece
+  // turuncu kedi ya da koyu fon baştan sona taranmaz.
+  const near = boxMean(Float32Array.from(ink), W, H, Math.round(Math.max(W, H) * 0.025));
+  const g1 = gauss(g, W, H, 1.5), m = new Float32Array(W * H), vals = [];
+  for (let i = 0; i < W * H; i++) { m[i] = near[i] > 0 ? g1[i] : 255; if (near[i] > 0) vals.push(g1[i]); }
+  if (!vals.length) return [];
+  vals.sort((a, b) => a - b);
+  const pct = q => vals[Math.min(vals.length - 1, Math.floor(vals.length * Math.min(q * dark, 0.6)))];
+  return hatch(m, W, H, gapPx, [[45, pct(0.18)], [-45, pct(0.06)]], minRun);
+}
+function build(p) {          // parametrelerden mm cinsinden yollar: {lines, shade}
+  const {g, W, H} = grayFor(p.det), r = linesFor(p), mm = p.size / Math.max(W, H);
+  const sh = p.mode === "both"
+    ? shade(g, r.ink, W, H, Math.max(p.gap, MACH.pen) / mm, p.dark, Math.max(2, p.min * 0.3)) : [];
   const ox = (AREA.w - W * mm) / 2, oy = (AREA.h - H * mm) / 2;
-  return {T, paths: paths.map(q => q.map(([x, y]) => [+(ox + x * mm).toFixed(2), +(oy + (H - y) * mm).toFixed(2)]))};
-}
-function simpler(p, k) {     // k. sadeleştirme adımı: aralık büyür, kırıntı ve ayrıntı azalır
-  return Object.assign({}, p, {gap: Math.min(p.gap * 1.2 ** k, 5), min: p.min + 3 * k,
-    det: Math.max(140, Math.round(p.det * 0.94 ** k / 20) * 20), dark: Math.max(0.6, p.dark - 0.03 * k)});
+  const toMm = q => q.map(([x, y]) => [+(ox + x * mm).toFixed(2), +(oy + (H - y) * mm).toFixed(2)]);
+  return {lines: r.lines.map(toMm), shade: sh.map(toMm)};
 }
 let lastEst = 0;
 function processPhoto() {
   if (!bitmap) return;
   const p = params(), lim = limitMin * 60;
-  let r = build(p), est = estimate(r.paths), note = "";
-  if (lim && est > lim) {
-    let found = null, last = null;
-    for (const m of p.mode === "line" ? ["line"] : [p.mode, "line"]) {
-      const base = Object.assign({}, p, {mode: m});
-      let lo = m === p.mode ? 1 : 0, hi = 12;
-      while (lo <= hi) {               // en az sadeleştirmeyle sınıra inen adım
-        const mid = (lo + hi) >> 1, pp = simpler(base, mid), rr = build(pp), e = estimate(rr.paths);
-        last = {rr, e, pp, k: mid};
-        if (e <= lim) { found = last; hi = mid - 1; } else lo = mid + 1;
-      }
-      if (found) break;
+  let r = build(p), all = r.lines.concat(r.shade), est = estimate(all), note = "";
+  if (lim && est > lim && p.mode === "both") {
+    // Önce gölgeyi seyrelt, yetmezse gölgesiz
+    for (let k = 1; k <= 6 && est > lim; k++) {
+      const gap = Math.min(p.gap * 1.25 ** k, 6);
+      r = build(Object.assign({}, p, {gap})); all = r.lines.concat(r.shade); est = estimate(all);
+      note = `${limitMin} dk sınırı için gölge seyreltildi: aralık ${gap.toFixed(1)} mm`;
     }
-    const use = found || last;
-    r = use.rr; est = use.e;
-    note = found
-      ? `${limitMin} dk sınırı için sadeleştirildi` + (use.pp.mode !== p.mode ? ": sadece çizgi" : `: gölge aralığı ${use.pp.gap.toFixed(1)} mm`)
-      : `En sade hali bile ~${Math.round(est / 60)} dk: boyutu küçültün ya da sınırı artırın.`;
+    if (est > lim) { r = build(Object.assign({}, p, {mode: "line"})); all = r.lines; est = estimate(all); note = `${limitMin} dk sınırı için gölge kaldırıldı`; }
   }
-  if (p.thr == null) $("thr").value = r.T;
+  if (lim && est > lim) {
+    // En kısa çizgileri at: en az şey kaybolsun (uzun çizgiler resmi taşır)
+    const byLen = r.lines.slice().sort((a, b) => pathLen(b) - pathLen(a));
+    let lo = 1, hi = byLen.length, best = 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (estimate(byLen.slice(0, mid)) <= lim) { best = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    all = byLen.slice(0, best); est = estimate(all);
+    note = est <= lim ? `${limitMin} dk sınırı için en kısa ${byLen.length - best} çizgi atıldı`
+                      : `En sade hali bile ~${Math.round(est / 60)} dk: boyutu küçültün ya da sınırı artırın.`;
+  }
   $("limit-note").textContent = note;
-  photoPaths = r.paths; lastEst = est;
+  photoPaths = all; lastEst = est;
   labels();
   drawPreview();
 }
@@ -450,7 +660,7 @@ function schedule(ms = 250) {
   busyTimer = setTimeout(() => { try { processPhoto(); } catch (e) { $("info").textContent = "Hata: " + e.message; } }, ms);
 }
 function labels() {
-  $("v-thr").textContent = $("thr").value + ($("auto").checked ? " (otomatik)" : "");
+  $("v-sens").textContent = $("sens").value;
   $("v-det").textContent = $("det").value + " px";
   $("v-gap").textContent = (+$("gap").value).toFixed(1) + " mm";
   $("v-dark").textContent = "×" + (+$("dark").value).toFixed(2);
@@ -458,10 +668,8 @@ function labels() {
   $("size").max = Math.floor(Math.min(AREA.w, AREA.h) * 0.95 / 5) * 5;
   $("v-size").textContent = $("size").value + " mm";
 }
-for (const id of ["det", "gap", "dark", "min", "inv"]) $(id).addEventListener("input", () => { markPreset(""); schedule(); });
+for (const id of ["det", "sens", "gap", "dark", "min", "inv", "edges", "color"]) $(id).addEventListener("input", () => { markPreset(""); schedule(); });
 $("size").addEventListener("input", () => schedule());
-$("thr").addEventListener("input", () => { $("auto").checked = false; schedule(); });
-$("auto").addEventListener("change", () => schedule());
 
 // ---------------------------------------------------------------- süre
 function moveT(d, v) {       // ivmeyle kalkış ve duruş (motion.c'deki gibi)
@@ -539,7 +747,8 @@ function fitCanvas(c) {
 }
 function drawPaths(c, paths, k, color) {
   const x = c.getContext("2d");
-  x.strokeStyle = color; x.lineWidth = Math.max(1, k * MACH.pen);      // gerçek kalem kalınlığı x.lineJoin = x.lineCap = "round";
+  x.strokeStyle = color; x.lineWidth = Math.max(1, k * MACH.pen);      // gerçek kalem kalınlığı
+  x.lineJoin = x.lineCap = "round";
   x.beginPath();
   for (const p of paths) { x.moveTo(p[0][0] * k, c.height - p[0][1] * k); for (const q of p) x.lineTo(q[0] * k, c.height - q[1] * k); }
   x.stroke();
@@ -552,7 +761,7 @@ function drawPreview() {
   $("info").textContent = photoPaths.length
     ? `${photoPaths.length} yol · ${(s.len / 1000).toFixed(1)} m çizgi · tahmini ${fmtMin(lastEst / 60)}`
       + (photoPaths.length > 15000 ? " · çok fazla: ayrıntıyı azaltın" : "")
-    : "Çizilecek bir şey çıkmadı: eşiği değiştirin.";
+    : "Çizilecek bir şey çıkmadı: hassasiyeti artırın ya da Arka planı temizle'yi kapatın.";
   $("exact").textContent = "";
   exact(photoPaths);
   updateSend();
