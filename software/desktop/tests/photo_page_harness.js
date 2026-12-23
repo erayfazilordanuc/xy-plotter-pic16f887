@@ -2,7 +2,8 @@
 // Node'da çalıştırır: bir resmi "seçer", processPhoto()'yu çağırır, sonucu JSON yazar.
 // Kullanım: node photo_page_harness.js index.html resim.json ayarlar.json çıktı.json
 //   resim.json : {W, H, rgba: [...]}  (W x H, 0-255)
-//   ayarlar.json: {preset, mode, limit, size, ...input değerleri}
+//   ayarlar.json: {preset, mode, limit, size, lasso: [[x,y]...], erase: [[[x,y]...], r], ...input değerleri}
+//                 lasso / erase resim pikseliyle: arka planı elle silme
 "use strict";
 const fs = require("fs"), vm = require("vm");
 const [, , htmlPath, imgPath, optPath, outPath] = process.argv;
@@ -17,9 +18,20 @@ for (const m of html.matchAll(/<input([^>]*)>/g)) {
   const id = (m[1].match(/id="([^"]+)"/) || [])[1]; if (!id) continue;
   inputs[id] = {value: (m[1].match(/value="([^"]+)"/) || [])[1] || "", checked: / checked/.test(m[1])};
 }
-function ctx2d() {
-  return {fillRect() {}, drawImage() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
-    getImageData: () => ({data: Uint8ClampedArray.from(img.rgba)})};
+function ctx2d() {           // drawImage'ın kırptığı yeri hatırlar; getImageData oradan örnekler
+  let crop = [0, 0, img.W, img.H];
+  return {fillRect() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, closePath() {},
+    setLineDash() {}, putImageData() {},
+    createImageData: (w, h) => ({data: new Uint8ClampedArray(w * h * 4)}),
+    drawImage(src, ...a) { if (a.length === 8) crop = a.slice(0, 4); },
+    getImageData(x0, y0, w, h) {
+      const [sx, sy, sw, sh] = crop, d = new Uint8ClampedArray(w * h * 4);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const X = Math.min(img.W - 1, Math.floor(sx + (x + 0.5) / w * sw)), Y = Math.min(img.H - 1, Math.floor(sy + (y + 0.5) / h * sh));
+        for (let c = 0; c < 4; c++) d[4 * (y * w + x) + c] = img.rgba[4 * (Y * img.W + X) + c];
+      }
+      return {data: d};
+    }};
 }
 const els = new Map();
 function el(id) {
@@ -46,16 +58,22 @@ const sandbox = {
 };
 vm.createContext(sandbox);
 vm.runInContext(script, sandbox);
-const set = Object.entries(opt).filter(([k]) => !["preset", "mode", "limit"].includes(k));
+const set = Object.entries(opt).filter(([k]) => !["preset", "mode", "limit", "lasso", "erase"].includes(k));
 vm.runInContext(`
   AREA = ${JSON.stringify(opt.area || {w: 210, h: 297})};
   bitmap = {width: ${img.W}, height: ${img.H}};
+  maskInit();
+  { const k = MW / bitmap.width, s = q => q.map(([x, y]) => [x * k, y * k]);
+    ${opt.lasso ? `maskSave(); maskLasso(s(${JSON.stringify(opt.lasso)}));` : ""}
+    ${opt.erase ? `maskSave(); maskBrush(s(${JSON.stringify(opt.erase[0])}), ${opt.erase[1]} * k, 0);` : ""}
+    maskChanged(); }
   ${opt.preset ? `{ const p = PRESETS[${JSON.stringify(opt.preset)}]; setMode(p.mode); sigma = p.sigma;
       for (const k of ["det", "sens", "gap", "dark", "min"]) $(k).value = p[k]; }` : ""}
   ${opt.mode ? `setMode(${JSON.stringify(opt.mode)});` : ""}
   limitMin = ${opt.limit ?? 10};
   ${set.map(([k, v]) => typeof v === "boolean" ? `$("${k}").checked = ${v};` : `$("${k}").value = "${v}";`).join("\n")}
-  $("det").value = "${Math.max(img.W, img.H)}";   // resim zaten bu boyda verildi
+  { const b = maskBox() || {sw: bitmap.width, sh: bitmap.height};   // resim (ya da kırpıntısı) 1:1 işlensin
+    $("det").value = String(Math.max(b.sw, b.sh)); }
   processPhoto();
 `, sandbox);
 const out = vm.runInContext(`({paths: photoPaths, est: lastEst, note: $("limit-note").textContent,

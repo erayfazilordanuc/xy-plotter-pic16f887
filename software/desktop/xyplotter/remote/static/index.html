@@ -36,7 +36,8 @@ input[type=range]{width:100%;accent-color:var(--acc);margin:6px 0 0}
 .chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px}
 .chk input{width:18px;height:18px;accent-color:var(--acc)}
 canvas{display:block;width:100%;border-radius:6px;background:var(--paper);box-shadow:0 0 0 1px var(--bd)}
-#pad{touch-action:none}
+#pad,#mcv{touch-action:none}
+#mcv{margin:10px auto 0}
 .info{margin-top:8px;font-size:13px;color:var(--mu);min-height:18px}
 .thumb{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:13px;color:var(--mu)}
 .thumb img{width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--bd)}
@@ -76,6 +77,22 @@ details summary{margin-top:14px;font-weight:600;color:var(--acc);cursor:pointer}
       <p class="hint" id="photo-hint">Kağıda çizilmiş bir resim, logo, yüz ya da hayvan. Resmin çizgileri tek çizgi olarak alınır; ışık farkı ve arka plan elenir.</p>
     </div>
 
+    <div class="card hide" id="bg-card">
+      <h3>ARKA PLAN</h3>
+      <div class="seg" id="tool">
+        <button data-tool="lasso" class="on">Çevresini çiz</button>
+        <button data-tool="erase">Sil</button>
+        <button data-tool="keep">Geri getir</button>
+      </div>
+      <canvas id="mcv"></canvas>
+      <label class="sl hide" id="l-brush">Fırça <span id="v-brush"></span><input type="range" id="brush" min="1" max="12" value="4"></label>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="m-undo" disabled>Geri al</button>
+        <button class="btn" id="m-reset" disabled>Sıfırla</button>
+      </div>
+      <p class="hint">Kırmızı çizgiler kağıda çizilecek olanlar. Tutmak istediğin yerin çevresini parmağınla çiz: dışı silinir, kalan kısım boyuta sığdırılır; aynı sürede daha çok ayrıntı alırsın. Kalan istemediğin yerleri Sil ile, yanlış gideni Geri getir ile düzelt.</p>
+    </div>
+
     <div class="card" id="opts">
       <h3>ÇİZİM BİÇİMİ</h3>
       <div class="seg" id="preset">
@@ -98,7 +115,7 @@ details summary{margin-top:14px;font-weight:600;color:var(--acc);cursor:pointer}
           <button data-m="both">Çizgi + gölge</button>
         </div>
         <label class="sl">Hassasiyet <span id="v-sens"></span><input type="range" id="sens" min="50" max="98" value="82"></label>
-        <label class="sl">Ayrıntı <span id="v-det"></span><input type="range" id="det" min="200" max="560" step="20" value="400"></label>
+        <label class="sl">Ayrıntı <span id="v-det"></span><input type="range" id="det" min="200" max="800" step="20" value="400"></label>
         <label class="sl">Kırıntı temizle <span id="v-min"></span><input type="range" id="min" min="2" max="40" value="12"></label>
         <label class="sl hide" id="l-gap">Gölge aralığı <span id="v-gap"></span><input type="range" id="gap" min="0.8" max="6" step="0.1" value="2.4"></label>
         <label class="sl hide" id="l-dark">Gölge koyuluğu <span id="v-dark"></span><input type="range" id="dark" min="0.5" max="1.6" step="0.05" value="1"></label>
@@ -252,7 +269,9 @@ for (const id of ["f-gal", "f-cam"]) $(id).onchange = async e => {
       ? createImageBitmap(f, {imageOrientation: "from-image"})
       : new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(f); }));
   } catch (err) { toast("Resim açılamadı"); return; }
-  grayCache.clear();
+  grayCache.clear(); lineCache.clear();
+  maskInit();
+  $("bg-card").classList.remove("hide");
   $("thumb-img").src = URL.createObjectURL(f);
   $("thumb-txt").textContent = `${bitmap.width} × ${bitmap.height} px`;
   $("thumb").classList.remove("hide"); $("photo-hint").classList.add("hide");
@@ -262,12 +281,14 @@ for (const id of ["f-gal", "f-cam"]) $(id).onchange = async e => {
 
 // ---------------------------------------------------------------- görüntü işleme
 function grayImage(det) {
-  const k = det / Math.max(bitmap.width, bitmap.height);
-  const W = Math.max(8, Math.round(bitmap.width * k)), H = Math.max(8, Math.round(bitmap.height * k));
+  // Arka plan elle silindiyse yalnız kalan kısmın kutusu işlenir: "det" piksel konuya harcanır
+  const box = maskBox() || {sx: 0, sy: 0, sw: bitmap.width, sh: bitmap.height};
+  const k = det / Math.max(box.sw, box.sh);
+  const W = Math.max(8, Math.round(box.sw * k)), H = Math.max(8, Math.round(box.sh * k));
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const x = c.getContext("2d", {willReadFrequently: true});
   x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);          // saydam yerler beyaz
-  x.drawImage(bitmap, 0, 0, W, H);
+  x.drawImage(bitmap, box.sx, box.sy, box.sw, box.sh, 0, 0, W, H);
   const d = x.getImageData(0, 0, W, H).data, N = W * H, inv = $("inv").checked;
   const g = new Float32Array(N), rgb = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
   for (let i = 0; i < N; i++) {
@@ -275,13 +296,15 @@ function grayImage(det) {
     for (let c2 = 0; c2 < 3; c2++) rgb[c2][i] = inv ? 255 - d[4*i+c2] : d[4*i+c2];
   }
   // Kontrastı aç: %1 - %99 aralığını 0-255'e ger
-  const h = new Uint32Array(256); for (const v of g) h[v | 0]++;
+  const keep = maskSample(box, W, H);
+  const h = new Uint32Array(256); let n = 0;
+  for (let i = 0; i < N; i++) if (!keep || keep[i]) { h[g[i] | 0]++; n++; }
   let lo = 0, hi = 255, acc = 0;
-  for (; lo < 255 && (acc += h[lo]) < N * 0.01; lo++);
-  acc = 0; for (; hi > 0 && (acc += h[hi]) < N * 0.01; hi--);
+  for (; lo < 255 && (acc += h[lo]) < n * 0.01; lo++);
+  acc = 0; for (; hi > 0 && (acc += h[hi]) < n * 0.01; hi--);
   const span = Math.max(hi - lo, 1);
   for (let i = 0; i < N; i++) { let v = (g[i] - lo) * 255 / span; v = v < 0 ? 0 : v > 255 ? 255 : v; g[i] = inv ? 255 - v : v; }
-  return {g, rgb, W, H};
+  return {g, rgb, W, H, keep, box};
 }
 // ==== FOTO-CIZGI-BASLA: fotoğraftan plotter çizgisi (saf fonksiyonlar; testler de bu bloğu çalıştırır)
 // Yöntem: XDoG (Winnemöller 2012) çizgileri + ince koyu yerler -> arka plan temizliği ->
@@ -311,7 +334,7 @@ function gauss(g, W, H, sigma) {         // 3 kutu bulanıklığı ~ Gauss
   for (let i = 0; i < 3; i++) o = boxMean(o, W, H, ((i < m ? wl : wl + 2) - 1) >> 1);
   return o;
 }
-function labelDrop(b, W, H, keep) {      // 8-komşu parçalar; keep(pixels, touchesBorder) false olanı sil
+function labelDrop(b, W, H, keep, edge) {  // 8-komşu parçalar; keep(pixels, touchesBorder) false olanı sil
   const lab = new Int32Array(W * H), st = [];
   let id = 0;
   for (let s = 0; s < W * H; s++) {
@@ -321,7 +344,7 @@ function labelDrop(b, W, H, keep) {      // 8-komşu parçalar; keep(pixels, tou
     while (st.length) {
       const i = st.pop(); px.push(i);
       const x = i % W, y = (i / W) | 0;
-      if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2) border = true;
+      if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2 || (edge && edge[i])) border = true;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
         const j = Y * W + X; if (b[j] && !lab[j]) { lab[j] = id; st.push(j); }
@@ -483,7 +506,7 @@ function smooth(p, k) {
   });
 }
 // chs: kanallar, ilki gri (0 siyah - 255 beyaz), sonra istenirse R, G, B. W x H.
-// o: {sigma, sens, min, edges, darkThr}
+// o: {sigma, sens, min, edges, darkThr, keep}  keep: Uint8Array (1 = tut) ya da null
 // Döner: {lines: [[x,y]...] piksel, ink: Uint8Array (çizgi maskesi)}
 function photoLines(chs, W, H, o) {
   const g = chs[0], N = W * H, tau = 0.98, t = (100 - o.sens) * 0.06;
@@ -507,6 +530,13 @@ function photoLines(chs, W, H, o) {
   for (let i = 0; i < W * H; i++) core[i] = er[i] > 0.999 ? 1 : 0;
   const fat = boxMean(core, W, H, r);
   for (let i = 0; i < W * H; i++) if (dark[i] && fat[i] <= 0) b[i] = 1;
+  // Elle silinen yer: çizgi yok; o sınıra değen küçük parçalar da (makas izi) kenar parçası sayılır
+  let edge = null;
+  if (o.keep) {
+    const kf = Float32Array.from(o.keep), m = boxMean(kf, W, H, 2);
+    edge = new Uint8Array(N);
+    for (let i = 0; i < N; i++) { if (!o.keep[i]) b[i] = 0; else if (m[i] < 0.999) edge[i] = 1; }
+  }
   // Arka plan: kenara değen küçük parçalar, kağıdın kenarı (büyük, içi boş, kutusuna yapışık
   // çerçeve) ve kırıntılar gider
   let total = 0; for (let i = 0; i < N; i++) total += b[i];
@@ -525,7 +555,7 @@ function photoLines(chs, W, H, o) {
     return near > px.length * 0.9;
   };
   labelDrop(b, W, H, (px, border) => px.length >= minPx
-    && !(o.edges && ((border && px.length < total * 0.25) || isFrame(px))));
+    && !(o.edges && ((border && px.length < total * 0.25) || isFrame(px))), edge);
   const ink = b.slice();
   let paths = skeletonPaths(thin(b, W, H), W, H);
   paths = prune(paths, Math.max(3, o.sigma * 4));
@@ -582,7 +612,7 @@ function hatch(g, W, H, gapPx, layers, minRun) {   // layers: [[açı, eşik], .
 }
 
 function grayFor(det) {
-  const key = det + ($("inv").checked ? "i" : "");
+  const key = det + ($("inv").checked ? "i" : "") + "|" + maskVer;
   if (!grayCache.has(key)) { if (grayCache.size > 8) grayCache.clear(); grayCache.set(key, grayImage(det)); }
   return grayCache.get(key);
 }
@@ -592,38 +622,46 @@ function params() {
 }
 const lineCache = new Map();
 function linesFor(p) {       // çizgiler (en pahalı adım): aynı ayarla bir kez hesaplanır
-  const key = [p.det, p.sigma, p.sens, p.min, p.edges, p.color, $("inv").checked].join("|");
+  const key = [p.det, p.sigma, p.sens, p.min, p.edges, p.color, $("inv").checked, maskVer].join("|");
   if (!lineCache.has(key)) {
     if (lineCache.size > 6) lineCache.clear();
-    const {g, rgb, W, H} = grayFor(p.det);
+    const {g, rgb, W, H, keep} = grayFor(p.det);
     lineCache.set(key, photoLines(p.color ? [g, ...rgb] : [g], W, H,
-      {sigma: p.sigma, sens: p.sens, min: p.min, edges: p.edges, darkThr: 70}));
+      {sigma: p.sigma, sens: p.sens, min: p.min, edges: p.edges, darkThr: 70, keep}));
   }
   return lineCache.get(key);
 }
-function shade(g, ink, W, H, gapPx, dark, minRun) {
+function shade(g, ink, W, H, gapPx, dark, minRun, keep) {
   // Gölge yalnız konunun çevresinde (çizgilerden uzak yer beyaz sayılır) ve yalnız en koyu
   // yerlerde: eşik sabit değil, konunun en koyu %18'i (çapraz tarama en koyu %6'sı). Böylece
   // turuncu kedi ya da koyu fon baştan sona taranmaz.
   const near = boxMean(Float32Array.from(ink), W, H, Math.round(Math.max(W, H) * 0.025));
   const g1 = gauss(g, W, H, 1.5), m = new Float32Array(W * H), vals = [];
-  for (let i = 0; i < W * H; i++) { m[i] = near[i] > 0 ? g1[i] : 255; if (near[i] > 0) vals.push(g1[i]); }
+  for (let i = 0; i < W * H; i++) {
+    const on = near[i] > 0 && (!keep || keep[i]);
+    m[i] = on ? g1[i] : 255; if (on) vals.push(g1[i]);
+  }
   if (!vals.length) return [];
   vals.sort((a, b) => a - b);
   const pct = q => vals[Math.min(vals.length - 1, Math.floor(vals.length * Math.min(q * dark, 0.6)))];
   return hatch(m, W, H, gapPx, [[45, pct(0.18)], [-45, pct(0.06)]], minRun);
 }
 function build(p) {          // parametrelerden mm cinsinden yollar: {lines, shade}
-  const {g, W, H} = grayFor(p.det), r = linesFor(p), mm = p.size / Math.max(W, H);
+  const {g, W, H, keep, box} = grayFor(p.det), r = linesFor(p), mm = p.size / Math.max(W, H);
   const sh = p.mode === "both"
-    ? shade(g, r.ink, W, H, Math.max(p.gap, MACH.pen) / mm, p.dark, Math.max(2, p.min * 0.3)) : [];
+    ? shade(g, r.ink, W, H, Math.max(p.gap, MACH.pen) / mm, p.dark, Math.max(2, p.min * 0.3), keep) : [];
   const ox = (AREA.w - W * mm) / 2, oy = (AREA.h - H * mm) / 2;
+  lastXf = {ox, oy, mm, W, H, box};
   const toMm = q => q.map(([x, y]) => [+(ox + x * mm).toFixed(2), +(oy + (H - y) * mm).toFixed(2)]);
   return {lines: r.lines.map(toMm), shade: sh.map(toMm)};
 }
-let lastEst = 0;
+let lastEst = 0, lastXf = null;
 function processPhoto() {
   if (!bitmap) return;
+  if (mask && !maskBox()) {                  // her yer silindi
+    photoPaths = []; lastEst = 0; $("limit-note").textContent = "";
+    labels(); drawPreview(); $("info").textContent = "Her yer silindi: Geri al ya da Sıfırla."; return;
+  }
   const p = params(), lim = limitMin * 60;
   let r = build(p), all = r.lines.concat(r.shade), est = estimate(all), note = "";
   if (lim && est > lim && p.mode === "both") {
@@ -651,6 +689,7 @@ function processPhoto() {
   photoPaths = all; lastEst = est;
   labels();
   drawPreview();
+  drawMask();
 }
 function schedule(ms = 250) {
   labels();
@@ -665,6 +704,7 @@ function labels() {
   $("v-gap").textContent = (+$("gap").value).toFixed(1) + " mm";
   $("v-dark").textContent = "×" + (+$("dark").value).toFixed(2);
   $("v-min").textContent = $("min").value + " px";
+  $("v-brush").textContent = "%" + $("brush").value;
   $("size").max = Math.floor(Math.min(AREA.w, AREA.h) * 0.95 / 5) * 5;
   $("v-size").textContent = $("size").value + " mm";
 }
@@ -732,6 +772,156 @@ function exact(paths) {      // bilgisayarın kesin hesabı (Çizim sayfasıyla 
     } catch (e) { if (seq === exactSeq) $("exact").textContent = ""; }
   }, 500);
 }
+
+// ---------------------------------------------------------------- arka planı elle silme
+// Maske resmin küçük bir kopyası (uzun kenar 480): 1 = tut, 0 = sil; null = hepsi tutulur.
+let mask = null, MW = 0, MH = 0, maskVer = 0, tool = "lasso", photoSmall = null, overlay = null;
+const maskUndo = [];
+function maskInit() {
+  const k = 480 / Math.max(bitmap.width, bitmap.height);
+  MW = Math.max(8, Math.round(bitmap.width * k)); MH = Math.max(8, Math.round(bitmap.height * k));
+  mask = null; maskUndo.length = 0; maskVer++; overlay = photoSmall = null;
+  maskButtons(); drawMask();
+}
+function maskSave() { maskUndo.push(mask && mask.slice()); if (maskUndo.length > 20) maskUndo.shift(); }
+function maskLasso(pts) {    // pts: maske pikseli; yalnız çokgenin içi kalır
+  if (pts.length < 3) return;
+  const m = mask || new Uint8Array(MW * MH).fill(1), n = pts.length;
+  for (let y = 0; y < MH; y++) {
+    const yc = y + 0.5, xs = [];
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const [x1, y1] = pts[j], [x2, y2] = pts[i];
+      if ((y1 <= yc) !== (y2 <= yc)) xs.push(x1 + (yc - y1) / (y2 - y1) * (x2 - x1));
+    }
+    xs.sort((a, b) => a - b);
+    let x = 0;
+    for (let k = 0; k <= xs.length; k += 2) {       // [x, xs[k]) dışarıda, [xs[k], xs[k+1]) içeride
+      const end = k < xs.length ? Math.min(MW, Math.max(0, Math.round(xs[k]))) : MW;
+      for (; x < end; x++) m[y * MW + x] = 0;
+      if (k + 1 < xs.length) x = Math.max(x, Math.min(MW, Math.round(xs[k + 1])));
+    }
+  }
+  mask = m;
+}
+function maskBrush(pts, r, val) {   // fırçayla sil (val 0) ya da geri getir (val 1)
+  const m = mask || new Uint8Array(MW * MH).fill(1);
+  const dot = (cx, cy) => {
+    for (let y = Math.max(0, Math.ceil(cy - r)); y <= Math.min(MH - 1, cy + r); y++)
+      for (let x = Math.max(0, Math.ceil(cx - r)); x <= Math.min(MW - 1, cx + r); x++)
+        if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) m[y * MW + x] = val;
+  };
+  dot(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay), st = Math.max(1, r / 2);
+    for (let d = st; d <= L + 1e-9; d += st) dot(ax + (bx - ax) * d / L, ay + (by - ay) * d / L);
+    dot(bx, by);
+  }
+  mask = m;
+}
+function maskBox() {         // tutulan yerin kutusu (resim pikseli, %3 pay) ya da null
+  if (!mask) return null;
+  let x0 = MW, y0 = MH, x1 = -1, y1 = -1;
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++)
+    if (mask[y * MW + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  const k = bitmap.width / MW, pad = Math.max(MW, MH) * 0.03;
+  const sx = Math.max(0, Math.floor((x0 - pad) * k)), sy = Math.max(0, Math.floor((y0 - pad) * k));
+  const ex = Math.min(bitmap.width, Math.ceil((x1 + 1 + pad) * k)), ey = Math.min(bitmap.height, Math.ceil((y1 + 1 + pad) * k));
+  return {sx, sy, sw: ex - sx, sh: ey - sy};
+}
+function maskSample(box, W, H) {   // maskeyi işlenen W x H kırpıntıya taşı
+  if (!mask) return null;
+  const out = new Uint8Array(W * H), k = MW / bitmap.width;
+  for (let y = 0; y < H; y++) {
+    const my = Math.min(MH - 1, Math.floor((box.sy + (y + 0.5) / H * box.sh) * k));
+    for (let x = 0; x < W; x++) {
+      const mx = Math.min(MW - 1, Math.floor((box.sx + (x + 0.5) / W * box.sw) * k));
+      out[y * W + x] = mask[my * MW + mx];
+    }
+  }
+  return out;
+}
+function maskChanged() {
+  if (mask && mask.every(v => v)) mask = null;
+  maskVer++; overlay = null; grayCache.clear(); lineCache.clear();
+  maskButtons(); markPreset(""); drawMask(); schedule(0);
+}
+function maskButtons() { $("m-undo").disabled = !maskUndo.length; $("m-reset").disabled = !mask; }
+function drawMask(live) {          // fotoğraf + silinen yer koyu + çizilecek çizgiler kırmızı
+  const c = $("mcv"); if (!bitmap || !c.getContext) return;
+  c.style.width = "100%";
+  let w = c.clientWidth || 300;
+  const ar = bitmap.height / bitmap.width, maxH = (window.innerHeight || 800) * 0.6;
+  if (w * ar > maxH) { w = maxH / ar; c.style.width = w + "px"; }
+  c.style.height = w * ar + "px";
+  const dpr = window.devicePixelRatio || 1;
+  c.width = Math.round(w * dpr); c.height = Math.round(w * ar * dpr);
+  const x = c.getContext("2d");
+  if (!photoSmall) {
+    const k = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+    photoSmall = document.createElement("canvas");
+    photoSmall.width = Math.round(bitmap.width * k); photoSmall.height = Math.round(bitmap.height * k);
+    photoSmall.getContext("2d").drawImage(bitmap, 0, 0, photoSmall.width, photoSmall.height);
+  }
+  x.drawImage(photoSmall, 0, 0, c.width, c.height);
+  if (mask) {
+    if (!overlay) {
+      overlay = document.createElement("canvas"); overlay.width = MW; overlay.height = MH;
+      const o = overlay.getContext("2d"), im = o.createImageData(MW, MH);
+      for (let i = 0; i < MW * MH; i++) if (!mask[i]) { im.data[4*i] = 15; im.data[4*i+1] = 23; im.data[4*i+2] = 42; im.data[4*i+3] = 200; }
+      o.putImageData(im, 0, 0);
+    }
+    x.drawImage(overlay, 0, 0, c.width, c.height);
+  }
+  if (lastXf && photoPaths.length && !live) {
+    const {ox, oy, mm, W, H, box} = lastXf, kx = c.width / bitmap.width;
+    x.strokeStyle = "#ef4444"; x.lineWidth = Math.max(1, dpr); x.lineJoin = x.lineCap = "round";
+    x.beginPath();
+    for (const p of photoPaths) p.forEach(([a, b], i) => {
+      const X = (box.sx + (a - ox) / mm / W * box.sw) * kx, Y = (box.sy + (H - (b - oy) / mm) / H * box.sh) * kx;
+      i ? x.lineTo(X, Y) : x.moveTo(X, Y);
+    });
+    x.stroke();
+  }
+  if (live && live.length > 1) {   // çizilmekte olan çevre
+    const k = c.width / MW;
+    x.strokeStyle = "#facc15"; x.lineWidth = 2 * dpr; x.setLineDash && x.setLineDash([6 * dpr, 4 * dpr]);
+    x.beginPath(); live.forEach(([a, b], i) => i ? x.lineTo(a * k, b * k) : x.moveTo(a * k, b * k)); x.closePath(); x.stroke();
+  }
+}
+{
+  const c = $("mcv"); let pts = null, raf = 0;
+  const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * MW, (e.clientY - r.top) / r.height * MH]; };
+  const radius = () => +$("brush").value / 100 * Math.max(MW, MH) / 2;
+  c.addEventListener("pointerdown", e => {
+    if (!bitmap) return;
+    c.setPointerCapture(e.pointerId); pts = [pt(e)]; maskSave();
+    if (tool !== "lasso") { maskBrush(pts, radius(), tool === "keep" ? 1 : 0); overlay = null; drawMask(true); }
+  });
+  c.addEventListener("pointermove", e => {
+    if (!pts) return;
+    const p = pt(e), q = pts[pts.length - 1];
+    if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 1) return;
+    pts.push(p);
+    if (tool !== "lasso") { maskBrush([q, p], radius(), tool === "keep" ? 1 : 0); overlay = null; }
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(() => drawMask(tool === "lasso" ? pts : true));
+  });
+  const end = () => {
+    if (!pts) return;
+    if (tool === "lasso") { if (pts.length > 2) maskLasso(pts); else maskUndo.pop(); }
+    pts = null; maskChanged();
+  };
+  c.addEventListener("pointerup", end); c.addEventListener("pointercancel", end);
+}
+$("tool").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  tool = b.dataset.tool;
+  for (const x of $("tool").children) x.classList.toggle("on", x === b);
+  $("l-brush").classList.toggle("hide", tool === "lasso");
+};
+$("brush").addEventListener("input", labels);
+$("m-undo").onclick = () => { if (!maskUndo.length) return; mask = maskUndo.pop(); maskChanged(); };
+$("m-reset").onclick = () => { maskSave(); mask = null; maskChanged(); };
 
 // ---------------------------------------------------------------- önizleme
 function stats(paths) {
@@ -815,7 +1005,7 @@ $("send").onclick = async () => {
   b.textContent = "Masaüstüne gönder"; updateSend();
 };
 
-window.addEventListener("resize", () => { if (tab === "draw") sizePad(); else drawPreview(); });
+window.addEventListener("resize", () => { if (tab === "draw") sizePad(); else { drawPreview(); drawMask(); } });
 labels(); drawPreview(); $("info").textContent = "Bir resim seçin.";
 poll().then(() => { labels(); drawPreview(); $("info").textContent = "Bir resim seçin."; });
 setInterval(poll, 4000);

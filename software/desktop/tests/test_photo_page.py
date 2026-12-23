@@ -2,7 +2,8 @@
 
 Node yoksa atlanır. Resimler numpy ile üretilir: kağıda kalın kalemle çizilmiş bir
 halka, yamuk ışık, kahverengi masa. Beklenen: halka tek çizgi olarak (iki kenarı değil)
-alınır, kağıdın kenarı ve masa çizilmez, süre sınırına uyulur.
+alınır, kağıdın kenarı ve masa çizilmez, süre sınırına uyulur; elle silinen arka plan
+çizilmez ve kalan kısım boyuta sığdırılır.
 """
 import json
 import math
@@ -21,6 +22,7 @@ pytestmark = pytest.mark.skipif(NODE is None, reason="Node.js yok")
 
 W, H = 300, 400
 RING = (150, 170, 70)          # merkez x, y, yarıçap (px)
+SQUARE = (40, 290, 90, 350)    # istenmeyen ikinci şekil: x0, y0, x1, y1
 
 
 def paper_photo(rng) -> np.ndarray:
@@ -38,6 +40,21 @@ def paper_photo(rng) -> np.ndarray:
     img[ink] = (25, 25, 30)
     img += rng.normal(0, 5, img.shape)
     return np.clip(img, 0, 255)
+
+
+def with_square(img: np.ndarray) -> np.ndarray:
+    """Kağıda bir de kare çizilmiş (arka planda istenmeyen şey)."""
+    yy, xx = np.mgrid[0:H, 0:W]
+    x0, y0, x1, y1 = SQUARE
+    inside = (xx >= x0) & (xx <= x1) & (yy >= y0) & (yy <= y1)
+    img[inside & ~((xx >= x0 + 6) & (xx <= x1 - 6) & (yy >= y0 + 6) & (yy <= y1 - 6))] = (25, 25, 30)
+    return img
+
+
+def in_square(paths) -> bool:
+    x0, y0, x1, y1 = SQUARE
+    return any(x0 - 4 < px < x1 + 4 and y0 - 4 < py < y1 + 4
+               for p in paths for px, py in (to_px(x, y) for x, y in p))
 
 
 def run(tmp_path, img: np.ndarray, **opt) -> dict:
@@ -87,3 +104,27 @@ def test_time_limit_is_kept_by_dropping_shade_then_short_lines(tmp_path):
     assert free["est"] > 5 * 60
     assert capped["est"] <= 5 * 60 and capped["note"]
     assert len(capped["paths"]) < len(free["paths"])
+
+
+def test_lasso_keeps_only_the_subject_and_enlarges_it(tmp_path):
+    img = with_square(paper_photo(np.random.default_rng(4)))
+    plain = run(tmp_path, img, preset="balanced", size=180)
+    assert in_square(plain["paths"])                      # elle silmeden kare de çizilir
+    lasso = [[70, 88], [232, 88], [232, 346], [70, 346]]  # yalnız halka ve sapın çevresi
+    out = run(tmp_path, img, preset="balanced", size=180, lasso=lasso)
+    assert 1 <= len(out["paths"]) <= 6, out["info"]
+    cx, cy, r = RING
+    # Kare yok; kırpılan kutu (uzun kenarı ~280 px) 180 mm'ye sığdırıldığı için halka büyür
+    single = (2 * math.pi * r + (340 - cy - r))
+    assert 1.3 * single * 180 / max(W, H) < length(out["paths"]) < 1.25 * single * 180 / 270
+    xs = [x for p in out["paths"] for x, _ in p]
+    assert max(xs) - min(xs) > 2 * r * 180 / max(W, H) * 1.3
+
+
+def test_eraser_removes_an_unwanted_part(tmp_path):
+    img = with_square(paper_photo(np.random.default_rng(5)))
+    out = run(tmp_path, img, preset="balanced", size=180, erase=[[[65, 320]], 42])
+    assert not in_square(out["paths"])
+    cx, cy, r = RING
+    mm = 180 / max(W, H)
+    assert length(out["paths"]) > 0.8 * (2 * math.pi * r + (340 - cy - r)) * mm
