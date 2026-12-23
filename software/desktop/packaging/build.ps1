@@ -6,6 +6,19 @@ $py = '.venv\Scripts\python.exe'
 
 & $py tools\make_icon.py
 if ($LASTEXITCODE) { throw 'ikon üretilemedi' }
+
+# Önceki exe dist\previous\ içine (yalnız bir kopya tutulur). Windows açık bir exe'nin
+# üstüne yazdırmaz ama adını değiştirmeye izin verir: uygulama açıkken de derlenebilir.
+$exe = 'dist\XYPlotter.exe'
+if (Test-Path $exe) {
+    New-Item -ItemType Directory -Force 'dist\previous' | Out-Null
+    foreach ($old in Get-ChildItem 'dist\previous\*.exe') {
+        try { Remove-Item $old.FullName -Force -ErrorAction Stop }
+        catch { "Eski sürüm açık olduğu için silinmedi: $($old.Name)" }
+    }
+    $stamp = (Get-Item $exe).LastWriteTime.ToString('yyyy-MM-dd_HHmm')
+    Move-Item $exe "dist\previous\XYPlotter_$stamp.exe" -Force
+}
 & $py -m PyInstaller --noconfirm --clean --distpath dist --workpath build packaging\xyplotter.spec
 if ($LASTEXITCODE) { throw 'PyInstaller hata verdi' }
 

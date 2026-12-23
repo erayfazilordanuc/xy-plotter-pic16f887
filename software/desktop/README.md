@@ -423,9 +423,11 @@ powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 üzere her şeyi içerir; başka bilgisayarda **denenmedi**. Betik sırayla:
 
 1. `tools/make_icon.py` ile exe ikonunu üretir,
-2. [packaging/xyplotter.spec](packaging/xyplotter.spec) tarifiyle PyInstaller'ı
+2. önceki exe'yi `dist\previous\XYPlotter_<tarih>.exe` olarak saklar (yalnız bir
+   kopya; uygulama açıkken de çalışır, Windows açık exe'nin adını değiştirmeye izin verir),
+3. [packaging/xyplotter.spec](packaging/xyplotter.spec) tarifiyle PyInstaller'ı
    çalıştırır,
-3. exe'yi `--selftest` ile dener: ikonlar, Türkçe düğmeler, örnek dosyanın sanal
+4. exe'yi `--selftest` ile dener: ikonlar, Türkçe düğmeler, örnek dosyanın sanal
    cihaza gönderilmesi, SVG çevirme. Biri kalırsa betik hata verir.
 
 Exe açılırken içindekileri geçici bir klasöre çıkarır, bu yüzden ilk pencere
