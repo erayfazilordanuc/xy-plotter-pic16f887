@@ -49,12 +49,15 @@ sökülebilir. KiCad 9 dosyaları ve Gerber
 [`electronics/hardware/`](electronics/hardware) klasöründe,
 [ayrıntılar](electronics/README.md#pcb).
 
-### Breadboard
+### Pertinaks ve breadboard
 
 İlk denemeler breadboard'da yapıldı: önce
 [Arduino Uno ile](electronics/assembly/arduino_breadboard.pdf), sonra PIC16F887 ile.
+Makine şu an lehimli pertinaks kartla çalışıyor.
 
-[![PIC16F887 breadboard bağlantı şeması](electronics/assembly/pic_breadboard.png)](electronics/assembly/pic_breadboard.pdf)
+| Pertinaks yerleşimi (PDF) | Breadboard bağlantı şeması (PDF) |
+|---|---|
+| [![PIC16F887 pertinaks yerleşimi](electronics/assembly/pic_perfboard.png)](electronics/assembly/pic_perfboard.pdf) | [![PIC16F887 breadboard bağlantı şeması](electronics/assembly/pic_breadboard.png)](electronics/assembly/pic_breadboard.pdf) |
 
 ### Simülasyon
 
