@@ -3,6 +3,8 @@
 Kalemle A4 kağıda çizim yapan iki eksenli bir makine. Firmware CCS C ile, Windows
 masaüstü uygulaması Python ile yazıldı. YTÜ Mekatronik Mühendisliği, MKT3811 Mikroişlemciler dersi projesi.
 
+## Fotoğraf ve video
+
 <p align="center">
   <a href="docs/media/jupiter_drawing_demo.mp4"><img src="docs/media/jupiter_drawing_demo.gif" width="75%" alt="Makine bir Jüpiter çizimi yapıyor"></a>
   <br>
