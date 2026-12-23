@@ -3,7 +3,7 @@
 Dosya göndermeyi denemek için; her dosya bir davranışı sınar. Sırası:
 [test listesi](../docs/test-plan.md).
 
-Dosyalar (`11_gul.svg` hariç, o hazır bir çizimden alındı) [tools/make_examples.py](../tools/make_examples.py) ile üretilir;
+Dosyalar (`gul.svg` hariç) [tools/make_examples.py](../tools/make_examples.py) ile üretilir;
 değiştirmek için betiği düzenleyip yeniden çalıştırın:
 
 ```powershell
@@ -22,7 +22,7 @@ değiştirmek için betiği düzenleyip yeniden çalıştırın:
 | `08_a4_kenar_testi.gcode` | A4 alanında **kalem hiç inmeden** kağıdın dört köşesini gezme: çarpma testi. G28 yok | Gönder'e basınca konum sorulur; kalem kağıdın sol alt köşesindeyken "Konumu tanımla" (0, 0). ~1,5 dk |
 | `09_a4_cerceve.gcode` | Kenar payının sınırında (20 mm içeride) çerçeve ve ortada artı. G28 yok | Çerçeve cetvelle X 170 × Y 257 mm çıkmalı (adım/mm doğru mu). ~50 s |
 | `10_a4_test_sayfasi.gcode` | A4 test sayfası: çerçeve, 10 mm'lik cetvel, R30/50/70 daireler, köşegenler. G28 yok | Daireler yuvarlak, çizgiler köşelerde buluşmalı. ~3 dk |
-| `11_gul.svg` | SVG açma ve yerleştirme: sade gül (sarmal göbek, sap, iki yaprak), yalnız çizgi, 11 yol. Çizim 116 × 121 mm; "sığdır" ile 170 × 177 mm. Kaynak: freesvg.org "Single rose line drawing with two leaves" (kamu malı, CC0) | ~1 dk. Konum düğmeleriyle ya da sürükleyerek kağıtta yeri seçilir |
+| `gul.svg` | SVG açma ve yerleştirme: gül, yalnız çizgi. Çizim 54 × 99 mm | ~1 dk; "sığdır" ile ~2 dk |
 
 ## Kağıt ve alan
 

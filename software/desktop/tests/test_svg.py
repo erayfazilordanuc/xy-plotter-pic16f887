@@ -224,7 +224,7 @@ def test_rose_example_fits_a4_portrait_inside_the_margin():
     from xyplotter.config import MachineConfig
     from xyplotter.gcode import MachineState
     cfg = MachineConfig()                                         # A4 dikey, 20 mm pay
-    d = read_svg(EXAMPLE.with_name("11_gul.svg"))
+    d = read_svg(EXAMPLE.with_name("gul.svg"))
     assert not d.warnings
     for opt in (SvgOptions(fit=False), SvgOptions()):
         p = load_program(convert(d, opt, cfg).text, cfg, MachineState(position_known=True))
