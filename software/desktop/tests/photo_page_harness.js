@@ -4,6 +4,7 @@
 //   resim.json : {W, H, rgba: [...]}  (W x H, 0-255)
 //   ayarlar.json: {preset, mode, limit, size, lasso: [[x,y]...], erase: [[[x,y]...], r], ...input değerleri}
 //                 lasso / erase resim pikseliyle: arka planı elle silme; auto: true = Otomatik yap
+//                 after: sonra çalışacak JS ifadesi; değeri çıktıda "after"
 "use strict";
 const fs = require("fs"), vm = require("vm");
 const [, , htmlPath, imgPath, optPath, outPath] = process.argv;
@@ -59,14 +60,14 @@ const sandbox = {
 };
 vm.createContext(sandbox);
 vm.runInContext(script, sandbox);
-const set = Object.entries(opt).filter(([k]) => !["preset", "mode", "limit", "lasso", "erase", "auto"].includes(k));
+const set = Object.entries(opt).filter(([k]) => !["preset", "mode", "limit", "lasso", "erase", "auto", "after"].includes(k));
 vm.runInContext(`
   AREA = ${JSON.stringify(opt.area || {w: 210, h: 297})};
   bitmap = {width: ${img.W}, height: ${img.H}};
   maskInit();
   { const k = MW / bitmap.width, s = q => q.map(([x, y]) => [x * k, y * k]);
-    ${opt.lasso ? `maskSave(); maskLasso(s(${JSON.stringify(opt.lasso)}));` : ""}
-    ${opt.erase ? `maskSave(); maskBrush(s(${JSON.stringify(opt.erase[0])}), ${opt.erase[1]} * k, 0);` : ""}
+    ${opt.lasso ? `maskLasso(s(${JSON.stringify(opt.lasso)}));` : ""}
+    ${opt.erase ? `maskBrush(s(${JSON.stringify(opt.erase[0])}), ${opt.erase[1]} * k, 0);` : ""}
     maskChanged(); }
   ${opt.preset ? `applyPreset(${JSON.stringify(opt.preset)});` : ""}
   ${opt.mode ? `setMode(${JSON.stringify(opt.mode)});` : ""}
@@ -79,4 +80,5 @@ vm.runInContext(`
 const out = vm.runInContext(`({paths: photoPaths, est: lastEst, note: $("limit-note").textContent,
   info: $("info").textContent, mask: mask && Array.from(mask), MW, MH,
   set: {det: +$("det").value, sigma: +$("sigma").value, sens: +$("sens").value, min: +$("min").value}})`, sandbox);
+if (opt.after) out.after = vm.runInContext(opt.after, sandbox);
 fs.writeFileSync(outPath, JSON.stringify(out));

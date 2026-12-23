@@ -148,3 +148,25 @@ def test_auto_without_background_keeps_the_whole_photo(tmp_path):
     out = run(tmp_path, paper_photo(np.random.default_rng(7)), preset="balanced", limit=10, auto=True,
               **{"auto-bg": False})
     assert out["mask"] is None and out["paths"]
+
+
+UNDO_STEPS = """(() => {
+  const r = {n0: photoPaths.length};
+  const k = MW / bitmap.width;
+  maskLasso([[70, 88], [232, 88], [232, 346], [70, 346]].map(([x, y]) => [x * k, y * k])); maskChanged(); processPhoto();
+  r.n1 = photoPaths.length; r.m1 = !!mask;
+  $("sens").value = "60"; commit(); processPhoto();
+  $("undo").onclick(); processPhoto(); r.sens = $("sens").value; r.m2 = !!mask;
+  $("undo").onclick(); processPhoto(); r.n3 = photoPaths.length; r.m3 = !!mask; r.canRedo = !$("redo").disabled;
+  $("redo").onclick(); processPhoto(); r.n4 = photoPaths.length; r.m4 = !!mask;
+  return r;
+})()"""
+
+
+def test_undo_and_redo_cover_background_and_settings(tmp_path):
+    out = run(tmp_path, with_square(paper_photo(np.random.default_rng(8))), preset="balanced", after=UNDO_STEPS)
+    r = out["after"]
+    assert r["m1"] and r["n1"] != r["n0"]
+    assert str(r["sens"]) == "82" and r["m2"]              # ayar geri alındı, silme duruyor
+    assert not r["m3"] and r["n3"] == r["n0"]         # silme de geri alındı: baştaki çizim
+    assert r["canRedo"] and r["m4"] and r["n4"] == r["n1"]
