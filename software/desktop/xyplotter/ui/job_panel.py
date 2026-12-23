@@ -60,6 +60,10 @@ class JobPanel(QWidget):
         self.cfg = cfg
         self.path: Optional[Path] = None
         self._text = ""                            # diskte olmayan G-code (Çizim sayfası)
+        self._source = ""                          # son okunan metin (kaydırılmamış)
+        #: Çizimi kağıtta kaydırma (mm), "Yerleştir" ile seçilir. Dosya değişmez,
+        #: okurken uygulanır; yeniden okuma ve gönderimde korunur, yeni dosyada sıfırlanır.
+        self.offset: tuple[float, float] = (0.0, 0.0)
         self.program: Optional[Program] = None
         self._sending: Optional[Program] = None    # gönderilen sürüm (başlarken yeniden okunur)
         self._done = 0
@@ -145,6 +149,13 @@ class JobPanel(QWidget):
                                   "Göndermeden önce kağıt doğru yerde mi, makine bir yere "
                                   "çarpıyor mu görün. Durdur ile kesilebilir.")
         self.btn_frame.clicked.connect(self._trace_frame)
+        self.btn_place = QPushButton("Yerleştir")
+        self.btn_place.setObjectName("job_place")
+        bind_icon(self.btn_place, "move", 18)
+        self.btn_place.setIconSize(QSize(18, 18))
+        self.btn_place.setToolTip("Çizimin kağıtta nereye geleceğini seçin: hazır konumlar, "
+                                  "X/Y ya da fareyle sürükleme. Kenar payının içinde kalır")
+        self.btn_place.clicked.connect(self.place_dialog)
         self.btn_pause = QPushButton("Duraklat")
         self.btn_pause.setObjectName("job_pause")
         bind_icon(self.btn_pause, "pause", 18)
@@ -165,7 +176,8 @@ class JobPanel(QWidget):
         self.btn_force.setToolTip("Firmware hatalı satırda ERR verip durur; ERR'de durmayı "
                                   "denemek için")
         self.btn_force.clicked.connect(self._confirm_force)
-        for b in (self.btn_send, self.btn_frame, self.btn_pause, self.btn_stop, self.btn_force):
+        for b in (self.btn_send, self.btn_place, self.btn_frame, self.btn_pause, self.btn_stop,
+                  self.btn_force):
             row.addWidget(b)
         row.addStretch(1)
         self.lbl_result = QLabel("")
@@ -223,6 +235,8 @@ class JobPanel(QWidget):
         except OSError as exc:
             QMessageBox.warning(self, "Dosya açılamadı", f"{path}\n\n{exc}")
             return False
+        if path != self.path:
+            self.offset = (0.0, 0.0)              # başka dosya: eski kaydırma ona ait değil
         self.path, self._text = path, ""
         return self._load(text, path.name)
 
@@ -231,11 +245,14 @@ class JobPanel(QWidget):
         if self.ctrl.streamer.job_active:
             return False
         self.path, self._text = None, text
+        self.offset = (0.0, 0.0)
         return self._load(text, name)
 
     def _load(self, text: str, name: str) -> bool:
         self._after_position = None               # başka dosya: bekleyen gönderim geçersiz
-        self.program = load_program(text, self.cfg, self.ctrl.planned, name=name)
+        self._source = text
+        self.program = load_program(text, self.cfg, self.ctrl.planned, name=name,
+                                    offset=self.offset)
         self.lbl_result.setText("")
         self._done = 0
         self._show_program()
@@ -254,6 +271,22 @@ class JobPanel(QWidget):
     def reload(self) -> None:
         if self.path is not None and not self.ctrl.streamer.job_active:
             self.load_file(self.path)
+
+    def place_dialog(self) -> None:
+        """"Yerleştir": çizimin kağıttaki yerini seç."""
+        if self.program is None or self.ctrl.streamer.job_active:
+            return
+        from .place_dialog import ask_offset      # yalnızca gerekince yükle
+        offset = ask_offset(self._source, self.program.name, self.cfg, self.offset, self.window())
+        if offset is not None:
+            self.set_offset(*offset)
+
+    def set_offset(self, dx: float, dy: float) -> None:
+        """Çizimi dosyadaki yerinden (dx, dy) mm kaydırıp yeniden kontrol et."""
+        if self.program is None or self.ctrl.streamer.job_active:
+            return
+        self.offset = (dx, dy)
+        self._load(self._source, self.program.name)
 
     # Sürükle-bırak
     def dragEnterEvent(self, event) -> None:  # noqa: N802 (Qt adı)
@@ -393,6 +426,11 @@ class JobPanel(QWidget):
             x0, y0, x1, y1 = p.bbox
             chips.append((f"X {x0:.0f}–{x1:.0f} · Y {y0:.0f}–{y1:.0f} mm", "chip",
                           f"Hareketlerin kapladığı alan: X {x0:g}–{x1:g}, Y {y0:g}–{y1:g} mm"))
+        if self.offset != (0.0, 0.0):
+            dx, dy = self.offset
+            chips.append((f"kaydırıldı X {dx:+g} · Y {dy:+g}", "chip",
+                          "Yerleştir ile seçildi: dosya değişmedi, çizim kağıtta bu kadar "
+                          "kaydırılarak gönderilecek"))
         if p.draw_mm:
             chips.append((f"çizgi {p.draw_mm / 1000:.2f} m" if p.draw_mm >= 1000
                           else f"çizgi {p.draw_mm:.0f} mm", "chip", "Kalem aşağıdayken gidilen yol"))
@@ -471,6 +509,7 @@ class JobPanel(QWidget):
         self.btn_send.setVisible(not active)
         self.btn_send.setEnabled(connected and p is not None and p.ok)
         self.btn_send.setToolTip("" if connected else "Önce bağlanın")
+        self.btn_place.setVisible(not active and p is not None and bool(p.bbox))
         self.btn_frame.setVisible(not active and p is not None and bool(p.bbox))
         self.btn_frame.setEnabled(connected and p is not None and p.ok)
         self.btn_force.setVisible(not active and p is not None and p.sendable_anyway)

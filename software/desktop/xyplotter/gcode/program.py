@@ -144,6 +144,7 @@ class _Builder:
         self._oob_lines: set[int] = set()
         self._margin_lines: set[int] = set()
         self.ink: list[tuple[float, float, float, float]] = []   # kalem aşağıdaki parçaların kutuları
+        self.offset: tuple[float, float] = (0.0, 0.0)            # load_program(offset=)
 
     def issue(self, line_no: int, level: str, msg: str, sendable: bool = True) -> None:
         """Sorun ekle. Aynı mesaj başka satırda da çıkarsa yeni kayıt açılmaz,
@@ -308,13 +309,18 @@ class _Builder:
 
 
 def load_program(text: str, cfg: MachineConfig, start: Optional[MachineState] = None,
-                 name: str = "") -> Program:
+                 name: str = "", offset: tuple[float, float] = (0.0, 0.0)) -> Program:
     """G-code metnini oku ve firmware'e gönderilebilir Program'a çevir.
 
     start: gönderim başladığındaki makine durumu (konum, hız, kalem). İlk
     hareketin süresi ve konumu bilinmeyen başlangıç buna göre hesaplanır.
+    offset: çizimi kağıtta kaydır (mm). G0-G3'ün X/Y'sine eklenir; I/J göreli
+    olduğu için, G28/G92 de konum tanımı olduğu için değişmez. Kalem kalkıkken
+    kaydırılan hedef alanın dışına düşerse alanın kenarına çekilir (sondaki
+    "G0 X0 Y0" gibi dönüşler): kalem orada kağıda değmez.
     """
     b = _Builder(cfg, start or MachineState.power_on(cfg), name)
+    b.offset = offset
     last_motion: Optional[str] = None
     for line_no, raw in enumerate(text.splitlines(), 1):
         whole = strip_comment(raw)
@@ -386,11 +392,26 @@ def _one(b: _Builder, line_no: int, body: str, last_motion: Optional[str]) -> Op
             b.issue(line_no, ERROR, "M280 için S 0–180 olmalı; firmware ERR 3 verir")
             b.raw(line_no, body)
             return last_motion
+    if cmd.name in _MOTION and b.offset != (0.0, 0.0):
+        _shift(b, cmd.name, params)
     if cmd.name in ("G2", "G3"):
         b.arc(line_no, cmd, params)
     else:
         b.emit(line_no, cmd, params)
     return last_motion
+
+
+def _shift(b: _Builder, name: str, params: dict[str, float]) -> None:
+    """Hareketin hedefini b.offset kadar kaydır (yerinde değiştirir)."""
+    dx, dy = b.offset
+    a = b.cfg.area
+    for letter, d, top in (("X", dx, a.width_mm), ("Y", dy, a.height_mm)):
+        if letter not in params:
+            continue
+        v = round(params[letter] + d, 2)
+        if not b.state.pen_down and name in ("G0", "G1"):
+            v = min(max(v, 0.0), top)             # kalem kalkık: alanın içine çek
+        params[letter] = v
 
 
 def describe_time(seconds: float) -> str:

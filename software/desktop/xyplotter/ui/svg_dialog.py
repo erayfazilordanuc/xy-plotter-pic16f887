@@ -140,6 +140,45 @@ class PaperPreview(QWidget):
             self.dragged.emit(*self.offset)      # çizim yeni yerine çevrilince offset sıfırlanır
 
 
+def anchor_grid(owner: QWidget, prefix: str, pick, checked: str = "") -> tuple[QButtonGroup, QGridLayout]:
+    """9 hazır konum düğmesi (üst/orta/alt x sol/orta/sağ). Basılınca pick("tl")…"""
+    group = QButtonGroup(owner)
+    cells = QGridLayout()
+    cells.setSpacing(2)
+    for r, row in enumerate("tmb"):
+        for c, col in enumerate("lcr"):
+            b = QToolButton()
+            b.setText("↖↑↗←•→↙↓↘"[r * 3 + c])
+            b.setCheckable(True)
+            b.setFixedSize(30, 26)
+            b.setObjectName(f"{prefix}{row}{col}")
+            b.setToolTip({"t": "üst", "m": "orta", "b": "alt"}[row] + " "
+                         + {"l": "sol", "c": "orta", "r": "sağ"}[col])
+            b.setChecked(row + col == checked)
+            group.addButton(b)
+            b.clicked.connect(lambda _=False, a=row + col: pick(a))
+            cells.addWidget(b, r, c)
+    return group, cells
+
+
+def clear_anchor(group: QButtonGroup) -> None:
+    """Hiçbir hazır konum seçili olmasın (elle konum)."""
+    group.setExclusive(False)
+    for b in group.buttons():
+        b.setChecked(False)
+    group.setExclusive(True)
+
+
+def mm_spin(top: float) -> QDoubleSpinBox:
+    s = QDoubleSpinBox()
+    s.setRange(0.0, top)
+    s.setDecimals(1)
+    s.setSingleStep(5.0)
+    s.setSuffix(" mm")
+    s.setKeyboardTracking(False)                 # yazarken her rakamda çevirmesin
+    return s
+
+
 class SvgDialog(QDialog):
     _finished = Signal(object)                   # (Converted, Program) ya da SvgError
 
@@ -201,24 +240,9 @@ class SvgDialog(QDialog):
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(8)
         self.anchor, self.pos = "mc", None      # hazır konum ya da elle konum (sol alt köşe)
-        self.anchors = QButtonGroup(self)
-        cells = QGridLayout()
-        cells.setSpacing(2)
-        for r, row in enumerate("tmb"):
-            for c, col in enumerate("lcr"):
-                b = QToolButton()
-                b.setText("↖↑↗←•→↙↓↘"[r * 3 + c])
-                b.setCheckable(True)
-                b.setFixedSize(30, 26)
-                b.setObjectName(f"svg_anchor_{row}{col}")
-                b.setToolTip({"t": "üst", "m": "orta", "b": "alt"}[row] + " "
-                             + {"l": "sol", "c": "orta", "r": "sağ"}[col])
-                b.setChecked(row + col == "mc")
-                self.anchors.addButton(b)
-                b.clicked.connect(lambda _=False, a=row + col: self._set_anchor(a))
-                cells.addWidget(b, r, c)
-        self.pos_x = self._mm_spin(cfg.area.width_mm)
-        self.pos_y = self._mm_spin(cfg.area.height_mm)
+        self.anchors, cells = anchor_grid(self, "svg_anchor_", self._set_anchor, "mc")
+        self.pos_x = mm_spin(cfg.area.width_mm)
+        self.pos_y = mm_spin(cfg.area.height_mm)
         xy = QHBoxLayout()
         xy.setSpacing(6)
         for name, spin in (("X", self.pos_x), ("Y", self.pos_y)):
@@ -330,30 +354,14 @@ class SvgDialog(QDialog):
                           tolerance_mm=self.tolerance.value(),
                           feed=float(self.feed.value()), home=self.home.isChecked())
 
-    @staticmethod
-    def _mm_spin(top: float) -> QDoubleSpinBox:
-        s = QDoubleSpinBox()
-        s.setRange(0.0, top)
-        s.setDecimals(1)
-        s.setSingleStep(5.0)
-        s.setSuffix(" mm")
-        s.setKeyboardTracking(False)             # yazarken her rakamda çevirmesin
-        return s
-
     def _set_anchor(self, anchor: str) -> None:
         self.anchor, self.pos = anchor, None
         self._changed()
 
-    def _clear_anchor(self) -> None:
-        self.anchors.setExclusive(False)         # hiçbiri seçili olmasın: elle konum
-        for b in self.anchors.buttons():
-            b.setChecked(False)
-        self.anchors.setExclusive(True)
-
     def set_position(self, x: float, y: float) -> None:
         """Elle konum (sol alt köşe, mm). Kenar payının dışına taşan değer içeri alınır."""
         self.pos = (x, y)
-        self._clear_anchor()
+        clear_anchor(self.anchors)
         self._changed()
 
     def _typed_pos(self, *_args) -> None:
@@ -459,4 +467,4 @@ def open_svg(path: Path, cfg: MachineConfig, parent=None) -> Optional[str]:
     return dialog.result_text
 
 
-__all__ = ["PaperPreview", "SvgDialog", "open_svg"]
+__all__ = ["PaperPreview", "SvgDialog", "anchor_grid", "clear_anchor", "mm_spin", "open_svg"]
