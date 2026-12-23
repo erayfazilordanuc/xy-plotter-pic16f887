@@ -50,6 +50,12 @@ bağlantı listesi. Resme tıklayınca PDF açılır.
 
 [![PIC16F887 pertinaks yerleşimi](assembly/pic_perfboard.png)](assembly/pic_perfboard.pdf)
 
+Lehimlenmiş pertinaks kart:
+
+| | |
+|---|---|
+| ![Pertinaks kart, güç tarafı: jak, anahtar, LM2596, A4988'ler](assembly/perfboard_photo_power_side.jpg) | ![Pertinaks kart, PIC tarafı: PIC16F887, kristal, LED, bağlantı başlıkları](assembly/perfboard_photo_pic_side.jpg) |
+
 Breadboard ve pertinaksta buton, HC-05 ve ICSP başlığı yok: makine PC'den
 USB-TTL ile sürülür, PIC PICkit 3 ile ayrıca programlanıp yuvaya takılır.
 

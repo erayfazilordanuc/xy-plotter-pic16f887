@@ -3,17 +3,16 @@
 PIC16F887 ile kalemle çizim yapan iki eksenli bir makine. Firmware CCS C ile,
 Windows masaüstü uygulaması Python ile yazıldı. Mikroişlemciler dersi (MKT3811) projesi.
 
-<!--
-  GERÇEK MAKİNE (fotoğraf ve video). Hazır olunca:
-  1) Dosyaları docs/media/ klasörüne koyun.
-  2) Aşağıdaki satırları bu yorum bloğunun DIŞINA taşıyın.
-
 ## Çalışırken
 
-![XY plotter çizim yaparken](docs/media/makine.jpg)
+[![Makine bir Jüpiter çizimi yaparken (videoyu açmak için tıklayın)](docs/media/jupiter_drawing_demo_poster.jpg)](docs/media/jupiter_drawing_demo.mp4)
 
-[▶ Çalışma videosu](YOUTUBE_BAGLANTISI)
--->
+[▶ Çalışma videosu (40 sn)](docs/media/jupiter_drawing_demo.mp4): uygulamadan gönderilen bir SVG'yi
+makine A4 kağıda çiziyor.
+
+| | |
+|---|---|
+| ![Makine yandan: X rayı, kalem kolu ve kalem tutucu](docs/media/plotter_side.jpg) | ![Makine önden; arkada kontrol kartı](docs/media/plotter_front.jpg) |
 
 ![Masaüstü uygulaması: dosya gönderilirken 3B canlı görünüm](software/desktop/docs/screenshots/app-live.png)
 
