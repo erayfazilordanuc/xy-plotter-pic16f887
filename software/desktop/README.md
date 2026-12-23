@@ -18,9 +18,10 @@ tanımlı (firmware sürümü **B12**).
 | 6 | Resimden çizim: [DrawingBotV3 ile](#resimden-çizim-aşama-6-drawingbotv3-ile) | Anlatım |
 | 7 | [Telefondan gönderme](#telefondan-gönderme-aşama-7): QR kod, fotoğraftan çizgi, elle çizim | Telefondan bilgisayara gönderim denendi |
 
-## Ekran görüntüsü
+## Ekran görüntüleri
 
-Dosya gönderilirken: ilerleme, 3B canlı görünüm ve terminal (sanal cihazla):
+Dosya gönderilirken: ilerleme, 3B canlı görünüm ve terminal (sanal cihazla). Telefon
+sayfasının görüntüleri [aşama 7](#telefondan-gönderme-aşama-7) bölümünde.
 
 ![Uygulama çalışırken: 02_yildiz.gcode gönderiliyor, 3B görünümde plotter çiziyor](docs/screenshots/app-live.png)
 
@@ -304,26 +305,39 @@ programla birlikte baştan sona **denenmedi (doğrulanmadı)**.
 
 ## Telefondan gönderme (aşama 7)
 
-Aynı Wi-Fi ağındaki bir telefon, uygulamanın açtığı web sayfasından çizim
-gönderebilir. Telefona uygulama kurmak gerekmez.
+Aynı Wi-Fi ağındaki bir telefon, uygulamanın açtığı web sayfasından fotoğraf ya da elle
+çizim gönderebilir. Telefona uygulama kurmak gerekmez.
+
+| 1. QR kodu okut | 2. Fotoğrafı düzenle | 3. Kağıtta kontrol et |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/phone-dialog.png" width="240" alt="Telefondan gönder penceresi: QR kod ve adres"> | <img src="docs/screenshots/phone-photo.png" width="240" alt="Telefon sayfası, Fotoğraf görünümü: makinenin çevresi çizildi, arka plan silindi, kırmızı çizgiler kalemin geçeceği yerler"> | <img src="docs/screenshots/phone-paper.png" width="240" alt="Telefon sayfası, Kağıt görünümü: çizimin A4 üstündeki hali, süre ve çizgi uzunluğu"> |
 
 1. **Dosya → Telefondan gönder** (Ctrl+M) ya da sağ üstteki telefon ikonu. Pencerede
    bir QR kod ve adres çıkar. Windows güvenlik duvarı sorarsa **özel ağa** izin verin.
-2. Telefonun kamerasıyla QR kodu okutun. Sayfanın iki sekmesi var:
-   - **Fotoğraf:** galeriden seçin ya da fotoğraf çekin. Resim telefonda çizgiye çevrilir:
-     - **Çizgi:** koyu bölgelerin sınırları (kareler yürüyüşü, *marching squares*)
-     - **Gölge:** koyuluğa göre 1–3 yönde tarama çizgileri
-     - ya da ikisi birlikte
-
-     **Sade / Dengeli / Ayrıntılı** hazır ayarlardan birini, sonra bir **süre sınırı**
-     (5, 10, 20 dk ya da sınırsız) seçin. Çizim sınırı aşarsa sayfa onu kendiliğinden
-     sadeleştirir: önce tarama aralığını açar, yetmezse sadece çizgiye geçer. Eşik,
-     ayrıntı ve aralık **İnce ayar** altında elle de ayarlanabilir. Önizleme, telefonun
-     tahminini ve bilgisayarın Çizim sayfasıyla aynı yoldan yaptığı kesin hesabı
+2. Telefonun kamerasıyla QR kodu okutun. Sayfanın iki sekmesi var: **Fotoğraf** ve
+   **Elle çiz**.
+3. **Fotoğraf:** galeriden seçin ya da fotoğraf çekin. Resmin kenarları telefonda tek
+   kalem çizgisine çevrilir.
+   - **Otomatik yap** süre sınırına (5, 10, 20 dk ya da sınırsız) sığan en ayrıntılı
+     ayarı seçer. **Arka planı da sil** işaretliyse önce konuyu bulup gerisini siler.
+   - **Arka planı elle silme:** Fotoğraf görünümünde **Çevresini çiz** ile tutmak
+     istediğiniz yerin çevresini parmakla çizin; dışı silinir. **Sil** ve **Geri ekle**
+     fırçayla düzeltir, **Hepsini geri** baştan alır. Kalan kısım kırpılıp işlendiği
+     için aynı sürede daha fazla ayrıntı çıkar.
+   - **Hazır ayar** (Sade, Dengeli, Ayrıntılı) ve sürgüler: hassasiyet, sadelik,
+     çözünürlük, kırıntı temizleme, boyut. Sürgü çekilirken önizleme hemen yenilenir;
+     yanlarındaki − / + düğmeleri basılı tutulunca art arda değiştirir.
+   - **Gölge:** koyu yerler çizgilerle taranır. Daha canlı durur ama süreyi uzatır;
+     süre sınırı aşılırsa önce seyreltilir, sonra kaldırılır.
+   - Her değişiklik **geri al / yinele** ile geri alınabilir.
+   - **Kağıt** görünümü çizimin A4 üstündeki halini, tahmini süreyi ve çizgi
+     uzunluğunu gösterir; **Fotoğraf** görünümü çizgileri fotoğrafın üstünde kırmızıyla
      gösterir.
-   - **Elle çiz:** parmakla kağıda çizin. Kağıt, çalışma alanıyla aynı orandadır.
-3. **Masaüstüne gönder.** Çizim uygulamanın **Çizim** sayfasına tek parça olarak eklenir.
+4. **Elle çiz:** parmakla kağıda çizin. Kağıt, çalışma alanıyla aynı orandadır.
+5. **Masaüstüne gönder.** Çizim uygulamanın **Çizim** sayfasına tek parça olarak eklenir.
    Orada taşınıp büyütülebilir. **Gönderime hazırla** ile her zamanki gibi makineye gider.
+
+Sayfa telefonun açık / koyu temasına uyar; sağ üstteki düğmeyle elle de seçilebilir.
 
 Güvenlik:
 - Adres rastgele bir anahtar taşır. Anahtarsız istek reddedilir.
@@ -331,8 +345,11 @@ Güvenlik:
 - Telefon makineyi doğrudan çalıştıramaz: başlatma her zaman masaüstünden yapılır.
 - Sunucu yalnızca pencere ilk açıldığında başlar ve uygulama kapanınca durur.
 
-Görüntü işleme telefonun tarayıcısında yapılır, bilgisayara sadece mm cinsinden yollar
-gelir. Bu yüzden masaüstüne OpenCV gibi büyük bir kütüphane eklenmedi. Sürenin büyük
+Görüntü işleme telefonun tarayıcısında, sayfayı kilitlememek için ayrı bir iş
+parçacığında (Web Worker) yapılır; bilgisayara sadece mm cinsinden yollar gelir. Bu
+yüzden masaüstüne OpenCV gibi büyük bir kütüphane eklenmedi. Kenarlar XDoG (genişletilmiş
+Gauss farkı) ile bulunur, tek piksel kalınlığa inceltilip (*thinning*) çizgiye çevrilir
+ve RDP ile sadeleştirilir; böylece her kenar çift değil tek kalem çizgisi olur. Sürenin büyük
 kısmı kalemin inip kalkmasıdır (her seferinde 2 × 0,25 s). Bu yüzden tarama çizgileri
 satırdan satıra, koyu bölgenin içinde kalarak kalem kaldırılmadan zikzakla bağlanır.
 Telefonun tahmini, firmware'in ivmeli hareketini ve masaüstündeki yol sırasını taklit

@@ -23,6 +23,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 if sys.platform == "win32":
     os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"))
 
+from PySide6.QtCore import QObject, Signal  # noqa: E402
 from PySide6.QtWidgets import QApplication, QPushButton  # noqa: E402
 
 from xyplotter.config import MachineConfig  # noqa: E402
@@ -51,6 +52,8 @@ def main() -> None:
         shoot_draw(app, cfg, out_dir, suffix)
         shoot_svg(app, cfg, out_dir, suffix)
     shoot_hero(app, cfg, out_dir)              # döngü koyu temada bitti
+    apply_theme(app, LIGHT)
+    shoot_phone(app, out_dir)
     print("kaydedildi:", out_dir)
 
 
@@ -216,6 +219,28 @@ def shoot_hero(app: QApplication, cfg: MachineConfig, out_dir: Path) -> None:
     app.processEvents()
     w.grab().save(str(out_dir / "app-live.png"))
     w.close()
+
+
+class _ShownServer(QObject):
+    """Telefon penceresi için sahte sunucu: gerçek ağ adresi görüntüye girmesin."""
+    drawing_received = Signal(str, object)
+    running_changed = Signal(bool)
+    error = Signal(str)
+    running = True
+    url = "http://192.168.1.20:8765/?k=ornek"
+
+
+def shoot_phone(app: QApplication, out_dir: Path) -> None:
+    """Telefondan gönder penceresi: QR kod ve son gelen çizim."""
+    from xyplotter.ui.remote_dialog import RemoteDialog
+    server = _ShownServer()
+    d = RemoteDialog(server)
+    server.drawing_received.emit("makine", [[(0, 0), (1, 1)]] * 369)
+    d.resize(360, d.sizeHint().height())
+    d.show()
+    app.processEvents()
+    d.grab().save(str(out_dir / "phone-dialog.png"))
+    d.close()
 
 
 if __name__ == "__main__":

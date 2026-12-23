@@ -3,19 +3,27 @@
 Kalemle A4 kağıda çizim yapan iki eksenli bir makine. Firmware CCS C ile, Windows
 masaüstü uygulaması Python ile yazıldı. YTÜ Mekatronik Mühendisliği, MKT3811 Mikroişlemciler dersi projesi.
 
-## Fotoğraf ve video
+## Demo
 
 <p align="center">
-  <a href="docs/media/jupiter_drawing_demo.mp4"><img src="docs/media/jupiter_drawing_demo.gif" width="75%" alt="Makine bir Jüpiter çizimi yapıyor"></a>
+  <a href="docs/media/jupiter_drawing_demo.mp4"><img src="docs/media/jupiter_drawing_demo.gif" width="75%" alt="Makine bir Jüpiter çizimi yapıyor, sonunda bitmiş çizim"></a>
   <br>
   <a href="docs/media/jupiter_drawing_demo.mp4">Videonun tamamı (38 sn)</a>
 </p>
 
-| | |
-|---|---|
-| ![Makine: X rayı, kalem kolu, arkada kontrol kartı](docs/media/plotter_front.jpg) | ![Lehimli kontrol kartı: PIC16F887, iki A4988 sürücü, LM2596 regülatör](electronics/assembly/perfboard_photo_power_side.jpg) |
+<table>
+  <tr>
+    <td align="center"><img src="docs/media/plotter_front.jpg" width="420" alt="Makine: X rayı, kalem kolu, arkada kontrol kartı"><br><sub>Makine</sub></td>
+    <td align="center"><img src="electronics/assembly/perfboard_photo_power_side.jpg" width="420" alt="Lehimli kontrol kartı: PIC16F887, iki A4988 sürücü, LM2596 regülatör"><br><sub>Kontrol kartı (pertinaks)</sub></td>
+  </tr>
+</table>
 
-![Masaüstü uygulaması: dosya gönderilirken 3B canlı görünüm](software/desktop/docs/screenshots/app-live.png)
+<table>
+  <tr>
+    <td align="center"><img src="software/desktop/docs/screenshots/app-live.png" width="600" alt="Masaüstü uygulaması: dosya gönderilirken 3B canlı görünüm"><br><sub>Masaüstü uygulaması: dosya gönderilirken 3B canlı görünüm</sub></td>
+    <td align="center"><img src="software/desktop/docs/screenshots/phone-photo.png" width="227" alt="Telefon sayfası: fotoğrafın arka planı silindi, kırmızı çizgiler kalemin geçeceği yerler"><br><sub>Telefon sayfası: fotoğraftan çizim</sub></td>
+  </tr>
+</table>
 
 ## Nasıl çalışır
 
@@ -34,30 +42,31 @@ Kartta PIC16F887 (20 MHz), iki A4988 sürücü, iki NEMA 17 step motor, kalem i�
 servo ve iki limit anahtarı var. 12 V besleme LM2596 ile 5 V'a düşürülüyor. Pin tablosu
 ve parça listesi [elektronik sayfasında](electronics/README.md).
 
-[Devre şeması (PDF)](electronics/hardware/xy_plotter.pdf) ·
-[Pertinaks yerleşimi (PDF)](electronics/assembly/pic_perfboard.pdf)
+[Devre şeması (PDF)](electronics/hardware/xy_plotter.pdf)
 
-### PCB
+<table>
+  <tr>
+    <td colspan="2" align="center"><a href="electronics/assembly/pic_perfboard.pdf"><img src="electronics/assembly/pic_perfboard.png" width="830" alt="PIC16F887 pertinaks yerleşimi: parçalar ve kablolar"></a><br><sub>Pertinaks yerleşimi: makine bu kartla çalışıyor (tıklayınca PDF)</sub></td>
+  </tr>
+  <tr>
+    <td rowspan="2" align="center"><a href="electronics/assembly/pic_breadboard.pdf"><img src="electronics/assembly/pic_breadboard.png" width="560" alt="PIC16F887 breadboard bağlantı şeması"></a><br><sub>Breadboard bağlantı şeması (PDF)</sub></td>
+    <td align="center"><a href="electronics/hardware/xy_plotter_pcb.pdf"><img src="electronics/hardware/xy_plotter_pcb.png" width="250" alt="PCB, üstten 3B görünüm"></a><br><sub>PCB, 3B görünüm</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="electronics/hardware/xy_plotter_pcb.pdf"><img src="electronics/hardware/xy_plotter_pcb_layout.png" width="250" alt="PCB yerleşimi: iki katman, izler ve serigrafi"></a><br><sub>PCB yerleşimi ve izler (PDF)</sub></td>
+  </tr>
+</table>
 
-| 3B görünüm | Yerleşim ve izler (PDF) |
-|---|---|
-| [![PCB, üstten 3B görünüm](electronics/hardware/xy_plotter_pcb.png)](electronics/hardware/xy_plotter_pcb.pdf) | [![PCB yerleşimi: iki katman, izler ve serigrafi](electronics/hardware/xy_plotter_pcb_layout.png)](electronics/hardware/xy_plotter_pcb.pdf) |
+İlk denemeler breadboard'da yapıldı: önce
+[Arduino Uno ile](electronics/assembly/arduino_breadboard.pdf), sonra PIC16F887 ile.
+Makine şu an lehimli pertinaks kartla çalışıyor; aynı devre iki küçük karta bölünmüş
+olarak da [çizildi](electronics/assembly/pic_perfboard_2board.pdf).
 
-90 × 70 mm, iki katmanlı kart. Motor, limit, servo ve USB-TTL bağlantıları normal jumper
+PCB 90 × 70 mm, iki katmanlı. Motor, limit, servo ve USB-TTL bağlantıları normal jumper
 kabloya uyan 2,54 mm pin header; her pinin adı kartın üstünde yazılı. Modüller ve PIC
 sökülebilir. KiCad 9 dosyaları ve Gerber
 [`electronics/hardware/`](electronics/hardware) klasöründe,
 [ayrıntılar](electronics/README.md#pcb).
-
-### Pertinaks ve breadboard
-
-İlk denemeler breadboard'da yapıldı: önce
-[Arduino Uno ile](electronics/assembly/arduino_breadboard.pdf), sonra PIC16F887 ile.
-Makine şu an lehimli pertinaks kartla çalışıyor.
-
-| Pertinaks yerleşimi (PDF) | Breadboard bağlantı şeması (PDF) |
-|---|---|
-| [![PIC16F887 pertinaks yerleşimi](electronics/assembly/pic_perfboard.png)](electronics/assembly/pic_perfboard.pdf) | [![PIC16F887 breadboard bağlantı şeması](electronics/assembly/pic_breadboard.png)](electronics/assembly/pic_breadboard.pdf) |
 
 ### Simülasyon
 
@@ -75,10 +84,15 @@ hata kodları destekleniyor. Program belleğinin %98'i dolu.
 
 Uygulama G-code ve SVG dosyalarını açar. İçinde çizim yapılabilir, yazı eklenebilir;
 3B önizleme gösterir, gönderim duraklatılıp durdurulabilir. Firmware'i taklit eden sanal
-cihaz sayesinde donanım olmadan da denenebilir. Aynı Wi-Fi'daki bir telefon QR kodu
-okutup fotoğraf ya da elle çizim gönderebilir; fotoğraf telefonda çizgiye çevrilir.
-Kurulum, kullanım, mimari ve testler
+cihaz sayesinde donanım olmadan da denenebilir. Kurulum, kullanım, mimari ve testler
 [uygulama sayfasında](software/desktop/README.md).
+
+**Telefondan çizim:** aynı Wi-Fi'daki bir telefon, uygulamanın gösterdiği QR kodu okutup
+fotoğraf ya da elle çizim gönderebilir; telefona uygulama kurmak gerekmez. Fotoğraf
+telefonda tek kalem çizgisine çevrilir. Arka plan elle ya da otomatik silinebilir,
+**Otomatik yap** seçilen süreye sığan en ayrıntılı ayarı bulur. Gelen çizim masaüstünde
+Çizim sayfasına eklenir, makineye gönderme yine masaüstünden başlatılır.
+[Adım adım anlatım](software/desktop/README.md#telefondan-gönderme-aşama-7).
 
 Hemen denemek için (Windows, Python 3.11–3.13):
 
