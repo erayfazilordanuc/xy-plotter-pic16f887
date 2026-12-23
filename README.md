@@ -1,18 +1,18 @@
-# XY Plotter (PIC16F887)
+# XY Plotter: PIC16F887 tabanlı çizim makinesi
 
-PIC16F887 ile kalemle çizim yapan iki eksenli bir makine. Firmware CCS C ile,
-Windows masaüstü uygulaması Python ile yazıldı. Mikroişlemciler dersi (MKT3811) projesi.
+Kalemle A4 kağıda çizim yapan iki eksenli bir makine. Firmware CCS C ile, Windows
+masaüstü uygulaması Python ile yazıldı. YTÜ Mekatronik Mühendisliği, MKT3811 Mikroişlemciler dersi projesi.
 
 ## Çalışırken
 
-[![Makine bir Jüpiter çizimi yaparken (videoyu açmak için tıklayın)](docs/media/jupiter_drawing_demo_poster.jpg)](docs/media/jupiter_drawing_demo.mp4)
+[![Makine bir Jüpiter çizimi yapıyor, 3 kat hızlı](docs/media/jupiter_drawing_demo.gif)](docs/media/jupiter_drawing_demo.mp4)
 
-[▶ Çalışma videosu (40 sn)](docs/media/jupiter_drawing_demo.mp4): uygulamadan gönderilen bir SVG'yi
-makine A4 kağıda çiziyor.
+Uygulamadan gönderilen bir SVG'yi makine A4 kağıda çiziyor (3 kat hızlı). Gerçek hızda, sesli
+40 saniyelik video: [jupiter_drawing_demo.mp4](docs/media/jupiter_drawing_demo.mp4)
 
 | | |
 |---|---|
-| ![Makine yandan: X rayı, kalem kolu ve kalem tutucu](docs/media/plotter_side.jpg) | ![Makine önden; arkada kontrol kartı](docs/media/plotter_front.jpg) |
+| ![Makine: X rayı, kalem kolu, arkada kontrol kartı](docs/media/plotter_front.jpg) | ![Lehimli kontrol kartı: PIC16F887, iki A4988 sürücü, LM2596 regülatör](electronics/assembly/perfboard_photo_power_side.jpg) |
 
 ![Masaüstü uygulaması: dosya gönderilirken 3B canlı görünüm](software/desktop/docs/screenshots/app-live.png)
 
@@ -99,8 +99,10 @@ elektronik ve uygulama bu projeye aittir. Parçalar ve elektronik kutusu
 
 ## Durum
 
-Uygulama sanal cihazla, firmware Proteus'ta test edildi; **gerçek makinede henüz
-denenmedi** ([test listesi](software/desktop/docs/test-plan.md)). Telefondan çizim (ESP32)
+Makine lehimli kartla çalışıyor: uygulamadan gönderilen G-code ve SVG dosyalarını A4
+kağıda çiziyor. Firmware ayrıca Proteus'ta, uygulama sanal cihazla test edildi
+([test listesi](software/desktop/docs/test-plan.md)). Telefondan fotoğraf ya da elle çizim
+bilgisayar üzerinden gönderiliyor; bilgisayarsız, ESP32 ile doğrudan gönderim
 [ileride eklenecek](electronics/README.md#sonra-eklenecek-esp32-ile-telefondan-çizim).
 
 ## Lisans

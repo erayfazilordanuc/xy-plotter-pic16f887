@@ -10,13 +10,13 @@ tanımlı (firmware sürümü **B12**).
 
 | Aşama | İçerik | Durum |
 |---|---|---|
-| 1 | Bağlantı, ham terminal, hızlı butonlar, elle hareket (jog), sanal cihaz | ✅ tamamlandı |
-| 2 | G-code dosyası gönderme (kontrol, ilerleme, süre, duraklat/devam/durdur, ERR'de durma) | ✅ sanal cihazla test edildi, kartta denenmedi |
-| 3 | 3B canlı görünüm ve önizleme (yol planı, çalışma alanı, alan dışı satırlar, oynatma) | ✅ sanal cihazla test edildi, kartta denenmedi |
-| 4 | Uygulama içinde çizim (serbest, çizgi, dikdörtgen, daire, yazı; RDP) | ✅ sanal cihazla test edildi, kartta denenmedi |
-| 5 | SVG içe aktarma (vpype + vpype-gcode) | ✅ sanal cihazla test edildi, kartta denenmedi |
-| 6 | Resimden çizim: [DrawingBotV3 ile](#resimden-çizim-aşama-6-drawingbotv3-ile) | ✅ anlatım |
-| 7 | [Telefondan gönderme](#telefondan-gönderme-aşama-7): QR kod, fotoğraftan çizgi, elle çizim | ✅ sanal cihazla ve masaüstü tarayıcıda test edildi, telefonda denenmedi |
+| 1 | Bağlantı, ham terminal, hızlı butonlar, elle hareket (jog), sanal cihaz | Tamamlandı, makinede kullanılıyor |
+| 2 | G-code dosyası gönderme (kontrol, ilerleme, süre, duraklat/devam/durdur, ERR'de durma) | Makinede denendi |
+| 3 | 3B canlı görünüm ve önizleme (yol planı, çalışma alanı, alan dışı satırlar, oynatma) | Makinede denendi |
+| 4 | Uygulama içinde çizim (serbest, çizgi, dikdörtgen, daire, yazı; RDP) | Sanal cihazla test edildi |
+| 5 | SVG içe aktarma (vpype + vpype-gcode) | Makinede denendi |
+| 6 | Resimden çizim: [DrawingBotV3 ile](#resimden-çizim-aşama-6-drawingbotv3-ile) | Anlatım |
+| 7 | [Telefondan gönderme](#telefondan-gönderme-aşama-7): QR kod, fotoğraftan çizgi, elle çizim | Telefondan bilgisayara gönderim denendi |
 
 ## Ekran görüntüsü
 

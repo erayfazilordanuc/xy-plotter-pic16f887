@@ -112,8 +112,8 @@ Breadboard kurulumu: [`arduino_breadboard.pdf`](../../electronics/assembly/ardui
 En kolayı VS Code'daki **PlatformIO IDE** eklentisi (bu bilgisayarda kurulu):
 1. VS Code'da `firmware/arduino_test` klasörünü aç. Eklenti ilk açılışta
    PlatformIO Core'u kendisi indirir.
-2. Alttaki çubukta **✓ (Build)**, sonra **→ (Upload)**, sonra **🔌 (Serial
-   Monitor)**.
+2. Alttaki çubukta **✓ (Build)**, sonra **→ (Upload)**, sonra **Serial Monitor**
+   (fiş simgesi).
 
 Komut satırından:
 
