@@ -22,6 +22,7 @@ değiştirmek için betiği düzenleyip yeniden çalıştırın:
 | `08_a4_kenar_testi.gcode` | A4 alanında **kalem hiç inmeden** kağıdın dört köşesini gezme: çarpma testi. G28 yok | Gönder'e basınca konum sorulur; kalem kağıdın sol alt köşesindeyken "Konumu tanımla" (0, 0). ~1,5 dk |
 | `09_a4_cerceve.gcode` | Kenar payının sınırında (20 mm içeride) çerçeve ve ortada artı. G28 yok | Çerçeve cetvelle X 170 × Y 257 mm çıkmalı (adım/mm doğru mu). ~50 s |
 | `10_a4_test_sayfasi.gcode` | A4 test sayfası: çerçeve, 10 mm'lik cetvel, R30/50/70 daireler, köşegenler. G28 yok | Daireler yuvarlak, çizgiler köşelerde buluşmalı. ~3 dk |
+| `11_gul.svg` | SVG açma ve yerleştirme: gül (göbek, taçyapraklar, dikenli sap, damarlı yapraklar), yalnız çizgi. Çizim 71 × 129 mm | %100'de ~1 dk; "sığdır" ile ~142 × 257 mm, ~2 dk. Konum düğmeleriyle ya da sürükleyerek kağıtta yeri seçilir |
 
 ## Kağıt ve alan
 

@@ -218,3 +218,16 @@ def test_dialog_places_the_drawing_where_chosen(qapp):
     wait(qapp, d)
     x0, y0, x1, y1 = box(d._current.polylines)
     assert x1 <= 190 + .05 and d.btn_ok.isEnabled()
+
+
+def test_rose_example_fits_a4_portrait_inside_the_margin():
+    from xyplotter.config import MachineConfig
+    from xyplotter.gcode import MachineState
+    cfg = MachineConfig()                                         # A4 dikey, 20 mm pay
+    d = read_svg(EXAMPLE.with_name("11_gul.svg"))
+    assert not d.warnings
+    for opt in (SvgOptions(fit=False), SvgOptions()):
+        p = load_program(convert(d, opt, cfg).text, cfg, MachineState(position_known=True))
+        assert p.ok and not p.warnings
+        x0, y0, x1, y1 = p.ink_bbox
+        assert x0 >= 20 - .01 and y0 >= 20 - .01 and x1 <= 190.01 and y1 <= 277.01

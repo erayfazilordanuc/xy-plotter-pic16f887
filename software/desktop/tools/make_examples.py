@@ -38,6 +38,59 @@ def svg_cicek() -> str:
             f'  <g fill="none" stroke="black" stroke-width="0.5">\n  {body}\n  </g>\n</svg>\n')
 
 
+def svg_gul() -> str:
+    """Örnek 11: gül. Yalnız çizgi (dolgu yok): kalem dolguyu çizemez. Sayfa
+    100 x 150 mm, çizim ~71 x 129 mm; %100'de A4 dikeyde rahat sığar, "sığdır"
+    ile ~142 x 257 mm olur."""
+    p = []
+    # göbek: iç içe kıvrılmış küçük taçyapraklar
+    p += ["M47.5 34 C 49.5 31.5, 54.5 32.5, 54 36 C 53.5 39.5, 47.5 40, 46.5 36.8",
+          "M44.5 35 C 43.5 29, 52 26.2, 57 30 C 61 33.5, 59.5 41.5, 52 44",
+          "M42.5 40 C 39 33.5, 42.5 26.5, 50 25.2",
+          "M58.5 44.5 C 53 49, 44 48, 40.5 42"]
+    # ön taçyaprak: göbeği önden saran kadeh, üst kenarları kıvrık
+    p += ["M36 33 C 33 46, 40 55.5, 50 55.5 C 60 55.5, 67 46, 64 33",
+          "M36 33 C 37 29.5, 40.5 28.8, 42.5 31.5",
+          "M64 33 C 63 29.5, 59.5 28.8, 57.5 31.5"]
+    # arkadaki taçyapraklar (üstten görünen kenarlar)
+    p += ["M40 26 C 41 18.5, 47.5 15.5, 52.5 19",
+          "M52.5 19 C 57 14.5, 64.5 17.5, 63.5 26.5",
+          "M44 21 C 46 17, 50 16.5, 52.5 19"]
+    # yan dış taçyapraklar, uçları dışa kıvrık
+    p += ["M36 30 C 26 30, 21.5 42, 26.5 52 C 30.5 59.5, 40 63.5, 50 63.5",
+          "M36 30 C 33 26.5, 29.5 26.5, 28.5 30.5",
+          "M64 30 C 74 30, 78.5 42, 73.5 52 C 69.5 59.5, 60 63.5, 50 63.5",
+          "M64 30 C 67 26.5, 70.5 26.5, 71.5 30.5"]
+    # en dıştaki alt taçyapraklar
+    p += ["M26.5 52 C 21 58.5, 29 68.5, 41.5 68.5 C 45.5 68.5, 48 67.6, 50 66.5",
+          "M73.5 52 C 79 58.5, 71 68.5, 58.5 68.5 C 54.5 68.5, 52 67.6, 50 66.5",
+          "M29.5 41 C 27.5 46, 28.5 51, 31.5 54.5",
+          "M70.5 41 C 72.5 46, 71.5 51, 68.5 54.5"]
+    # çanak yaprakları
+    p += ["M46 68.3 C 42 71.5, 38 75, 34.5 76.5 C 39.5 77.5, 44.5 74.5, 48.5 70.5",
+          "M54 68.3 C 58 71.5, 62 75, 65.5 76.5 C 60.5 77.5, 55.5 74.5, 51.5 70.5",
+          "M50 69 C 49 73, 49 76, 50 79"]
+    # sap: iki paralel eğri, altta kapalı
+    p.append("M49 71 C 46 95, 55 118, 50.5 146 L 52.3 146 C 56.8 118, 47.8 95, 50.8 71")
+    # dikenler
+    p += ["M50.4 92 L 46 89 L 49.6 95", "M53.2 108 L 57.6 106 L 53.6 111.5",
+          "M52.6 128 L 48.4 126.5 L 52 131.5"]
+    # sol yaprak + damarlar
+    p += ["M49.8 100 C 40 90, 25 90, 16 97 C 26 106, 40 107, 49.8 100",
+          "M49.8 100 C 39 98, 28 97, 18 97",
+          "M41 99 L 36 93.5", "M34 98.5 L 29 93", "M41 99 L 37 104", "M34 98.5 L 29 103"]
+    # sağ yaprak + damarlar
+    p += ["M53.6 118 C 63 108, 78 108, 87 115 C 77 124, 63 125, 53.6 118",
+          "M53.6 118 C 64 116, 75 115, 85 115",
+          "M62 116.8 L 67 111", "M69 116 L 74 110.5", "M62 116.8 L 66 122", "M69 116 L 73.5 121.5"]
+    body = "\n    ".join(f'<path d="{d}"/>' for d in p)
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="150mm" viewBox="0 0 100 150">\n'
+            '  <!-- Örnek 11 - gül: yalnız çizgi (dolgu yok), kalemle çizilmek için (tools/make_examples.py üretir) -->\n'
+            '  <g fill="none" stroke="black" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round">\n'
+            f'    {body}\n  </g>\n</svg>\n')
+
+
 def f(v: float) -> str:
     return f"{v:.2f}".rstrip("0").rstrip(".")
 
@@ -248,6 +301,7 @@ FILES = {
     "05_err_testi.gcode": err_testi,
     "06_baska_program.gcode": baska_program,
     "07_cicek.svg": svg_cicek,
+    "11_gul.svg": svg_gul,
     "08_a4_kenar_testi.gcode": a4_kenar,
     "09_a4_cerceve.gcode": a4_cerceve,
     "10_a4_test_sayfasi.gcode": a4_test_sayfasi,
