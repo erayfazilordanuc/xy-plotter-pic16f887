@@ -3,12 +3,13 @@
 Kalemle A4 kağıda çizim yapan iki eksenli bir makine. Firmware CCS C ile, Windows
 masaüstü uygulaması Python ile yazıldı. YTÜ Mekatronik Mühendisliği, MKT3811 Mikroişlemciler dersi projesi.
 
-## Çalışırken
+## Demo
 
-[![Makine bir Jüpiter çizimi yapıyor, 3 kat hızlı](docs/media/jupiter_drawing_demo.gif)](docs/media/jupiter_drawing_demo.mp4)
-
-Uygulamadan gönderilen bir SVG'yi makine A4 kağıda çiziyor (3 kat hızlı). Gerçek hızda, sesli
-40 saniyelik video: [jupiter_drawing_demo.mp4](docs/media/jupiter_drawing_demo.mp4)
+<p align="center">
+  <a href="docs/media/jupiter_drawing_demo.mp4"><img src="docs/media/jupiter_drawing_demo.gif" width="100%" alt="Makine bir Jüpiter çizimi yapıyor"></a>
+  <br>
+  <a href="docs/media/jupiter_drawing_demo.mp4">Videonun tamamı (40 sn)</a>
+</p>
 
 | | |
 |---|---|
