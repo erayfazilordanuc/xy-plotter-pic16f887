@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLa
 from .. import PROTOCOL_URL
 from ..config import MachineConfig, save_config
 from ..controller import LOG_SYSTEM, LOG_WARN, PlotterController
-from ..gcode.drawing import Group, fit_to_area, fits, keep_inside
+from ..gcode.drawing import Group
 from ..remote import RemoteServer, estimate_paths
 from .about import AboutDialog
 from .machine_dialog import firmware_notes
@@ -184,6 +184,9 @@ class MainWindow(QMainWindow):
         self.remote.error.connect(lambda msg: self.terminal.append(LOG_WARN, msg))
         self._remote_dialog = None
         self.job_panel.image_requested.connect(self.open_image)
+        self.draw_panel.image_requested.connect(self.open_image)
+        self.job_panel.to_drawing.connect(self._to_drawing)
+        self.job_panel.files_to_drawing.connect(self._files_to_drawing)
 
         self._on_connection(False, "")
         self.terminal.append(LOG_SYSTEM, "Bir port seçip Bağlan'a basın. Donanım yoksa "
@@ -262,6 +265,7 @@ class MainWindow(QMainWindow):
         file_menu = style_menu(bar.addMenu("&Dosya"))
         self._action(file_menu, "G-code, SVG ya da resim aç…", "folder-open",
                      self._open_file, QKeySequence.Open)
+        self._action(file_menu, "Çizime dosya ekle…", "file-plus", self._add_files, "Ctrl+Shift+O")
         self._action(file_menu, "Telefondan gönder…", "smartphone", self.open_remote, "Ctrl+M")
         file_menu.addSeparator()
         self._action(file_menu, "Çıkış", "log-out", self.close, QKeySequence.Quit)
@@ -345,6 +349,22 @@ class MainWindow(QMainWindow):
     def _open_file(self) -> None:
         self.show_page(MACHINE_PAGE)
         self.job_panel.open_dialog()
+
+    def _add_files(self) -> None:
+        self.show_page(DRAW_PAGE)
+        self.draw_panel.open_files()
+
+    def _to_drawing(self, text: str, name: str, offset, scale: float) -> None:
+        if self.draw_panel.add_text(text, name, offset, scale):
+            self.show_page(DRAW_PAGE)
+            self.terminal.append(LOG_SYSTEM, f"{name} Çizim sayfasına parça olarak eklendi. "
+                                             "Başka dosyalar da ekleyip 'Gönderime hazırla'ya basın.")
+
+    def _files_to_drawing(self, paths) -> None:
+        self.show_page(DRAW_PAGE)
+        n = self.draw_panel.add_files(list(paths))
+        if n:
+            self.terminal.append(LOG_SYSTEM, f"{n} dosya Çizim sayfasına parça olarak eklendi.")
 
     def _drawing_ready(self, text: str, name: str) -> None:
         if self.job_panel.load_text(text, name):
@@ -504,10 +524,7 @@ class MainWindow(QMainWindow):
                                          "sayfasına gelir.")
 
     def _remote_drawing(self, name: str, paths) -> None:
-        shape = keep_inside(Group(tuple(tuple(p) for p in paths), name), self.cfg)
-        if not fits(shape, self.cfg):                 # kenar payına sığmıyor: küçült
-            shape = fit_to_area([shape], self.cfg)[0]
-        self.draw_panel.canvas.add(shape)
+        self.draw_panel.add_shape(Group(tuple(tuple(p) for p in paths), name))
         self.show_page(DRAW_PAGE)
         self.terminal.append(LOG_SYSTEM, f"Telefondan / tarayıcıdan çizim geldi: {name} ({len(paths)} yol). "
                                          "Çizim sayfasında kontrol edip 'Gönderime hazırla'ya "

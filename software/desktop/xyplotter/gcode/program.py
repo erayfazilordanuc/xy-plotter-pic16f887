@@ -338,6 +338,35 @@ def load_program(text: str, cfg: MachineConfig, start: Optional[MachineState] = 
     return b.finish()
 
 
+def ink_paths(text: str, cfg: MachineConfig, offset: tuple[float, float] = (0.0, 0.0),
+              scale: float = 1.0) -> list[tuple[tuple[float, float], ...]]:
+    """Kalemin kağıda değerek çizdiği yollar (dosyayı Çizim sayfasına parça
+    olarak eklemek için). load_program'ın okumasının aynısı: yaylar kısa
+    doğrulara bölünür, offset / scale aynı anlamda. Alan sınırına bakılmaz:
+    dosya başka bir makine ya da kağıt için yazılmış olabilir, yeri Çizim
+    sayfasında ayarlanır."""
+    free = replace(cfg, area=replace(cfg.area, width_mm=1e5, height_mm=1e5, margin_mm=0.0,
+                                     arc_max_mm=1e5),
+                   stream=replace(cfg.stream, arc_mode="segments"))
+    p = load_program(text, free, offset=offset, scale=scale)
+    out: list[tuple[tuple[float, float], ...]] = []
+    cur: list[tuple[float, float]] = []
+    for i, line in enumerate(p.lines[:-1]):        # son satır hareket olamaz (finish M5 ekler)
+        before, after = p.states[i], p.states[i + 1]
+        moving = line.split(" ", 1)[0] in ("G0", "G1")
+        if moving and before.pen_down and (after.x, after.y) != (before.x, before.y):
+            if not cur:
+                cur.append((before.x, before.y))
+            cur.append((after.x, after.y))
+        elif cur and (not after.pen_down or (moving and not before.pen_down)
+                      or (after.x, after.y) != cur[-1]):
+            out.append(tuple(cur))
+            cur = []
+    if cur:
+        out.append(tuple(cur))
+    return out
+
+
 def _one(b: _Builder, line_no: int, body: str, last_motion: Optional[str]) -> Optional[str]:
     """Tek komutu işle; geçerli modal hareket komutunu döndür."""
     try:

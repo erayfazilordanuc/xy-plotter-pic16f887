@@ -170,6 +170,10 @@ neyi denediği [examples/README.md](examples/README.md) içinde.
    önizlemede sürükleme; **Boyut %** büyütüp küçültür (yaylar da orantılı),
    **Alana sığdır** kenar payına sığan en büyük boyu seçip ortalar. Dosya değişmez:
    kartta "kaydırıldı" ve "boyut %…" çipleri çıkar, çizim öyle gönderilir.
+10. **✕ Kapat** dosyayı karttan kaldırır (diskteki dosya silinmez).
+11. **Çizime ekle** (katman ikonu) dosyayı, Yerleştir'deki yeri ve boyuyla, Çizim
+    sayfasına parça olarak koyar. Birkaç dosyayı üst üste koymanın yolu bu: karta
+    birden çok dosya bırakılırsa da hepsi Çizim sayfasına gider.
 
 Dosyadan firmware'e yapılan çeviriler:
 
@@ -231,6 +235,13 @@ alt köşe makinenin (0, 0)'ı. Çizgiler alanın dışına taşmaz.
 Sağdaki düğmeler: ızgaraya yapış (5 mm), alana sığdır ve ortala, geri al (`Ctrl+Z`),
 yinele (`Ctrl+Y`), sil, hepsini sil. Tekerlek yakınlaştırır, sağ tuşla sürükleme
 kaydırır, `Esc` çizilmekte olan şekli bırakır.
+
+**Dosya ekle** (`Ctrl+Shift+O`, sayfaya sürükleyip bırakmak da olur): G-code ve SVG
+dosyaları, birden çok da seçilebilir, her biri ayrı bir parça olarak kağıda konur.
+Son eklenen seçili gelir: sürükleyip taşıyın, köşesinden boyutlandırın, `Delete` ile
+silin, geri alın. Parçalar ve elle çizilenler üst üste durur, **Gönderime hazırla**
+hepsini tek iş yapar. Resim seçilirse tarayıcıdaki dönüştürme sayfası açılır, çizim
+bitince yine buraya gelir.
 
 **Gönderime hazırla** G-code üretir ve Dosya kartına açar; kontrol, 3B önizleme ve
 gönderim dosyayla aynı yoldan yapılır. Çizim sayfada kalır, düzenleyip yeniden
@@ -457,6 +468,7 @@ demek; bu yük arayüzü yavaşlatmaz.
 | `tests/test_position.py` | Konumu tanımla penceresi; konum bilinmezken Gönder'in sorması ve sonra kendiliğinden başlaması |
 | `tests/test_svg.py` | SVG: gerçek boyut, yön, döndürme, birleştirme, küçük ikonun yuvarlak kalması, bozuk dosyalar; çıktı sanal cihazda ERR'siz çalışır; pencere |
 | `tests/test_controller.py` | Bağlanınca konum okuma, jog ve alan kırpma, hata metinleri, buton takibi, terminal görünümleri (Sade satır birleştirme, görünüm değiştirme), tema, ana pencere duman testi (ekransız) |
+| `tests/test_layers.py` | Birkaç dosyanın Çizim sayfasında ayrı parça olması (seçme, silme, geri alma, tek G-code), dosyanın yeri ve boyuyla Çizim'e geçmesi, Dosya kartında Kapat |
 
 ## Paketleme: tek dosyalık exe
 

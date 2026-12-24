@@ -11,6 +11,10 @@ orada, tek yoldan yapılır.
 
 Geri al: şekil listesi değişmez bir demet (tuple) olduğu için her adımda eski
 liste saklanır, başka bir şey gerekmez.
+
+Dosya ekle: G-code ve SVG dosyaları (birden çok da olur) ayrı birer parça olarak
+kağıda konur; telefondan / tarayıcıdan gelen çizimler de öyle. Böylece birkaç
+dosya üst üste yerleştirilir, her biri seçilip taşınır, boyutlandırılır, silinir.
 """
 from __future__ import annotations
 
@@ -27,8 +31,9 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDoubleSpinBox, QFileDia
 
 from ..config import MachineConfig
 from ..gcode import load_program
-from ..gcode.drawing import (Circle, Generated, Polyline, Shape, Text, bounds_of, fit_to_area,
-                             fits, generate, keep_inside, rectangle)
+from ..gcode.drawing import (Circle, Generated, Group, Polyline, Shape, Text, bounds_of,
+                             fit_to_area, fits, generate, keep_inside, rectangle)
+from ..gcode.program import ink_paths
 from ..gcode.simplify import Point, smooth
 from ..gcode.strokefont import missing
 from . import theme
@@ -486,6 +491,7 @@ class DrawPanel(QWidget):
     """Sayfa: araçlar, tuval, seçenekler."""
 
     ready = Signal(str, str)                 # (G-code metni, ad): Dosya kartına
+    image_requested = Signal(object)         # Path: resim, tarayıcıda çizgiye çevrilecek
 
     def __init__(self, cfg: MachineConfig, parent=None) -> None:
         super().__init__(parent)
@@ -515,6 +521,13 @@ class DrawPanel(QWidget):
             self.tool_buttons[tool] = b
             bar.addWidget(b)
             self._shortcut(key, lambda t=tool: self.set_tool(t))
+        bar.addSpacing(8)
+        self.btn_add = self._button("file-plus", "Dosya ekle (Ctrl+Shift+O)\nG-code, SVG ya da "
+                                    "resim; birden çok da seçilebilir. Her dosya ayrı bir parça "
+                                    "olur: seçip taşıyın, köşesinden boyutlandırın, Delete ile "
+                                    "silin. Dosyaları buraya sürükleyip bırakmak da olur.",
+                                    self.open_files)
+        bar.addWidget(self.btn_add)
         bar.addStretch(1)
         self.btn_snap = self._button("magnet", f"Izgaraya yapış ({GRID_MM:g} mm)", self._toggle_snap)
         self.btn_snap.setCheckable(True)
@@ -632,6 +645,7 @@ class DrawPanel(QWidget):
         for w in (self.tolerance, self.feed):
             w.valueChanged.connect(self._on_changed)
         self.home.toggled.connect(self._on_changed)
+        self.setAcceptDrops(True)
         self.set_tool(FREE)
         self._update_info()
 
@@ -676,6 +690,75 @@ class DrawPanel(QWidget):
 
     def _show_cursor(self, p: Optional[Point]) -> None:
         self.lbl_cursor.setText("" if p is None else f"X {p[0]:.1f}  Y {p[1]:.1f}")
+
+    # ------------------------------------------------------------ dosya ekleme
+    def add_shape(self, shape: Shape) -> None:
+        """Hazır parçayı kağıda koy (kenar payına taşıyorsa içeri al, sığmıyorsa
+        küçült) ve seçili bırak: hemen taşınıp boyutlandırılabilsin."""
+        shape = keep_inside(shape, self.cfg)
+        if not fits(shape, self.cfg):
+            shape = fit_to_area([shape], self.cfg)[0]
+        self.set_tool(SELECT)
+        self.canvas.add(shape)
+        self.canvas.select(len(self.canvas.shapes) - 1)
+
+    def add_text(self, text: str, name: str, offset: tuple[float, float] = (0.0, 0.0),
+                 scale: float = 1.0) -> bool:
+        """G-code'un kalemle çizilen yollarını tek parça olarak ekle."""
+        parts = ink_paths(text, self.cfg, offset, scale)
+        if not parts:
+            QMessageBox.information(self, "Çizilecek yol yok",
+                                    f"{name}: dosyada kalemin kağıda değdiği bir yol yok.")
+            return False
+        self.add_shape(Group(tuple(parts), name))
+        return True
+
+    def add_files(self, paths: list[Path]) -> int:
+        """Dosyaları parça olarak ekle; eklenen sayısını döndür. SVG ayar
+        penceresinden geçer, resim tarayıcıdaki dönüştürme sayfasına gider
+        (çizimi bitince yine buraya gelir)."""
+        from .job_panel import IMAGE_EXTS           # döngüsel içe aktarma olmasın
+        added = 0
+        for path in paths:
+            ext = path.suffix.lower()
+            if ext in IMAGE_EXTS:
+                self.image_requested.emit(path)
+                continue
+            if ext == ".svg":
+                from .svg_dialog import open_svg  # yalnızca gerekince yükle
+                text = open_svg(path, self.cfg, self.window())
+                if text is None:
+                    continue
+            else:
+                try:
+                    text = path.read_bytes().decode("utf-8", errors="replace")
+                except OSError as exc:
+                    QMessageBox.warning(self, "Dosya açılamadı", f"{path}\n\n{exc}")
+                    continue
+            added += self.add_text(text, path.name)
+        return added
+
+    def open_files(self) -> None:
+        from .job_panel import EXAMPLES_DIR, FILE_FILTER
+        settings = theme.app_settings()
+        start = str(settings.value("job/last_dir", ""))
+        if not Path(start).is_dir():
+            start = str(EXAMPLES_DIR) if EXAMPLES_DIR.is_dir() else ""
+        names, _ = QFileDialog.getOpenFileNames(self, "Çizime dosya ekle", start, FILE_FILTER)
+        if names:
+            settings.setValue("job/last_dir", str(Path(names[0]).parent))
+            self.add_files([Path(n) for n in names])
+
+    def dragEnterEvent(self, event) -> None:  # noqa: N802 (Qt adı)
+        urls = event.mimeData().urls()
+        if urls and all(u.isLocalFile() for u in urls):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:  # noqa: N802 (Qt adı)
+        paths = [Path(u.toLocalFile()) for u in event.mimeData().urls()]
+        event.acceptProposedAction()
+        # Pencereler sürükle-bırak bittikten sonra açılsın (Dosya Gezgini kilitlenmesin)
+        QTimer.singleShot(0, lambda: self.add_files(paths))
 
     # ------------------------------------------------------------ üretim
     def set_job_running(self, running: bool) -> None:

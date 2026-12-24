@@ -13,6 +13,9 @@ Akış:
      geçen ve kalan süre. Kalan süre tahmini, o ana kadarki gerçek hız ile
      düzeltilir (Proteus ya da yavaş bir bağlantıda tahmin şaşmasın diye).
   4. Duraklat / Devam / Durdur. Bittiğinde sonuç kartta kalır.
+  5. Kapat (x) dosyayı karttan kaldırır. Birkaç dosyayı üst üste koymak için
+     "Çizime ekle": dosya Çizim sayfasına parça olarak gider (birden çok dosya
+     karta bırakılırsa hepsi oraya gider), birleşik çizim oradan gelir.
 
 Arayüz yalnızca controller'ı çağırır; dosya okuma mantığı gcode/program.py'de.
 """
@@ -46,6 +49,7 @@ FILE_FILTER = (f"Çizim dosyaları (*.gcode *.nc *.ngc *.gc *.g *.txt *.svg {_IM
 MAX_ISSUES_SHOWN = 200          # çok bozuk dosyada liste binlerce satır olmasın
 ISSUE_ROWS_VISIBLE = 3          # liste en çok bu kadar satır boyu; fazlası kaydırılır
 EXAMPLES_DIR = Path(__file__).resolve().parents[2] / "examples"
+EMPTY_TEXT = "G-code ya da SVG dosyası açın, isterseniz buraya sürükleyin"
 
 
 def _clock(seconds: float) -> str:
@@ -58,6 +62,8 @@ def _clock(seconds: float) -> str:
 class JobPanel(QWidget):
     program_changed = Signal(object)         # Program: dosya açıldı / yeniden okundu
     image_requested = Signal(object)         # Path: resim seçildi, tarayıcıda çizgiye çevrilecek
+    to_drawing = Signal(str, str, object, float)   # (metin, ad, offset, scale): Çizim sayfasına parça
+    files_to_drawing = Signal(object)        # [Path]: birden çok dosya bırakıldı, Çizim sayfasına
 
     def __init__(self, ctrl: PlotterController, cfg: MachineConfig, parent=None) -> None:
         super().__init__(parent)
@@ -91,10 +97,19 @@ class JobPanel(QWidget):
         set_role(title, "section")
         head.addWidget(title)
         head.addSpacing(8)
-        self.lbl_name = QLabel("G-code ya da SVG dosyası açın, isterseniz buraya sürükleyin")
+        self.lbl_name = QLabel(EMPTY_TEXT)
         set_role(self.lbl_name, "muted")
         self.lbl_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         head.addWidget(self.lbl_name, 1)
+        self.btn_to_draw = QToolButton()
+        self.btn_to_draw.setObjectName("job_to_draw")
+        bind_icon(self.btn_to_draw, "layers", 18)
+        self.btn_to_draw.setToolTip("Çizime ekle: bu dosyayı Çizim sayfasına parça olarak koy. "
+                                    "Orada başka dosyalarla üst üste yerleştirip taşıyabilir, "
+                                    "boyutlandırabilir, silebilirsiniz")
+        set_role(self.btn_to_draw, "icon")
+        self.btn_to_draw.clicked.connect(self.send_to_drawing)
+        head.addWidget(self.btn_to_draw)
         self.btn_reload = QToolButton()
         self.btn_reload.setObjectName("job_reload")
         bind_icon(self.btn_reload, "rotate-ccw", 18)
@@ -102,6 +117,13 @@ class JobPanel(QWidget):
         set_role(self.btn_reload, "icon")
         self.btn_reload.clicked.connect(self.reload)
         head.addWidget(self.btn_reload)
+        self.btn_close = QToolButton()
+        self.btn_close.setObjectName("job_close")
+        bind_icon(self.btn_close, "x", 18)
+        self.btn_close.setToolTip("Dosyayı kapat (karttan kaldır; dosyanın kendisi silinmez)")
+        set_role(self.btn_close, "icon")
+        self.btn_close.clicked.connect(self.close_file)
+        head.addWidget(self.btn_close)
         self.btn_open = QPushButton("Aç")
         self.btn_open.setObjectName("job_open")
         bind_icon(self.btn_open, "folder-open", 18)
@@ -272,6 +294,26 @@ class JobPanel(QWidget):
         self.program_changed.emit(self.program)
         return True
 
+    def close_file(self) -> None:
+        """Dosyayı karttan kaldır (diskteki dosyaya dokunmaz)."""
+        if self.program is None or self.ctrl.streamer.job_active:
+            return
+        self._after_position = None
+        self.path, self._text, self._source = None, "", ""
+        self.offset, self.scale = (0.0, 0.0), 1.0
+        self.program = None
+        self._done = 0
+        self.lbl_result.setText("")
+        self.lbl_name.setText(EMPTY_TEXT)
+        self.lbl_name.setToolTip("")
+        self._show_program()
+        self.program_changed.emit(None)
+
+    def send_to_drawing(self) -> None:
+        """Açık dosyayı (Yerleştir'deki yeri ve boyuyla) Çizim sayfasına parça olarak ver."""
+        if self.program is not None:
+            self.to_drawing.emit(self._source, self.program.name, self.offset, self.scale)
+
     def recheck(self) -> None:
         """Makine ayarları değişti: açık programı yeni alana göre yeniden kontrol et."""
         if self.program is None or self.ctrl.streamer.job_active:
@@ -308,15 +350,19 @@ class JobPanel(QWidget):
     # Sürükle-bırak
     def dragEnterEvent(self, event) -> None:  # noqa: N802 (Qt adı)
         urls = event.mimeData().urls()
-        if len(urls) == 1 and urls[0].isLocalFile() and not self.ctrl.streamer.job_active:
+        if urls and all(u.isLocalFile() for u in urls) and not self.ctrl.streamer.job_active:
             event.acceptProposedAction()
 
     def dropEvent(self, event) -> None:  # noqa: N802 (Qt adı)
-        path = Path(event.mimeData().urls()[0].toLocalFile())
+        paths = [Path(u.toLocalFile()) for u in event.mimeData().urls()]
         event.acceptProposedAction()
         # Pencere, sürükle-bırak bittikten sonra açılsın: yoksa dosyayı bırakan
-        # program (Dosya Gezgini) pencere kapanana kadar kilitli kalır.
-        QTimer.singleShot(0, lambda: self.open_path(path))
+        # program (Dosya Gezgini) pencere kapanana kadar kilitli kalır. Birden çok
+        # dosya tek kartta durmaz: üst üste konsunlar diye Çizim sayfasına gider.
+        if len(paths) == 1:
+            QTimer.singleShot(0, lambda: self.open_path(paths[0]))
+        else:
+            QTimer.singleShot(0, lambda: self.files_to_drawing.emit(paths))
 
     # ============================================================ gönderim
     def send(self, force: bool = False) -> bool:
@@ -526,6 +572,10 @@ class JobPanel(QWidget):
         p = self.program
         self.btn_open.setEnabled(not active)
         self.btn_reload.setEnabled(not active and self.path is not None)
+        self.btn_reload.setVisible(self.path is not None)
+        self.btn_close.setVisible(p is not None)
+        self.btn_close.setEnabled(not active)
+        self.btn_to_draw.setVisible(p is not None)
         self.btn_send.setVisible(not active)
         self.btn_send.setEnabled(connected and p is not None and p.ok)
         self.btn_send.setToolTip("" if connected else "Önce bağlanın")
