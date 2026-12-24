@@ -3,7 +3,7 @@
 Dosya göndermeyi denemek için; her dosya bir davranışı sınar. Sırası:
 [test listesi](../docs/test-plan.md).
 
-Dosyalar (`gul.svg`, `jupiter.jpg` ve telefon sayfasından gelen `11_jupiter.gcode` hariç)
+Dosyalar (`gul.svg`, `jupiter.jpg` ve telefon sayfasından gelen `11_jupiter.gcode`, `12_takim.gcode`, `13_ytu_logo.gcode` hariç)
 [tools/make_examples.py](../tools/make_examples.py) ile üretilir;
 değiştirmek için betiği düzenleyip yeniden çalıştırın:
 
@@ -24,6 +24,8 @@ değiştirmek için betiği düzenleyip yeniden çalıştırın:
 | `09_cerceve.gcode` | Kenar payının sınırında (10 mm içeride) çerçeve ve ortada artı. G28 yok | Çerçeve cetvelle X 180 × Y 180 mm çıkmalı (adım/mm doğru mu). ~40 s |
 | `10_test_sayfasi.gcode` | Test sayfası: çerçeve, 10 mm'lik cetvel, R30/50/70 daireler, köşegenler. G28 yok | Daireler yuvarlak, çizgiler köşelerde buluşmalı. ~2 dk |
 | `11_jupiter.gcode` | Telefon sayfasında `jupiter.jpg` fotoğrafından üretilen çizim (216 çizgi, ~4,8 m). G28 yok | Gezegenin dış çemberi ve bantları; ~6,5 dk |
+| `12_takim.gcode` | Takım fotoğrafı (dört kişi plotter ve kartla), telefon sayfasında Ayrıntılı ayar ve 10 dk sınırıyla çizgiye çevrildi (553 çizgi, ~4 m). Fotoğrafın kendisi repoda yok. G28 yok | Dört kişinin yüz hatları, gözlük, makine; ~9,5 dk |
+| `13_ytu_logo.gcode` | YTÜ logosu, telefon sayfasında Dengeli ayarla çevrildi: logo olarak tanınır, halkalar, yıldız ve harfler tek çizgi (79 çizgi, ~2,3 m). G28 yok | Yazılar okunur, çift kontur yok; ~3 dk |
 | `gul.svg` | SVG açma ve yerleştirme: gül, yalnız çizgi. Çizim 54 × 99 mm | ~1 dk; "sığdır" ile büyür, süre uzar |
 
 ## Kağıt ve alan
