@@ -406,6 +406,91 @@ function prune(paths, spur) {             // bir ucu boşta kısa kolları at, s
   }
   return joinShared(paths);
 }
+// Logo için dış hat: f'nin thr eşiğindeki eş-değer eğrileri (marching squares), piksel arası
+// doğrusal ara değerle. Kenar satır/sütun dışarı sayılır, her eğri kapalıdır.
+function isoLines(f0, W, H, thr) {
+  const f = Float32Array.from(f0);
+  for (let x = 0; x < W; x++) f[x] = f[(H - 1) * W + x] = 255;
+  for (let y = 0; y < H; y++) f[y * W] = f[y * W + W - 1] = 255;
+  const pt = e => {
+    const i = e >> 1, x = i % W, y = (i / W) | 0, j = e & 1 ? i + W : i + 1, t = (thr - f[i]) / (f[j] - f[i]);
+    return e & 1 ? [x, y + t] : [x + t, y];
+  };
+  const inside = i => f[i] < thr;
+  const adj = new Map(), link = (a, b) => {
+    (adj.get(a) || adj.set(a, []).get(a)).push(b); (adj.get(b) || adj.set(b, []).get(b)).push(a);
+  };
+  for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
+    const i = y * W + x;
+    const c = (inside(i) ? 1 : 0) | (inside(i + 1) ? 2 : 0) | (inside(i + W + 1) ? 4 : 0) | (inside(i + W) ? 8 : 0);
+    if (c === 0 || c === 15) continue;
+    const T = 2 * i, R = 2 * (i + 1) + 1, B = 2 * (i + W), L = 2 * i + 1;
+    if (c === 5 || c === 10) {             // eyer: hücre ortasına göre karar ver
+      const mid = (f[i] + f[i + 1] + f[i + W] + f[i + W + 1]) / 4 < thr;
+      if ((c === 5) === mid) { link(T, R); link(B, L); } else { link(L, T); link(R, B); }
+      continue;
+    }
+    const es = [];
+    if ((c ^ (c >> 1)) & 1) es.push(T);
+    if (((c >> 1) ^ (c >> 2)) & 1) es.push(R);
+    if (((c >> 2) ^ (c >> 3)) & 1) es.push(B);
+    if (((c >> 3) ^ c) & 1) es.push(L);
+    link(es[0], es[1]);
+  }
+  const seen = new Set(), out = [];
+  for (const e0 of adj.keys()) {
+    if (seen.has(e0)) continue;
+    seen.add(e0);
+    const line = [pt(e0)];
+    for (let cur = e0; ;) {
+      const nx = adj.get(cur).find(q => !seen.has(q));
+      if (nx === undefined) break;
+      seen.add(nx); line.push(pt(nx)); cur = nx;
+    }
+    line.push(line[0]);
+    out.push(line);
+  }
+  return out;
+}
+// Logo: koyu şekiller (g1 < 128) eşiklenir. tk pikselden ince şekil kalem çizgisidir: b'ye konur,
+// iskeleti tek çizgi olur. Kalın şeklin (harf, kalın çizgi, dolu alan) dış hattı izlenir, kesişen
+// kalın çizgiler de temiz köşe olur. Koyu şekillerin çevresindeki XDoG kenarları silinir (çift
+// çizgi olmasın); açık renkli alanların kenarları kalır.
+function traceShapes(g1, b, W, H, o, tk) {
+  const N = W * H, thr = 128, dk = new Uint8Array(N), d = new Float32Array(N), S = Math.SQRT2;
+  for (let i = 0; i < N; i++) { dk[i] = g1[i] < thr && (!o.keep || o.keep[i]) ? 1 : 0; d[i] = dk[i] ? 1e9 : 0; }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {   // kenara uzaklık (iki geçiş)
+    const i = y * W + x; if (!dk[i]) continue;
+    d[i] = Math.min(d[i], x > 0 ? d[i - 1] + 1 : 1, y > 0 ? d[i - W] + 1 : 1,
+      x > 0 && y > 0 ? d[i - W - 1] + S : S, x < W - 1 && y > 0 ? d[i - W + 1] + S : S);
+  }
+  for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) {
+    const i = y * W + x; if (!dk[i]) continue;
+    d[i] = Math.min(d[i], x < W - 1 ? d[i + 1] + 1 : 1, y < H - 1 ? d[i + W] + 1 : 1,
+      x < W - 1 && y < H - 1 ? d[i + W + 1] + S : S, x > 0 && y < H - 1 ? d[i + W - 1] + S : S);
+  }
+  const seen = new Uint8Array(N), thick = new Uint8Array(N), thinM = new Uint8Array(N), stack = [];
+  for (let s = 0; s < N; s++) {
+    if (!dk[s] || seen[s]) continue;
+    const px = []; let m = 0;
+    seen[s] = 1; stack.push(s);
+    while (stack.length) {
+      const i = stack.pop(), x = i % W; px.push(i); if (d[i] > m) m = d[i];
+      for (let dy = -W; dy <= W; dy += W) for (let dx = -1; dx <= 1; dx++) {
+        const j = i + dy + dx;
+        if (x + dx < 0 || x + dx >= W || j < 0 || j >= N || !dk[j] || seen[j]) continue;
+        seen[j] = 1; stack.push(j);
+      }
+    }
+    const to = 2 * m - 1 > tk ? thick : thinM;   // şeklin en kalın yeri
+    for (const i of px) to[i] = 1;
+  }
+  const near = boxMean(Float32Array.from(dk), W, H, Math.max(2, Math.ceil(o.sigma * 2) + 1));
+  for (let i = 0; i < N; i++) if (near[i] > 1e-6) b[i] = thinM[i];
+  const f = Float32Array.from(g1);
+  for (let i = 0; i < N; i++) if (thinM[i] || (o.keep && !o.keep[i])) f[i] = 255;
+  return {thick, lines: isoLines(f, W, H, thr).filter(p => plen(p) >= 4)};
+}
 function joinShared(paths) {              // tam 2 yolun buluştuğu uçta yolları tek yol yap
   const ends = new Map();
   const add = (k, v) => (ends.get(k) || ends.set(k, []).get(k)).push(v);
@@ -512,16 +597,19 @@ function photoLines(chs, W, H, o) {
   const dark = new Float32Array(N);
   for (let i = 0; i < N; i++) dark[i] = g1[i] < o.darkThr ? 1 : 0;
   // Logo / çizim mi fotoğraf mı: logoda pikseller ya beyaz ya siyahtır, ara ton azdır (fotoğrafta
-  // %35+). Logoda kağıtta THICK_MM'den ince koyu bant kalem çizgisidir (tek orta çizgi); fotoğrafta
-  // aynı genişlikteki koyu yer saç, sakal gibi bir alandır, kenarları çizilir.
+  // %35+). Logoda koyu şekiller eşiklenip izlenir (traceShapes). Fotoğrafta ince koyu bant (kalın
+  // kalem çizgisi) tek orta çizgi olur; daha kalın koyu yer saç, sakal gibi bir alandır, kenarları çizilir.
   let mid = 0, cnt = 0;
   for (let i = 0; i < N; i++) if (!o.keep || o.keep[i]) { cnt++; if (g[i] > 50 && g[i] < 205) mid++; }
   const graphic = cnt > 0 && mid < cnt * 0.2, tk = graphic ? (o.thickPx || 0) : 0;
-  const r = Math.max(1, Math.round(o.sigma * 1.5), Math.round(tk / 2));
-  const er = boxMean(dark, W, H, r), core = new Float32Array(W * H);
-  for (let i = 0; i < W * H; i++) core[i] = er[i] > 0.999 ? 1 : 0;
-  const fat = boxMean(core, W, H, r);
-  for (let i = 0; i < W * H; i++) if (dark[i] && fat[i] <= 0) { b[i] = 1; if (D[i] > -t * 1.4) D[i] = -t * 1.4; }
+  const shapes = graphic ? traceShapes(g1, b, W, H, o, tk) : null;
+  if (!graphic) {
+    const r = Math.max(1, Math.round(o.sigma * 1.5));
+    const er = boxMean(dark, W, H, r), core = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) core[i] = er[i] > 0.999 ? 1 : 0;
+    const fat = boxMean(core, W, H, r);
+    for (let i = 0; i < W * H; i++) if (dark[i] && fat[i] <= 0) { b[i] = 1; if (D[i] > -t * 1.4) D[i] = -t * 1.4; }
+  }
   // Elle silinen yer: çizgi yok; o sınıra değen küçük parçalar da (makas izi) kenar parçası sayılır
   let edge = null;
   if (o.keep) {
@@ -554,8 +642,9 @@ function photoLines(chs, W, H, o) {
   labelDrop(b, W, H, (px, border) => px.length >= minPx
     && !(o.edges && ((border && px.length < smallPx && (!edge || px.length < cutLen * 0.3)) || isFrame(px))), edge);
   const ink = b.slice();
-  // Logoda: çizgilerin buluştuğu yerdeki minik boşluklar inceltmede küçük halka olur, önce doldur;
-  // kalın çizginin köşeleri kısa kol bırakır, çizgi kalınlığının yarısından kısa kollar budanır.
+  if (shapes) for (let i = 0; i < N; i++) if (shapes.thick[i]) ink[i] = 1;
+  // Logoda ince çizgilerin buluştuğu yerdeki minik boşluklar inceltmede küçük halka olur, önce
+  // doldur; çizginin köşeleri kısa kol bırakır, çizgi kalınlığının yarısından kısa kollar budanır.
   fillHolesBelow(b, W, H, Math.max(4, (tk * 0.6) ** 2));
   let paths = skeletonPaths(thin(b, W, H), W, H);
   paths = prune(paths, Math.max(3, o.sigma * 4, tk * 0.5));
@@ -571,6 +660,7 @@ function photoLines(chs, W, H, o) {
     str.push(s);
     out.push(rdp(smooth(p, 2), 0.6));
   }
+  if (shapes) for (const p of shapes.lines) if (plen(p) >= shortPx) { str.push(5); out.push(rdp(smooth(p, 1), 0.3)); }
   return {lines: out, ink, str};
 }
 // ==== FOTO-CIZGI-BITIS
@@ -688,9 +778,9 @@ function estimate(paths, mach) {   // saniye: çizme + boşta gitme + kalem inip
 const LINE_CACHE = new Map();
 // p.min kağıtta mm'dir: Çözünürlük ya da Boyut değişince hangi çizginin "kırıntı" sayıldığı değişmez
 const minPxOf = (p, W, H) => Math.max(1, p.min * Math.max(W, H) / p.size);
-// Kağıtta bundan ince koyu yer kalem çizgisidir (tek orta çizgi); kalını dolu alandır (çevresi çizilir).
-// mm'dir: logo küçük resimden büyütülünce de harfler, halkalar çift kontur değil tek çizgi olur.
-let THICK_MM = 3;
+// Logoda kağıtta bundan ince koyu şekil kalem çizgisidir (tek orta çizgi); kalını (harf, kalın çizgi,
+// dolu alan) dış hattıyla çizilir. mm'dir: resmin çözünürlüğü sonucu değiştirmez.
+let THICK_MM = 1.5;
 function linesOf(m) {         // çizgiler (en pahalı adım): aynı resim + ayarla bir kez hesaplanır
   const p = m.p, minPx = minPxOf(p, m.W, m.H);
   const thickPx = THICK_MM * Math.max(m.W, m.H) / p.size;

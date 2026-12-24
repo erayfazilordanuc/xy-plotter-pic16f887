@@ -260,6 +260,10 @@ class PlaceDialog(QDialog):
             self.lbl_warn.setText(f"Çizim kenar payının içine ({d1 - d0:g} × {e1 - e0:g} mm) "
                                   "sığmıyor: Boyut'u küçültün ya da Alana sığdır'a basın")
             self.lbl_warn.show()
+        elif w > d1 - d0 - 20 and h > e1 - e0 - 20:
+            self.lbl_warn.setText("Çizim alanı neredeyse dolduruyor, ancak birkaç mm kayabilir: "
+                                  "taşımak için önce Boyut'u küçültün")
+            self.lbl_warn.show()
         else:
             self.lbl_warn.hide()
 

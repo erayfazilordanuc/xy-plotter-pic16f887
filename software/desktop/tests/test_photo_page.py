@@ -114,9 +114,10 @@ def test_lasso_keeps_only_the_subject_and_enlarges_it(tmp_path):
     out = run(tmp_path, img, preset="balanced", size=180, lasso=lasso)
     assert 1 <= len(out["paths"]) <= 6, out["info"]
     cx, cy, r = RING
-    # Kare yok; kırpılan kutu (uzun kenarı ~280 px) 180 mm'ye sığdırıldığı için halka büyür
+    # Kare yok; kırpılan kutu (uzun kenarı ~280 px) 180 mm'ye sığdırıldığı için halka büyür.
+    # Kırpınca resim logo gibi (ara ton az) ve 6 px çizgi kağıtta ~3,9 mm: dış hattıyla çizilir.
     single = (2 * math.pi * r + (340 - cy - r))
-    assert 1.3 * single * 180 / max(W, H) < length(out["paths"]) < 1.25 * single * 180 / 270
+    assert 1.3 * single * 180 / max(W, H) < length(out["paths"]) < 2.5 * single * 180 / 270
     xs = [x for p in out["paths"] for x, _ in p]
     assert max(xs) - min(xs) > 2 * r * 180 / max(W, H) * 1.3
 
@@ -272,9 +273,11 @@ def logo_image() -> np.ndarray:
     return img
 
 
-def test_logo_strokes_become_single_lines(tmp_path):
-    """Logoda kağıtta 3 mm'den ince koyu bant tek orta çizgidir, iki kenarı ayrı çizilmez."""
-    size = 60.0                                            # 14 px = 2,1 mm
-    out = run(tmp_path, logo_image(), preset="balanced", limit=0, size=size)
-    expected = 2 * math.pi * 100 * size / max(W, H)
-    assert 0.85 * expected < length(out["paths"]) < 1.2 * expected, length(out["paths"]) / expected
+def test_logo_thin_band_is_one_line_thick_band_is_outlined(tmp_path):
+    """Logoda kağıtta 1,5 mm'den ince koyu bant tek orta çizgidir; kalın bandın (harf, kalın
+    çizgi) iki kenarı, yani dış hattı çizilir."""
+    for size, lines in ((30.0, 1), (120.0, 2)):            # 14 px = 1,05 mm / 4,2 mm
+        out = run(tmp_path, logo_image(), preset="balanced", limit=0, size=size)
+        expected = lines * 2 * math.pi * 100 * size / max(W, H)
+        got = length(out["paths"])
+        assert 0.85 * expected < got < 1.2 * expected, (size, got / expected)

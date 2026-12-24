@@ -343,8 +343,8 @@ sildi, ayarı **Otomatik yap** seçti. Masaüstüne gelen çizim [`examples/11_j
      Çözünürlüğü kağıt boyuna göre seçer. Resmi kırpmaz, arka plana dokunmaz.
    - **Süre sınırı** aşılırsa önce gölge seyreltilir / kaldırılır, sonra en silik
      çizgiler atılır. Göz, ağız gibi kısa ama koyu çizgiler kalır.
-   - **Logo ve çizimler** (ara tonu az resimler) ayrı işlenir: kağıtta 3 mm'den ince
-     koyu çizgiler, harfler ve halkalar çift kenar değil tek çizgi olarak çizilir.
+   - **Logo ve çizimler** (ara tonu az resimler) ayrı işlenir: koyu şekiller vektöre
+     çevrilir. Kağıtta 1,5 mm'den ince çizgi tek çizgi, kalın şekil (harf, kalın çizgi) dış hattıyla çizilir.
    - **Arka planı silme:** Fotoğraf görünümünde **Konuyu bul** konuyu bulup gerisini
      otomatik siler. Elle: **Çevresini çiz** ile tutmak
      istediğiniz yerin çevresini parmakla çizin; dışı silinir. **Sil** ve **Geri ekle**
