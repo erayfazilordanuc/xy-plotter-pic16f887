@@ -20,10 +20,11 @@ tanımlı (firmware sürümü **B12**).
 
 ## Ekran görüntüleri
 
-Dosya gönderilirken: ilerleme, 3B canlı görünüm ve terminal (sanal cihazla). Telefon
-sayfasının görüntüleri [aşama 7](#telefondan-gönderme-aşama-7) bölümünde.
+Telefondan gelen Jüpiter çizimi ([`examples/11_jupiter.gcode`](examples/11_jupiter.gcode)) gönderilirken,
+%40'ı çizilmiş: ilerleme, 3B canlı görünüm ve terminal (sanal cihazla). Telefon sayfasının
+görüntüleri [aşama 7](#telefondan-gönderme-aşama-7) bölümünde.
 
-![Uygulama çalışırken: 02_yildiz.gcode gönderiliyor, 3B görünümde plotter çiziyor](docs/screenshots/app-live.png)
+![Uygulama çalışırken: 11_jupiter.gcode gönderiliyor, 3B görünümde plotter Jüpiter'i çiziyor](docs/screenshots/app-live.png)
 
 Açık tema:
 
@@ -308,9 +309,12 @@ programla birlikte baştan sona **denenmedi (doğrulanmadı)**.
 Aynı Wi-Fi ağındaki bir telefon, uygulamanın açtığı web sayfasından fotoğraf ya da elle
 çizim gönderebilir. Telefona uygulama kurmak gerekmez.
 
+Örnek: [`examples/jupiter.jpg`](examples/jupiter.jpg) telefondan gönderildi, **Otomatik yap** arka planı
+kendisi sildi. Masaüstüne gelen çizim [`examples/11_jupiter.gcode`](examples/11_jupiter.gcode) olarak kaydedildi.
+
 | 1. QR kodu okut | 2. Fotoğrafı düzenle | 3. Kağıtta kontrol et |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/phone-dialog.png" width="240" alt="Telefondan gönder penceresi: QR kod ve adres"> | <img src="docs/screenshots/phone-photo.png" width="240" alt="Telefon sayfası, Fotoğraf görünümü: makinenin çevresi çizildi, arka plan silindi, kırmızı çizgiler kalemin geçeceği yerler"> | <img src="docs/screenshots/phone-paper.png" width="240" alt="Telefon sayfası, Kağıt görünümü: çizimin A4 üstündeki hali, süre ve çizgi uzunluğu"> |
+| <img src="docs/screenshots/phone-dialog.png" width="240" alt="Telefondan gönder penceresi: QR kod ve adres"> | <img src="docs/screenshots/phone-photo.png" width="240" alt="Telefon sayfası, Fotoğraf görünümü: Jüpiter fotoğrafı, Otomatik yap arka planı (yıldızlı uzay) sildi, kırmızı çizgiler kalemin geçeceği yerler"> | <img src="docs/screenshots/phone-paper.png" width="240" alt="Telefon sayfası, Kağıt görünümü: Jüpiter çiziminin A4 üstündeki hali, süre ve çizgi uzunluğu"> |
 
 1. **Dosya → Telefondan gönder** (Ctrl+M) ya da sağ üstteki telefon ikonu. Pencerede
    bir QR kod ve adres çıkar. Windows güvenlik duvarı sorarsa **özel ağa** izin verin.

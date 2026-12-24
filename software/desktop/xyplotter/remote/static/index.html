@@ -524,8 +524,12 @@ function photoLines(chs, W, H, o) {
     }
     return near > px.length * 0.9;
   };
+  // Kesiğe değen parça kesiğin boyuna göre de kısaysa makas izidir; kesik boyunca uzanan uzun
+  // çizgi (konunun kendi çevre çizgisi) kalır
+  let cut = 0; if (edge) for (let i = 0; i < N; i++) cut += edge[i];
+  const cutLen = cut / 2;                 // kuşak ~2 piksel kalın
   labelDrop(b, W, H, (px, border) => px.length >= minPx
-    && !(o.edges && ((border && px.length < total * 0.25) || isFrame(px))), edge);
+    && !(o.edges && ((border && px.length < total * 0.25 && (!edge || px.length < cutLen * 0.3)) || isFrame(px))), edge);
   const ink = b.slice();
   let paths = skeletonPaths(thin(b, W, H), W, H);
   paths = prune(paths, Math.max(3, o.sigma * 4));
@@ -710,9 +714,56 @@ function autoTune(m) {
   return {level: best, est, sigma: p.sigma, sens: p.sens, min: p.min};
 }
 
-// Konuyu bul: çizgilerin yoğun olduğu en büyük bölge (ve ona yakın büyüklükteki diğerleri),
-// içindeki boşluklar dolu, kenarı biraz genişletilmiş. Arka plan (düz duvar, bulanık fon, masa) gider.
+// Konuyu bul. Resmin kenarı tek renkliyse (siyah uzay, beyaz duvar) konu, o renkten belirgin
+// farklı olan bölgedir; yıldız gibi küçük noktalar yumuşatmayla elenir. Kenar karışıksa:
+// çizgilerin yoğun olduğu en büyük bölge (ve ona yakın büyüklükteki diğerleri).
+// İkisinde de içindeki boşluklar dolu, kenarı biraz genişletilmiş.
 function autoMask(chs, W, H) {
+  const pm = plainBgMask(chs, W, H), im = inkMask(chs, W, H);
+  if (!pm || !im) return pm || im;
+  // Düz zeminden ayrılan bölgenin çoğunda çizgi yoksa o bir kağıt / levha, konu içindeki çizimdir
+  let a = 0, b = 0;
+  for (let i = 0; i < W * H; i++) { a += pm[i]; if (pm[i] && im[i]) b++; }
+  if (b < a * 0.6) { for (let i = 0; i < W * H; i++) im[i] = pm[i] && im[i] ? 1 : 0; return im; }
+  return pm;
+}
+function bigParts(b, W, H) {                  // en büyük parça ve onun en az %15'i kadar olanlar
+  const comps = [];
+  labelDrop(b, W, H, px => { comps.push(px); return true; });
+  if (!comps.length) return null;
+  comps.sort((a, c) => c.length - a.length);
+  const out = new Uint8Array(W * H);
+  for (const px of comps) if (px.length >= comps[0].length * 0.15) for (const i of px) out[i] = 1;
+  return out;
+}
+function plainBgMask(chs, W, H) {
+  const N = W * H, cs = chs.length >= 4 ? chs.slice(1, 4) : [chs[0]];
+  const bw = Math.max(2, Math.round(Math.max(W, H) * 0.02)), border = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+    if (x < bw || y < bw || x >= W - bw || y >= H - bw) border.push(y * W + x);
+  const med = cs.map(c => {
+    const h = new Uint32Array(256);
+    for (const i of border) h[Math.max(0, Math.min(255, c[i] | 0))]++;
+    let a = 0, v = 0; for (; v < 255 && (a += h[v]) < border.length / 2; v++);
+    return v;
+  });
+  const T = 45, dist = i => { let m = 0; for (let k = 0; k < cs.length; k++) m = Math.max(m, Math.abs(cs[k][i] - med[k])); return m; };
+  let same = 0; for (const i of border) if (dist(i) < T) same++;
+  if (same < border.length * 0.85) return null;        // kenar karışık: bu yol değil
+  const fg = new Float32Array(N);
+  for (let i = 0; i < N; i++) fg[i] = dist(i) > T ? 1 : 0;
+  const R = Math.max(2, Math.round(Math.max(W, H) * 0.012));
+  const sm = boxMean(fg, W, H, R), b = new Uint8Array(N);
+  for (let i = 0; i < N; i++) b[i] = sm[i] > 0.5 ? 1 : 0;
+  const out = bigParts(b, W, H);
+  if (!out) return null;
+  let n = 0; for (let i = 0; i < N; i++) n += out[i];
+  if (n < N * 0.03 || n > N * 0.97) return null;
+  // Sınır konunun hemen dışından geçer: konunun dış çizgisi içeride kalır, zemindeki hale ve
+  // yıldız gibi noktalar dışarıda
+  return growBy(fillHoles(out, W, H), W, H, Math.max(2, Math.round(Math.max(W, H) * 0.01)));
+}
+function inkMask(chs, W, H) {
   const r = photoLines(chs, W, H, {sigma: 1.3, sens: 84, min: 10, edges: true, darkThr: 70, keep: null});
   const N = W * H, R = Math.max(3, Math.round(Math.max(W, H) * 0.035));
   const d = boxMean(Float32Array.from(r.ink), W, H, R);
@@ -720,12 +771,17 @@ function autoMask(chs, W, H) {
   if (!mx) return null;
   const b = new Uint8Array(N);
   for (let i = 0; i < N; i++) b[i] = d[i] > Math.max(0.01, mx * 0.15) ? 1 : 0;
-  const comps = [];
-  labelDrop(b, W, H, px => { comps.push(px); return true; });
-  if (!comps.length) return null;
-  comps.sort((a, c) => c.length - a.length);
-  const out = new Uint8Array(N);
-  for (const px of comps) if (px.length >= comps[0].length * 0.15) for (const i of px) out[i] = 1;
+  const out = bigParts(b, W, H);
+  return out && fillGrow(out, W, H, R);
+}
+function fillGrow(out, W, H, R) { return growBy(fillHoles(out, W, H), W, H, Math.max(2, R >> 1)); }
+function growBy(m, W, H, r) {                 // maskeyi r piksel genişlet
+  const g = boxMean(Float32Array.from(m), W, H, r);
+  for (let i = 0; i < W * H; i++) m[i] = g[i] > 0 ? 1 : 0;
+  return m;
+}
+function fillHoles(out, W, H) {
+  const N = W * H;
   const seen = new Uint8Array(N), st = [];     // delikleri doldur: kenardan ulaşılamayan boşluk içeridedir
   for (let x = 0; x < W; x++) st.push(x, (H - 1) * W + x);
   for (let y = 0; y < H; y++) st.push(y * W, y * W + W - 1);
@@ -734,10 +790,7 @@ function autoMask(chs, W, H) {
     seen[i] = 1; const x = i % W, y = (i / W) | 0;
     if (x > 0) st.push(i - 1); if (x < W - 1) st.push(i + 1); if (y > 0) st.push(i - W); if (y < H - 1) st.push(i + W);
   }
-  const grow = new Float32Array(N);
-  for (let i = 0; i < N; i++) grow[i] = seen[i] ? 0 : 1;
-  const g2 = boxMean(grow, W, H, Math.max(2, R >> 1));
-  for (let i = 0; i < N; i++) out[i] = g2[i] > 0 ? 1 : 0;
+  for (let i = 0; i < N; i++) out[i] = seen[i] ? 0 : 1;
   return out;
 }
 

@@ -144,6 +144,41 @@ def test_auto_finds_the_subject_and_fits_the_time_limit(tmp_path):
     assert out["set"]["det"] == 520 and 76 <= out["set"]["sens"] <= 92
 
 
+def planet_photo(rng) -> np.ndarray:
+    """Lacivert uzay, beyaz yıldız noktaları, bantlı turuncu gezegen (düz renkli zemin)."""
+    img = np.empty((H, W, 3)); img[:] = (12, 16, 32)
+    yy, xx = np.mgrid[0:H, 0:W]
+    cx, cy, r = 150, 200, 100
+    disc = (xx - cx) ** 2 + (yy - cy) ** 2 <= r * r
+    img[disc] = (235, 150, 80)
+    img[disc & ((yy // 22) % 2 == 0)] = (190, 80, 35)                  # bantlar
+    stars = []
+    while len(stars) < 70:
+        x, y = int(rng.integers(3, W - 4)), int(rng.integers(3, H - 4))
+        if math.hypot(x - cx, y - cy) > r + 20:
+            img[y:y + 2, x:x + 2] = 255; stars.append((x, y))
+    return img, (cx, cy, r), stars
+
+
+def test_auto_on_plain_background_keeps_the_outline_and_drops_stars(tmp_path):
+    img, (cx, cy, r), stars = planet_photo(np.random.default_rng(9))
+    out = run(tmp_path, img, preset="balanced", size=180, limit=0, auto=True)
+    mw, mask = out["MW"], out["mask"]
+    assert mask is not None, out["info"]
+    k = mw / W
+    keep = lambda x, y: mask[int(y * k) * mw + int(x * k)]
+    assert keep(cx, cy) and keep(cx + r - 2, cy) and keep(cx, cy - r + 2)
+    assert not keep(3, 3) and not any(keep(x, y) for x, y in stars)    # uzay ve yıldızlar gider
+    pts = [q for p in out["paths"] for q in p]
+    xs, ys = [x for x, _ in pts], [y for _, y in pts]
+    mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    R = (max(xs) - min(xs)) / 2
+    assert abs((max(ys) - min(ys)) / 2 - R) < 0.08 * R                # dışta yıldız kalmadı: çizim yuvarlak
+    bins = {int((math.degrees(math.atan2(y - my, x - mx)) + 180) // 10)
+            for x, y in pts if abs(math.hypot(x - mx, y - my) - R) < 0.06 * R}
+    assert len(bins) >= 32, len(bins)                                  # gezegenin dış çemberi çizildi
+
+
 def test_auto_without_background_keeps_the_whole_photo(tmp_path):
     out = run(tmp_path, paper_photo(np.random.default_rng(7)), preset="balanced", limit=10, auto=True,
               **{"auto-bg": False})

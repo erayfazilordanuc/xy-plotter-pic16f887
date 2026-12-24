@@ -202,12 +202,14 @@ def shoot_svg(app: QApplication, cfg: MachineConfig, out_dir: Path, suffix: str)
 
 
 def shoot_hero(app: QApplication, cfg: MachineConfig, out_dir: Path) -> None:
-    """README'nin başındaki görüntü: dosya gönderilirken 3B canlı görünüm."""
-    w = _window(cfg, StallingDevice(stall_after=19))
+    """README'nin başındaki görüntü: telefondan gelen Jüpiter çizimi %40'ta, 3B canlı görünüm."""
+    gcode = ROOT / "examples" / "11_jupiter.gcode"
+    commands = [ln for ln in gcode.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith(";")]
+    w = _window(cfg, StallingDevice(stall_after=1 + int(len(commands) * 0.4)))     # +1: önceki G28
     w.resize(1100, 900)
     app.processEvents()
     w.panel.findChild(QPushButton, "quick_G28").click()
-    w.job_panel.load_file(ROOT / "examples" / "02_yildiz.gcode")
+    w.job_panel.load_file(gcode)
     w.job_panel.send()
     # Senkron sanal cihaz buraya bir anda geldi; gerçekte geçecek süreyi yaz.
     spent = w.job_panel.program.time_before(w.job_panel._done)
@@ -215,6 +217,9 @@ def shoot_hero(app: QApplication, cfg: MachineConfig, out_dir: Path) -> None:
     w.job_panel._run_since -= spent + 1.6
     w.job_panel._update_progress_text()
     w.live_panel.tracker._t0 -= 1.6        # çizilmekte olan satırın ortası
+    cam = w.live_panel.canvas.cam          # çizim seçilsin: biraz yukarıdan ve yakından
+    cam.orbit(0, 14)
+    cam.zoom_by(1.9)
     w.live_panel._tick()
     app.processEvents()
     w.grab().save(str(out_dir / "app-live.png"))
@@ -235,7 +240,7 @@ def shoot_phone(app: QApplication, out_dir: Path) -> None:
     from xyplotter.ui.remote_dialog import RemoteDialog
     server = _ShownServer()
     d = RemoteDialog(server)
-    server.drawing_received.emit("makine", [[(0, 0), (1, 1)]] * 369)
+    server.drawing_received.emit("jupiter", [[(0, 0), (1, 1)]] * 216)
     d.resize(360, d.sizeHint().height())
     d.show()
     app.processEvents()
