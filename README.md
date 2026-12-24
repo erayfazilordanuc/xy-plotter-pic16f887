@@ -1,9 +1,9 @@
 # XY Plotter: PIC16F887 tabanlı çizim makinesi
 
-Kalemle A4 kağıda çizim yapan iki eksenli bir makine. Firmware CCS C ile, Windows
+Kalemle kağıda, 200 × 200 mm'lik bir alana çizim yapan iki eksenli bir makine. Firmware CCS C ile, Windows
 masaüstü uygulaması Python ile yazıldı. YTÜ Mekatronik Mühendisliği, MKT3811 Mikroişlemciler dersi projesi.
 
-> **English summary.** A two-axis pen plotter that draws on A4 paper, built for the
+> **English summary.** A two-axis pen plotter that draws on paper in a 200 × 200 mm area, built for the
 > Microprocessors course (MKT3811) at Yıldız Technical University. A PIC16F887 at 20 MHz
 > runs firmware written in CCS C: it receives G-code over UART into an interrupt-driven
 > ring buffer, steps two NEMA 17 motors through A4988 drivers from a Timer2 interrupt
@@ -31,7 +31,7 @@ masaüstü uygulaması Python ile yazıldı. YTÜ Mekatronik Mühendisliği, MKT
 <table>
   <tr>
     <td align="center"><img src="software/desktop/docs/screenshots/phone-photo.png" width="170" alt="Telefon sayfası: Jüpiter fotoğrafı, arka plan silindi, kırmızı çizgiler kalemin geçeceği yerler"><br><sub>1. Telefon: fotoğraf çizgiye çevrilir</sub></td>
-    <td align="center"><img src="software/desktop/docs/screenshots/phone-paper.png" width="170" alt="Telefon sayfası: Jüpiter çiziminin A4 kağıttaki hali, süre ve çizgi uzunluğu"><br><sub>2. Telefon: kağıttaki son hali</sub></td>
+    <td align="center"><img src="software/desktop/docs/screenshots/phone-paper.png" width="170" alt="Telefon sayfası: Jüpiter çiziminin kağıttaki hali, süre ve çizgi uzunluğu"><br><sub>2. Telefon: kağıttaki son hali</sub></td>
     <td align="center"><img src="software/desktop/docs/screenshots/app-live.png" width="450" alt="Masaüstü uygulaması: telefondan gelen Jüpiter çizimi gönderiliyor, %40'ı çizildi, 3B canlı görünüm"><br><sub>3. Masaüstü: Jüpiter çiziliyor (%40), 3B canlı görünüm</sub></td>
   </tr>
 </table>
@@ -137,7 +137,7 @@ elektronik ve uygulama bu projeye aittir. Parçalar ve elektronik kutusu
 
 ## Durum
 
-Makine lehimli kartla çalışıyor: uygulamadan gönderilen G-code ve SVG dosyalarını A4
+Makine lehimli kartla çalışıyor: uygulamadan gönderilen G-code ve SVG dosyalarını
 kağıda çiziyor. Firmware ayrıca Proteus'ta, uygulama sanal cihazla test edildi
 ([test listesi](software/desktop/docs/test-plan.md)). Telefondan fotoğraf ya da elle çizim
 bilgisayar üzerinden gönderiliyor; bilgisayarsız, ESP32 ile doğrudan gönderim

@@ -14,42 +14,41 @@ değiştirmek için betiği düzenleyip yeniden çalıştırın:
 | Dosya | Ne sınar | Beklenen |
 |---|---|---|
 | `01_kare_daire.gcode` | İlk gönderim. G28 ile başlar, kare + tam daire (G2). 13 satır | "gönderilmeye hazır". Süre çipi "~26 s + G28" (G28'in süresi taşıyıcının yerine bağlı), sonunda "✓ Bitti" |
-| `02_yildiz.gcode` | Konum bilinmeden gönderme. G28 **yok**. 42 satır | Bağlanır bağlanmaz Gönder'e basınca "Konum bilinmiyor" penceresi açılır; konum belirlenince gönderim başlar |
-| `03_spiral_uzun.gcode` | Uzun dosya: ilerleme, kalan süre, Duraklat / Devam / Durdur. G28 ile başlar. 910 satır | ~2,5 dk. Duraklatıp jog yapınca Devam kalemi ve konumu geri getirir; Durdur kalemi kaldırır |
+| `02_yildiz.gcode` | Konum bilinmeden gönderme. G28 **yok**. Yıldız ve iç içe kareler, 42 satır, ~1 dk 10 s | Bağlanır bağlanmaz Gönder'e basınca "Konum bilinmiyor" penceresi açılır; konum belirlenince gönderim başlar |
+| `03_spiral_uzun.gcode` | Uzun dosya: ilerleme, kalan süre, Duraklat / Devam / Durdur. G28 ile başlar. 810 satır | ~1 dk 45 s. Duraklatıp jog yapınca Devam kalemi ve konumu geri getirir; Durdur kalemi kaldırır |
 | `04_hatali.gcode` | Gönderilemeyen dosya: G91, Z, E (3B yazıcı dosyası), alan dışı hedef | 4 hata, 1 uyarı. Gönder kapalı, "Yine de gönder" de yok |
 | `05_err_testi.gcode` | Firmware'in ERR'inde durma. 11. satır X450 (alan dışı) | 1 hata. "Yine de gönder…" ile gönderilince 6 satır çalışır, firmware ERR 4 verir; gönderim durur, kalem kalkar (M5), kartta "Satır 11: ERR 4" |
-| `06_baska_program.gcode` | Başka bir CAM programının dosyası: `%`, parantez yorumları, `G21 G90 G17`, `N` numaraları ve `*` sağlama toplamı, komutsuz satırlar, `M3 S1000`, G4, M2. G28 yok | Hata yok, 2 uyarı ve 5 bilgi satırı. Daire (merkez 230, 150) G2 olarak gider |
+| `06_baska_program.gcode` | Başka bir CAM programının dosyası: `%`, parantez yorumları, `G21 G90 G17`, `N` numaraları ve `*` sağlama toplamı, komutsuz satırlar, `M3 S1000`, G4, M2. G28 yok | Hata yok, 2 uyarı ve 5 bilgi satırı. Daire (merkez 150, 140) G2 olarak gider |
 | `07_cicek.svg` | SVG açma: Bézier yapraklar, daireler, uç uca gelen ayrı çizgiler. 120 × 120 mm | Yerleşim penceresi açılır; 15 çizgi 13 yola iner, uyarı yok |
-| `08_a4_kenar_testi.gcode` | A4 alanında **kalem hiç inmeden** kağıdın dört köşesini gezme: çarpma testi. G28 yok | Gönder'e basınca konum sorulur; kalem kağıdın sol alt köşesindeyken "Konumu tanımla" (0, 0). ~1,5 dk |
-| `09_a4_cerceve.gcode` | Kenar payının sınırında (20 mm içeride) çerçeve ve ortada artı. G28 yok | Çerçeve cetvelle X 170 × Y 257 mm çıkmalı (adım/mm doğru mu). ~50 s |
-| `10_a4_test_sayfasi.gcode` | A4 test sayfası: çerçeve, 10 mm'lik cetvel, R30/50/70 daireler, köşegenler. G28 yok | Daireler yuvarlak, çizgiler köşelerde buluşmalı. ~3 dk |
+| `08_kenar_testi.gcode` | **Kalem hiç inmeden** alanın dört köşesini (5 mm içeriden) gezme: çarpma testi. G28 yok | Gönder'e basınca konum sorulur: Sıfırla (G28). Taşıyıcı hiçbir uca dayanmamalı. ~1 dk |
+| `09_cerceve.gcode` | Kenar payının sınırında (10 mm içeride) çerçeve ve ortada artı. G28 yok | Çerçeve cetvelle X 180 × Y 180 mm çıkmalı (adım/mm doğru mu). ~40 s |
+| `10_test_sayfasi.gcode` | Test sayfası: çerçeve, 10 mm'lik cetvel, R30/50/70 daireler, köşegenler. G28 yok | Daireler yuvarlak, çizgiler köşelerde buluşmalı. ~2 dk |
 | `11_jupiter.gcode` | Telefon sayfasında `jupiter.jpg` fotoğrafından üretilen çizim (216 çizgi, ~4,8 m). G28 yok | Gezegenin dış çemberi ve bantları; ~6,5 dk |
-| `gul.svg` | SVG açma ve yerleştirme: gül, yalnız çizgi. Çizim 54 × 99 mm | ~1 dk; "sığdır" ile ~2 dk |
+| `gul.svg` | SVG açma ve yerleştirme: gül, yalnız çizgi. Çizim 54 × 99 mm | ~1 dk; "sığdır" ile büyür, süre uzar |
 
 ## Kağıt ve alan
 
-Bütün dosyalar **A4 dikey** için: X 210 × Y 297 mm, kağıdın uzun kenarı Y'de.
-Uygulamada Makine ayarları > Hazır alan > A4 dikey. Bilerek alan
-dışına çıkan satırlar yalnızca 04 ve 05'te.
+Bütün dosyalar makinenin alanı için: **X 200 × Y 200 mm**, (0, 0) sıfırlama
+(G28) köşesi. Uygulamada Makine ayarları > Hazır alan > Makinenin alanı. Kağıdı
+(A4) bu alanı kaplayacak şekilde koyun. Bilerek alan dışına çıkan satırlar
+yalnızca 04 ve 05'te.
 
-Kalem kağıttayken **20 mm kenar payının** içinde kalınır: X 20–190, Y 20–277
-mm (Makine ayarları > Kenar payı). Kalem kalkıkken kenara gidilebilir; köşede
-"Konumu tanımla" ve dosya sonundaki `G0 X0 Y0` bu yüzden hata değil. Kalem
-aşağıdayken kenar payına giren satır hatadır ve "Yine de gönder" ile de
-gönderilmez.
+Kalem kağıttayken **10 mm kenar payının** içinde kalınır: X ve Y 10–190 mm
+(Makine ayarları > Kenar payı). Kalem kalkıkken kenara gidilebilir; dosya
+sonundaki `G0 X0 Y0` bu yüzden hata değil. Kalem aşağıdayken kenar payına giren
+satır hatadır ve "Yine de gönder" ile de gönderilmez.
 
 - 01 ve 05 küçük, sol alt köşede (X ≤ 180, Y ≤ 100 mm).
-- 02, 03 ve 06 kağıdın ortasına uzanır (X ≤ 185, Y ≤ 260 mm).
+- 02, 03, 06, 09, 10 ve 11 alanın çoğunu kaplar (X ve Y 10–190 mm).
 - 05'teki X450 bilerek firmware'in sınırının (420) da dışında: firmware'in
   ERR 4 vermesi için.
-- Sıfır noktası kağıdın sol alt köşesi. G28'li dosyalarda (01, 03, 04, 05)
-  kağıdın köşesini sıfırlama noktasına koyun. G28'siz dosyalarda kalemi
-  kağıdın köşesine getirip "Konumu tanımla" verin.
+- G28'li dosyalar (01, 03, 04, 05) sıfır noktasını kendisi bulur. G28'siz
+  dosyalarda önce Sıfırla deyin; uygulama Gönder'de de soruyor.
 - Göndermeden önce "Çerçeveyi gez" ile kalem kalkıkken çizimin sınırlarını
-  gezdirin.
+  gezdirin. Çizimin yerini ve boyunu Dosya kartındaki **Yerleştir** ile
+  değiştirebilirsiniz.
 
-Gerçek makinede ilk deneme için 01'i (A4'te 08'i), kalemi takmadan ya da
-kağıdı koymadan çalıştırın.
+Gerçek makinede ilk deneme için 08'i, kalemi takmadan çalıştırın.
 
 ## Süre tahmini hakkında
 

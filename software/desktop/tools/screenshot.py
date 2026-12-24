@@ -176,11 +176,11 @@ def shoot_draw(app: QApplication, cfg: MachineConfig, out_dir: Path, suffix: str
     w.show_page(1)
     app.processEvents()
     c = w.draw_panel.canvas
-    c.add(Text("Merhaba Çağrı!", 30, 290, 22))
-    c.add(Polyline(tuple((30 + i, 70 + 30 * math.sin(i / 14)) for i in range(200))))
-    c.add(Polyline(((30, 150), (250, 190)), "line"))
-    c.add(Circle(325, 230, 50))
-    c.add(rectangle((260, 40), (390, 120)))
+    c.add(Text("Merhaba Çağrı!", 20, 160, 14))          # alan 200 x 200, pay 10
+    c.add(Polyline(tuple((20 + i * 0.8, 40 + 15 * math.sin(i / 14)) for i in range(200))))
+    c.add(Polyline(((20, 80), (115, 118)), "line"))
+    c.add(Circle(150, 110, 30))
+    c.add(rectangle((20, 126), (95, 148)))
     w.draw_panel.set_tool("select")
     c.select(4)
     w.draw_panel._update_info()

@@ -56,10 +56,11 @@ pip install -r requirements-dev.txt
 ```
 
 İlk açılışta makine ayarları `%APPDATA%\xyplotter\machine.toml` dosyasına
-varsayılan değerlerle yazılır. Çalışma alanı **A4 dikey**: X 210 × Y 297 mm,
-kağıdın uzun kenarı Y'de, (0, 0) kağıdın sol alt köşesi. Makine ayarları →
-Hazır alan'dan değiştirilir (firmware'in sınırı X 420 × Y 360 mm). Kalem
-kağıttayken kenarlardan **20 mm** içeride kalınır (Makine ayarları → Kenar payı):
+varsayılan değerlerle yazılır. Çalışma alanı makinenin gerçekten gidebildiği
+**X 200 × Y 200 mm**, (0, 0) sıfırlama (G28) köşesi; kağıt bu alanı kaplayacak
+şekilde konur. Makine ayarları'ndan değiştirilir; 200 mm'den büyük bir değer
+girilirse pencere uyarır (firmware'in kendi sınırı X 420 × Y 360 mm). Kalem
+kağıttayken kenarlardan **10 mm** içeride kalınır (Makine ayarları → Kenar payı):
 elle çizim, jog, SVG ve dosyalar bu şeride kalem indirmez; kalem kalkıkken
 kenara gidilebilir. Öteki varsayılanlar firmware B12 ile aynıdır:
 - 9600 baud
@@ -165,6 +166,10 @@ neyi denediği [examples/README.md](examples/README.md) içinde.
    (alan dışı, bilinmeyen komut) varsa **Yine de gönder…** çıkar: ERR'de
    durmayı denemek için.
 8. Dosyayı başka bir programda değiştirdiyseniz ↻ ile yeniden okuyun.
+9. **Yerleştir**: çizimin kağıttaki yeri ve boyu. 9 hazır konum, X/Y kutuları ya da
+   önizlemede sürükleme; **Boyut %** büyütüp küçültür (yaylar da orantılı),
+   **Alana sığdır** kenar payına sığan en büyük boyu seçip ortalar. Dosya değişmez:
+   kartta "kaydırıldı" ve "boyut %…" çipleri çıkar, çizim öyle gönderilir.
 
 Dosyadan firmware'e yapılan çeviriler:
 
@@ -288,7 +293,7 @@ Fotoğrafı çizgiye çevirme bu sürümde uygulamanın içinde yok. Bunun için
 2. **File → Import** ile resmi açın. Açık zemin üstünde belirgin, kontrastı yüksek
    resimler daha iyi sonuç verir.
 3. **Drawing Area** panelinde genişlik ve yüksekliği mm olarak girin. Makinenin
-   alanı A4 dikey (X 210 × Y 297 mm); 20 mm kenar payıyla en çok **170 × 257**.
+   alanı X 200 × Y 200 mm; 10 mm kenar payıyla en çok **180 × 180**.
 4. **Rescale to Pen Width**'i açıp kalem ucunuzun kalınlığını yazın (ince keçeli
    kalemde ~0,4 mm). Çizgi aralığı buna göre ayarlanır; yanlışsa çizgiler üst üste
    biner.
@@ -314,7 +319,7 @@ kendisi sildi. Masaüstüne gelen çizim [`examples/11_jupiter.gcode`](examples/
 
 | 1. QR kodu okut | 2. Fotoğrafı düzenle | 3. Kağıtta kontrol et |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/phone-dialog.png" width="240" alt="Telefondan gönder penceresi: QR kod ve adres"> | <img src="docs/screenshots/phone-photo.png" width="240" alt="Telefon sayfası, Fotoğraf görünümü: Jüpiter fotoğrafı, Otomatik yap arka planı (yıldızlı uzay) sildi, kırmızı çizgiler kalemin geçeceği yerler"> | <img src="docs/screenshots/phone-paper.png" width="240" alt="Telefon sayfası, Kağıt görünümü: Jüpiter çiziminin A4 üstündeki hali, süre ve çizgi uzunluğu"> |
+| <img src="docs/screenshots/phone-dialog.png" width="240" alt="Telefondan gönder penceresi: QR kod ve adres"> | <img src="docs/screenshots/phone-photo.png" width="240" alt="Telefon sayfası, Fotoğraf görünümü: Jüpiter fotoğrafı, Otomatik yap arka planı (yıldızlı uzay) sildi, kırmızı çizgiler kalemin geçeceği yerler"> | <img src="docs/screenshots/phone-paper.png" width="240" alt="Telefon sayfası, Kağıt görünümü: Jüpiter çiziminin kağıt üstündeki hali, süre ve çizgi uzunluğu"> |
 
 1. **Dosya → Telefondan gönder** (Ctrl+M) ya da sağ üstteki telefon ikonu. Pencerede
    bir QR kod ve adres çıkar. Windows güvenlik duvarı sorarsa **özel ağa** izin verin.
@@ -334,7 +339,7 @@ kendisi sildi. Masaüstüne gelen çizim [`examples/11_jupiter.gcode`](examples/
    - **Gölge:** koyu yerler çizgilerle taranır. Daha canlı durur ama süreyi uzatır;
      süre sınırı aşılırsa önce seyreltilir, sonra kaldırılır.
    - Her değişiklik **geri al / yinele** ile geri alınabilir.
-   - **Kağıt** görünümü çizimin A4 üstündeki halini, tahmini süreyi ve çizgi
+   - **Kağıt** görünümü çizimin kağıt üstündeki halini, tahmini süreyi ve çizgi
      uzunluğunu gösterir; **Fotoğraf** görünümü çizgileri fotoğrafın üstünde kırmızıyla
      gösterir.
 4. **Elle çiz:** parmakla kağıda çizin. Kağıt, çalışma alanıyla aynı orandadır.
