@@ -75,6 +75,7 @@ vm.runInContext(`
   ${set.map(([k, v]) => typeof v === "boolean" ? `$("${k}").checked = ${v};` : `$("${k}").value = "${v}";`).join("\n")}
   { const b = maskBox() || {sw: bitmap.width, sh: bitmap.height};   // resim (ya da kırpıntısı) 1:1 işlensin
     $("det").value = String(Math.max(b.sw, b.sh)); }
+  histReset();                     // geri al: bu ayarlarla açılmış gibi
   ${opt.bg ? "autoMaskJob();" : ""}
   ${opt.auto ? "runAuto();" : "processPhoto();"}
 `, sandbox);

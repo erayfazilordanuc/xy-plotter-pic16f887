@@ -142,7 +142,7 @@ def test_auto_finds_the_subject_and_fits_the_time_limit(tmp_path):
     assert not keep(5, 5) and not keep(W - 5, H - 5)                     # masa ve köşeler gider
     assert sum(mask) < 0.6 * mw * mh
     assert out["paths"] and out["est"] <= 5 * 60
-    assert out["set"]["det"] == 520 and 76 <= out["set"]["sens"] <= 92
+    assert out["set"]["det"] == 800 and 76 <= out["set"]["sens"] <= 90   # 180 mm kağıda göre
 
 
 def planet_photo(rng) -> np.ndarray:
@@ -202,6 +202,79 @@ def test_undo_and_redo_cover_background_and_settings(tmp_path):
     out = run(tmp_path, with_square(paper_photo(np.random.default_rng(8))), preset="balanced", after=UNDO_STEPS)
     r = out["after"]
     assert r["m1"] and r["n1"] != r["n0"]
-    assert str(r["sens"]) == "82" and r["m2"]              # ayar geri alındı, silme duruyor
+    assert str(r["sens"]) == "84" and r["m2"]              # ayar geri alındı, silme duruyor
     assert not r["m3"] and r["n3"] == r["n0"]         # silme de geri alındı: baştaki çizim
     assert r["canRedo"] and r["m4"] and r["n4"] == r["n1"]
+
+
+SWEEP = """(() => {
+  const run = v => { $("sens").value = String(v); processPhoto(); return JSON.stringify(photoPaths); };
+  const a = run(84), up = [88, 92, 96].map(run), b = run(84);
+  return {same: a === b, grows: up.every((s, i) => s.length >= (i ? up[i - 1] : a).length)};
+})()"""
+
+
+def test_slider_back_and_forth_gives_the_same_drawing(tmp_path):
+    """Sürgü ileri geri oynatılıp aynı değere dönünce çizim birebir aynı; artırdıkça çizgi azalmaz."""
+    out = run(tmp_path, paper_photo(np.random.default_rng(10)), preset="balanced", limit=0, after=SWEEP)
+    assert out["after"]["same"] and out["after"]["grows"]
+
+
+BODIES = (10, 70, 130, 190, 250)
+
+
+def people_photo() -> np.ndarray:
+    """Gri duvar önünde, alttan resmin kenarıyla kesilen beş koyu 'gövde' (grup fotoğrafı gibi)."""
+    yy, xx = np.mgrid[0:H, 0:W]
+    img = np.full((H, W, 3), 225.0)
+    for x0 in BODIES:
+        img[(xx >= x0) & (xx < x0 + 40) & (yy > 150)] = (40, 40, 45)
+    return img
+
+
+def test_big_parts_cut_by_the_photo_border_are_kept(tmp_path):
+    """Kenar temizliği yalnız küçük parçaları siler: resmin altından kesilen gövdeler çizilir."""
+    out = run(tmp_path, people_photo(), preset="balanced", limit=0, edges=True)
+    xs = [to_px(x, y)[0] for p in out["paths"] for x, y in p]
+    for x0 in BODIES:
+        assert any(x0 - 4 < x < x0 + 44 for x in xs), x0
+
+
+def faint_and_dark_photo() -> np.ndarray:
+    """Uzun soluk çizgiler (açık gri), kısa koyu çizgiler (göz, ağız gibi) ve koyu bir leke
+    (kontrast germe soluk griyi siyaha çekmesin: resimde gerçekten koyu yer de var)."""
+    img = np.full((H, W, 3), 240.0)
+    img[384:400, 0:120] = 30
+    for y in range(30, 380, 25):
+        img[y:y + 3, 20:280] = 205
+    for k in range(6):
+        x, y = 40 + 40 * k, 42 + 50 * k
+        img[y:y + 4, x:x + 14] = 30
+    return img
+
+
+def test_time_limit_drops_faint_lines_before_short_dark_ones(tmp_path):
+    img = faint_and_dark_photo()
+    free = run(tmp_path, img, preset="balanced", limit=0, sens=92)
+    capped = run(tmp_path, img, preset="balanced", limit=free["est"] / 60 * 0.5, sens=92)
+    assert capped["note"] and len(capped["paths"]) < len(free["paths"])
+    pts = [to_px(x, y) for p in capped["paths"] for x, y in p]
+    for k in range(6):                                     # koyu kısa çizgilerin hepsi duruyor
+        x, y = 40 + 40 * k, 42 + 50 * k
+        assert any(x - 3 < px < x + 17 and y - 3 < py < y + 7 for px, py in pts), k
+
+
+def logo_image() -> np.ndarray:
+    """Beyaz üstüne simsiyah, kalın (14 px) bir halka: logo gibi, ara ton yok."""
+    yy, xx = np.mgrid[0:H, 0:W]
+    img = np.full((H, W, 3), 255.0)
+    img[np.abs(np.hypot(xx - 150, yy - 200) - 100) < 7] = 0
+    return img
+
+
+def test_logo_strokes_become_single_lines(tmp_path):
+    """Logoda kağıtta 3 mm'den ince koyu bant tek orta çizgidir, iki kenarı ayrı çizilmez."""
+    size = 60.0                                            # 14 px = 2,1 mm
+    out = run(tmp_path, logo_image(), preset="balanced", limit=0, size=size)
+    expected = 2 * math.pi * 100 * size / max(W, H)
+    assert 0.85 * expected < length(out["paths"]) < 1.2 * expected, length(out["paths"]) / expected

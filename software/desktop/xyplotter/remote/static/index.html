@@ -175,7 +175,7 @@ background:#111827;color:#fff;padding:10px 14px;border-radius:9px;font-size:14px
         <h3>ÇİZGİLER</h3>
         <div class="sl">
           <div class="sl-h"><span>Hassasiyet</span><b id="v-sens"></b></div>
-          <div class="sl-r"><button class="st" data-for="sens" data-d="-1" aria-label="azalt">−</button><input type="range" id="sens" min="50" max="98" step="1" value="82" data-k="2"><button class="st" data-for="sens" data-d="1" aria-label="artır">+</button></div>
+          <div class="sl-r"><button class="st" data-for="sens" data-d="-1" aria-label="azalt">−</button><input type="range" id="sens" min="50" max="98" step="1" value="84" data-k="2"><button class="st" data-for="sens" data-d="1" aria-label="artır">+</button></div>
           <div class="ends"><span>az çizgi</span><span>çok çizgi</span></div>
           <p class="help">Soluk kenarların da çizgi olup olmayacağı. Arka plan karışıyorsa azalt.</p>
         </div>
@@ -187,15 +187,15 @@ background:#111827;color:#fff;padding:10px 14px;border-radius:9px;font-size:14px
         </div>
         <div class="sl">
           <div class="sl-h"><span>Çözünürlük</span><b id="v-det"></b></div>
-          <div class="sl-r"><button class="st" data-for="det" data-d="-1" aria-label="azalt">−</button><input type="range" id="det" min="200" max="800" step="20" value="400" data-k="2"><button class="st" data-for="det" data-d="1" aria-label="artır">+</button></div>
+          <div class="sl-r"><button class="st" data-for="det" data-d="-1" aria-label="azalt">−</button><input type="range" id="det" min="200" max="1200" step="40" value="720"><button class="st" data-for="det" data-d="1" aria-label="artır">+</button></div>
           <div class="ends"><span>hızlı</span><span>keskin</span></div>
-          <p class="help">Fotoğrafın işlenen boyu. Artırınca küçük ayrıntılar çıkar, hesap uzar.</p>
+          <p class="help">Fotoğrafın işlenen boyu. Artırınca küçük ayrıntılar (uzaktaki yüzler) çıkar, hesap uzar.</p>
         </div>
         <div class="sl">
           <div class="sl-h"><span>Kırıntı temizle</span><b id="v-min"></b></div>
-          <div class="sl-r"><button class="st" data-for="min" data-d="-1" aria-label="azalt">−</button><input type="range" id="min" min="2" max="40" step="1" value="12" data-k="2"><button class="st" data-for="min" data-d="1" aria-label="artır">+</button></div>
+          <div class="sl-r"><button class="st" data-for="min" data-d="-1" aria-label="azalt">−</button><input type="range" id="min" min="0.5" max="10" step="0.5" value="2"><button class="st" data-for="min" data-d="1" aria-label="artır">+</button></div>
           <div class="ends"><span>hepsi kalsın</span><span>kısalar gitsin</span></div>
-          <p class="help">Bundan kısa çizgiler atılır; kalem az kalkar, süre kısalır.</p>
+          <p class="help">Kağıtta bundan kısa çizgiler atılır; kalem az kalkar, süre kısalır.</p>
         </div>
         <label class="chk"><input type="checkbox" id="color" checked><span>Renk farkını da kullan<small>Aynı koyulukta ama farklı renkteki kenarlar da çıkar (kırmızı gül, yeşil yaprak).</small></span></label>
         <label class="chk"><input type="checkbox" id="edges" checked><span>Kenardaki parçaları temizle<small>Kağıdın kenarı ve resmin kenarına değen küçük parçalar çizilmez.</small></span></label>
@@ -320,6 +320,23 @@ function labelDrop(b, W, H, keep, edge) {  // 8-komşu parçalar; keep(pixels, t
       }
     }
     if (!keep(px, border)) for (const i of px) b[i] = 0;
+  }
+}
+function fillHolesBelow(b, W, H, maxArea) {   // resmin kenarına değmeyen, maxArea'dan küçük boşlukları doldur
+  const seen = new Uint8Array(W * H), st = [], px = [];
+  for (let s = 0; s < W * H; s++) {
+    if (b[s] || seen[s]) continue;
+    seen[s] = 1; st.push(s); px.length = 0;
+    let border = false, big = false;
+    while (st.length) {
+      const i = st.pop(); if (!big) px.push(i);
+      if (px.length > maxArea) big = true;
+      const x = i % W, y = (i / W) | 0;
+      if (x === 0 || y === 0 || x === W - 1 || y === H - 1) border = true;
+      for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1])
+        if (j >= 0 && !b[j] && !seen[j]) { seen[j] = 1; st.push(j); }
+    }
+    if (!border && !big) for (const i of px) b[i] = 1;
   }
 }
 function thin(b, W, H) {                  // Zhang-Suen inceltme: 1 piksellik iskelet
@@ -494,11 +511,17 @@ function photoLines(chs, W, H, o) {
   // İnce koyu yerler (kalın kalem çizgisi): koyu maske eksi "kalın" koyu bölgeler
   const dark = new Float32Array(N);
   for (let i = 0; i < N; i++) dark[i] = g1[i] < o.darkThr ? 1 : 0;
-  const r = Math.max(1, Math.round(o.sigma * 1.5));
+  // Logo / çizim mi fotoğraf mı: logoda pikseller ya beyaz ya siyahtır, ara ton azdır (fotoğrafta
+  // %35+). Logoda kağıtta THICK_MM'den ince koyu bant kalem çizgisidir (tek orta çizgi); fotoğrafta
+  // aynı genişlikteki koyu yer saç, sakal gibi bir alandır, kenarları çizilir.
+  let mid = 0, cnt = 0;
+  for (let i = 0; i < N; i++) if (!o.keep || o.keep[i]) { cnt++; if (g[i] > 50 && g[i] < 205) mid++; }
+  const graphic = cnt > 0 && mid < cnt * 0.2, tk = graphic ? (o.thickPx || 0) : 0;
+  const r = Math.max(1, Math.round(o.sigma * 1.5), Math.round(tk / 2));
   const er = boxMean(dark, W, H, r), core = new Float32Array(W * H);
   for (let i = 0; i < W * H; i++) core[i] = er[i] > 0.999 ? 1 : 0;
   const fat = boxMean(core, W, H, r);
-  for (let i = 0; i < W * H; i++) if (dark[i] && fat[i] <= 0) b[i] = 1;
+  for (let i = 0; i < W * H; i++) if (dark[i] && fat[i] <= 0) { b[i] = 1; if (D[i] > -t * 1.4) D[i] = -t * 1.4; }
   // Elle silinen yer: çizgi yok; o sınıra değen küçük parçalar da (makas izi) kenar parçası sayılır
   let edge = null;
   if (o.keep) {
@@ -507,8 +530,9 @@ function photoLines(chs, W, H, o) {
     for (let i = 0; i < N; i++) { if (!o.keep[i]) b[i] = 0; else if (m[i] < 0.999) edge[i] = 1; }
   }
   // Arka plan: kenara değen küçük parçalar, kağıdın kenarı (büyük, içi boş, kutusuna yapışık
-  // çerçeve) ve kırıntılar gider
-  let total = 0; for (let i = 0; i < N; i++) total += b[i];
+  // çerçeve) ve kırıntılar gider. "Küçük" resmin boyuna göredir, başka çizgilerin toplamına göre
+  // değil: alttan kesik bir insan gövdesi gibi büyük parça kalır, sonuç da ayarla zıplamaz.
+  const smallPx = (W + H) * 0.04;
   const minPx = Math.max(4, o.min);
   const isFrame = px => {
     let x0 = W, y0 = H, x1 = 0, y1 = 0;
@@ -528,17 +552,26 @@ function photoLines(chs, W, H, o) {
   let cut = 0; if (edge) for (let i = 0; i < N; i++) cut += edge[i];
   const cutLen = cut / 2;                 // kuşak ~2 piksel kalın
   labelDrop(b, W, H, (px, border) => px.length >= minPx
-    && !(o.edges && ((border && px.length < total * 0.25 && (!edge || px.length < cutLen * 0.3)) || isFrame(px))), edge);
+    && !(o.edges && ((border && px.length < smallPx && (!edge || px.length < cutLen * 0.3)) || isFrame(px))), edge);
   const ink = b.slice();
+  // Logoda: çizgilerin buluştuğu yerdeki minik boşluklar inceltmede küçük halka olur, önce doldur;
+  // kalın çizginin köşeleri kısa kol bırakır, çizgi kalınlığının yarısından kısa kollar budanır.
+  fillHolesBelow(b, W, H, Math.max(4, (tk * 0.6) ** 2));
   let paths = skeletonPaths(thin(b, W, H), W, H);
-  paths = prune(paths, Math.max(3, o.sigma * 4));
+  paths = prune(paths, Math.max(3, o.sigma * 4, tk * 0.5));
   paths = bridge(paths.filter(p => plen(p) >= 1.5), Math.max(1.5, o.sigma * 1.5));
-  const out = [];
+  // Belirginlik: çizgi boyunca ortalama kontrast, eşik biriminde. Kısa ama belirgin çizgi (göz,
+  // burun deliği, ağız köşesi) kalır; kısa ve soluk olan kırıntıdır. Süre sınırında da önce silikler gider.
+  const out = [], str = [], shortPx = Math.max(3, o.min * 0.35);
   for (const p of paths) {
-    if (plen(p) < o.min) continue;
+    const L = plen(p); if (L < shortPx) continue;
+    let s = 0; for (const [x, y] of p) s += Math.max(0, -D[y * W + x]);
+    s /= p.length * t;
+    if (L < o.min && s < 3) continue;
+    str.push(s);
     out.push(rdp(smooth(p, 2), 0.6));
   }
-  return {lines: out, ink};
+  return {lines: out, ink, str};
 }
 // ==== FOTO-CIZGI-BITIS
 
@@ -653,23 +686,30 @@ function estimate(paths, mach) {   // saniye: çizme + boşta gitme + kalem inip
 // ---------------------------------------------------------------- işler
 // m: {g, rgb, W, H, keep, box, p, mach, area, limit, gkey}
 const LINE_CACHE = new Map();
+// p.min kağıtta mm'dir: Çözünürlük ya da Boyut değişince hangi çizginin "kırıntı" sayıldığı değişmez
+const minPxOf = (p, W, H) => Math.max(1, p.min * Math.max(W, H) / p.size);
+// Kağıtta bundan ince koyu yer kalem çizgisidir (tek orta çizgi); kalını dolu alandır (çevresi çizilir).
+// mm'dir: logo küçük resimden büyütülünce de harfler, halkalar çift kontur değil tek çizgi olur.
+let THICK_MM = 3;
 function linesOf(m) {         // çizgiler (en pahalı adım): aynı resim + ayarla bir kez hesaplanır
-  const p = m.p, key = m.gkey + "|" + [p.sigma, p.sens, p.min, p.edges, p.color].join(",");
+  const p = m.p, minPx = minPxOf(p, m.W, m.H);
+  const thickPx = THICK_MM * Math.max(m.W, m.H) / p.size;
+  const key = m.gkey + "|" + [p.sigma, p.sens, minPx.toFixed(2), thickPx.toFixed(2), p.edges, p.color].join(",");
   let r = LINE_CACHE.get(key);
   if (!r) {
     if (LINE_CACHE.size > 8) LINE_CACHE.clear();
     r = photoLines(p.color && m.rgb ? [m.g, ...m.rgb] : [m.g], m.W, m.H,
-      {sigma: p.sigma, sens: p.sens, min: p.min, edges: p.edges, darkThr: 70, keep: m.keep});
+      {sigma: p.sigma, sens: p.sens, min: minPx, thickPx, edges: p.edges, darkThr: 70, keep: m.keep});
     LINE_CACHE.set(key, r);
   }
   return r;
 }
-function computePhoto(m) {    // mm cinsinden yollar + süre; süre sınırı: önce gölge, sonra kısa çizgiler
+function computePhoto(m) {    // mm cinsinden yollar + süre; süre sınırı: önce gölge, sonra silik çizgiler
   const {g, W, H, keep, box, p, mach, area} = m, lim = (m.limit || 0) * 60, r = linesOf(m);
   const mm = p.size / Math.max(W, H), ox = (area.w - W * mm) / 2, oy = (area.h - H * mm) / 2;
   const toMm = q => q.map(([x, y]) => [+(ox + x * mm).toFixed(2), +(oy + (H - y) * mm).toFixed(2)]);
-  const lines = r.lines.map(toMm);
-  const shadeAt = gap => shade(g, r.ink, W, H, Math.max(gap, mach.pen) / mm, p.dark, Math.max(2, p.min * 0.3), keep).map(toMm);
+  const lines = r.lines.map(toMm), minPx = minPxOf(p, W, H);
+  const shadeAt = gap => shade(g, r.ink, W, H, Math.max(gap, mach.pen) / mm, p.dark, Math.max(2, minPx * 0.3), keep).map(toMm);
   let all = p.shade ? lines.concat(shadeAt(p.gap)) : lines, est = estimate(all, mach), note = "";
   if (lim && est > lim && p.shade) {
     for (let k = 1; k <= 6 && est > lim; k++) {
@@ -680,15 +720,20 @@ function computePhoto(m) {    // mm cinsinden yollar + süre; süre sınırı: �
     if (est > lim) { all = lines; est = estimate(all, mach); note = `${m.limit} dk sınırı için gölge kaldırıldı`; }
   }
   if (lim && est > lim) {
-    // En kısa çizgileri at: en az şey kaybolsun (uzun çizgiler resmi taşır)
-    const byLen = lines.slice().sort((a, b) => pathLen(b) - pathLen(a));
-    let lo = 1, hi = byLen.length, best = 1;
+    // Fayda / süre oranı en düşük çizgileri at. Fayda = belirginlik x uzunluk, süre ~ uzunluk +
+    // kalem inip kalkması (L0 mm'lik çizgi kadar). Oran: belirginlik x L / (L + L0). Göz, ağız gibi
+    // kısa ama koyu çizgiler kalır; soluk kıvrımlar, doku ve soluk kırıntılar önce gider.
+    const L0 = 2 * mach.servo * mach.feed / 60;
+    const score = lines.map((q, i) => { const L = pathLen(q); return r.str[i] * L / (L + L0); });
+    const order = lines.map((_, i) => i).sort((a, b) => score[b] - score[a] || a - b);
+    const pick = n => { const s = order.slice(0, n).sort((a, b) => a - b); return s.map(i => lines[i]); };
+    let lo = 1, hi = order.length, best = 1;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
-      if (estimate(byLen.slice(0, mid), mach) <= lim) { best = mid; lo = mid + 1; } else hi = mid - 1;
+      if (estimate(pick(mid), mach) <= lim) { best = mid; lo = mid + 1; } else hi = mid - 1;
     }
-    all = byLen.slice(0, best); est = estimate(all, mach);
-    note = est <= lim ? `${m.limit} dk sınırı için en kısa ${byLen.length - best} çizgi atıldı`
+    all = pick(best); est = estimate(all, mach);
+    note = est <= lim ? `${m.limit} dk sınırı için en silik ${order.length - best} çizgi atıldı`
                       : `En sade hali bile ~${Math.round(est / 60)} dk: boyutu küçültün ya da sınırı artırın.`;
   }
   return {paths: all, est, note, xf: {ox, oy, mm, W, H, box}};
@@ -698,11 +743,18 @@ function computePhoto(m) {    // mm cinsinden yollar + süre; süre sınırı: �
 const AUTO_LEVELS = 9;
 function autoParams(level, base) {
   const t = level / (AUTO_LEVELS - 1);
-  return Object.assign({}, base, {sigma: Math.round((2.0 - 1.2 * t) * 10) / 10, sens: Math.round(76 + 16 * t),
-                                  min: Math.round(30 - 24 * t)});
+  return Object.assign({}, base, {sigma: Math.round((2.0 - 1.1 * t) * 10) / 10, sens: Math.round(76 + 14 * t),
+                                  min: Math.round((5 - 4 * t) * 2) / 2});
+}
+// Çözünürlük kağıda göre: 1 piksel ~0,22 mm (kalemden ince). Küçük kırpıntı da bu boya büyütülür:
+// yumuşak büyütme çizgiyi pürüzsüz yapar, konunun kenarı resmin kenarına yapışıp kopmaz.
+function autoDet(size) {
+  return Math.max(400, Math.min(Math.round(size / 0.22 / 40) * 40, 1200));
 }
 function autoTune(m) {
-  const target = 0.85 * (m.limit || 15) * 60;
+  // Süre sınırı varsa hedef sınırın 2 katı: ince ayarın silik yarısını atmak, kaba ayardan iyi
+  // sonuç verir (yüz hatları bütün kalır, doku ve gürültü gider). Sınıra computePhoto indirir.
+  const target = m.limit ? 2 * m.limit * 60 : 0.85 * 15 * 60;
   let lo = 0, hi = AUTO_LEVELS - 1, best = 0, est = 0;
   while (lo <= hi) {          // ikili arama: süre seviyeyle artar
     const mid = (lo + hi) >> 1;
@@ -710,7 +762,7 @@ function autoTune(m) {
     if (r.est <= target && r.paths.length) { best = mid; est = r.est; lo = mid + 1; } else hi = mid - 1;
   }
   const p = autoParams(best, m.p);
-  return {level: best, est, sigma: p.sigma, sens: p.sens, min: p.min};
+  return {level: best, est, det: m.p.det, sigma: p.sigma, sens: p.sens, min: p.min};
 }
 
 // Konuyu bul. Resmin kenarı tek renkliyse (siyah uzay, beyaz duvar) konu, o renkten belirgin
@@ -902,11 +954,11 @@ function growUi() { $("grow").innerHTML = big ? ICON.min : ICON.max; $("grow").t
 $("grow").onclick = () => { big = !big; growUi(); drawStage(); };
 
 // ---------------------------------------------------------------- ayarlar
-// sigma: çizgi ölçeği (büyük = yalnız ana hatlar); det: resmin işlenen boyu
+// sigma: çizgi ölçeği (büyük = yalnız ana hatlar); det: resmin işlenen boyu; min: kağıtta mm
 const PRESETS = {
-  simple:   {shade: false, det: 320, sigma: 1.6, sens: 80, min: 22, gap: 3.0, dark: 0.9},
-  balanced: {shade: false, det: 400, sigma: 1.1, sens: 82, min: 12, gap: 2.4, dark: 1.0},
-  detailed: {shade: true,  det: 480, sigma: 0.9, sens: 86, min: 8,  gap: 1.8, dark: 1.1},
+  simple:   {shade: false, det: 480, sigma: 1.6, sens: 80, min: 4,   gap: 3.0, dark: 0.9},
+  balanced: {shade: false, det: 720, sigma: 1.1, sens: 84, min: 2,   gap: 2.4, dark: 1.0},
+  detailed: {shade: true,  det: 960, sigma: 0.9, sens: 87, min: 1,   gap: 1.8, dark: 1.1},
 };
 function shadeUi() { $("shade-opts").classList.toggle("hide", !$("shade").checked); }
 function setMode(m) { $("shade").checked = m === "both"; shadeUi(); }
@@ -936,7 +988,7 @@ function labels() {
   $("v-sens").textContent = $("sens").value;
   $("v-sigma").textContent = (+$("sigma").value).toFixed(1);
   $("v-det").textContent = $("det").value + " px";
-  $("v-min").textContent = $("min").value + " px";
+  $("v-min").textContent = (+$("min").value).toFixed(1) + " mm";
   $("v-gap").textContent = (+$("gap").value).toFixed(1) + " mm";
   $("v-dark").textContent = "×" + (+$("dark").value).toFixed(2);
   $("size").max = Math.floor(Math.min(AREA.w, AREA.h) * 0.95 / 5) * 5;
@@ -1151,11 +1203,12 @@ function runAuto() {
   if (!bitmap) return;
   submit({label: "En iyi ayar aranıyor", make: () => {
     if (!bitmap || (mask && !maskBox())) return null;
-    const p = Object.assign(params(), {det: 520}), G = grayFor(520);
+    const det = autoDet(+$("size").value);
+    const p = Object.assign(params(), {det}), G = grayFor(det);
     return {type: "tune", g: G.g, rgb: p.color ? G.rgb : null, W: G.W, H: G.H, keep: G.keep, box: G.box,
             p, mach: MACH, area: AREA, limit: limitMin, gkey: G.key};
   }, done: res => {
-    $("det").value = 520; $("sigma").value = res.sigma; $("sens").value = res.sens; $("min").value = res.min;
+    $("det").value = res.det; $("sigma").value = res.sigma; $("sens").value = res.sens; $("min").value = res.min;
     markPreset(""); labels(); processPhoto(); commit();
     toast(`Otomatik: ${LEVEL_NAME[res.level]} ayar seçildi` + (limitMin ? ` (${limitMin} dk sınırına göre)` : ""), 3200);
   }});

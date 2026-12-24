@@ -109,7 +109,7 @@ cihaz sayesinde donanım olmadan da denenebilir. Kurulum, kullanım, mimari ve t
 **Telefondan çizim:** aynı Wi-Fi'daki bir telefon, uygulamanın gösterdiği QR kodu okutup
 fotoğraf ya da elle çizim gönderebilir; telefona uygulama kurmak gerekmez. Fotoğraf
 telefonda tek kalem çizgisine çevrilir. Arka plan elle ya da otomatik silinebilir,
-**Otomatik yap** seçilen süreye sığan en ayrıntılı ayarı bulur. Gelen çizim masaüstünde
+**Otomatik yap** seçilen süreye göre ayarı bulur; logolar ve harfler tek çizgi olarak çizilir. Gelen çizim masaüstünde
 Çizim sayfasına eklenir, makineye gönderme yine masaüstünden başlatılır. Telefon
 olmadan da olur: **Aç** ile seçilen resim aynı sayfada, bilgisayarın tarayıcısında açılır.
 [Adım adım anlatım](software/desktop/README.md#telefondan-gönderme-aşama-7).

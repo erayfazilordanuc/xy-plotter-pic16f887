@@ -327,16 +327,24 @@ sildi, ayarı **Otomatik yap** seçti. Masaüstüne gelen çizim [`examples/11_j
    **Elle çiz**.
 3. **Fotoğraf:** galeriden seçin ya da fotoğraf çekin. Resmin kenarları telefonda tek
    kalem çizgisine çevrilir.
-   - **Otomatik yap** süre sınırına (5, 10, 20 dk ya da sınırsız) sığan en ayrıntılı
-     ayarı seçer. Resmi kırpmaz, arka plana dokunmaz: fotoğrafın tamamı çizilir.
+   - **Otomatik yap** süre sınırına (5, 10, 20 dk ya da sınırsız) göre ayar seçer:
+     ince bir ayar alır, sınıra en silik çizgileri atarak iner (yüz hatları bütün kalır).
+     Çözünürlüğü kağıt boyuna göre seçer. Resmi kırpmaz, arka plana dokunmaz.
+   - **Süre sınırı** aşılırsa önce gölge seyreltilir / kaldırılır, sonra en silik
+     çizgiler atılır. Göz, ağız gibi kısa ama koyu çizgiler kalır.
+   - **Logo ve çizimler** (ara tonu az resimler) ayrı işlenir: kağıtta 3 mm'den ince
+     koyu çizgiler, harfler ve halkalar çift kenar değil tek çizgi olarak çizilir.
    - **Arka planı silme:** Fotoğraf görünümünde **Konuyu bul** konuyu bulup gerisini
      otomatik siler. Elle: **Çevresini çiz** ile tutmak
      istediğiniz yerin çevresini parmakla çizin; dışı silinir. **Sil** ve **Geri ekle**
      fırçayla düzeltir, **Hepsini geri** baştan alır. Kalan kısım kırpılıp işlendiği
      için aynı sürede daha fazla ayrıntı çıkar.
    - **Hazır ayar** (Sade, Dengeli, Ayrıntılı) ve sürgüler: hassasiyet, sadelik,
-     çözünürlük, kırıntı temizleme, boyut. Sürgü çekilirken önizleme hemen yenilenir;
-     yanlarındaki − / + düğmeleri basılı tutulunca art arda değiştirir.
+     çözünürlük, kırıntı temizleme (kağıtta mm), boyut. Her sürgü tek yönde etki eder,
+     aynı değere dönünce çizim de birebir aynı olur. Sürgü çekilirken önizleme hemen
+     yenilenir; yanlarındaki − / + düğmeleri basılı tutulunca art arda değiştirir.
+   - **Kenardaki parçaları temizle** yalnız resmin kenarına değen küçük parçaları siler;
+     alttan kesik bir insan gövdesi gibi büyük parçalar kalır.
    - **Gölge:** koyu yerler çizgilerle taranır. Daha canlı durur ama süreyi uzatır;
      süre sınırı aşılırsa önce seyreltilir, sonra kaldırılır.
    - Her değişiklik **geri al / yinele** ile geri alınabilir.
