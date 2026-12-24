@@ -54,7 +54,7 @@ ve parça listesi [elektronik sayfasında](electronics/README.md).
     <td align="center"><a href="electronics/hardware/xy_plotter_pcb.pdf"><img src="electronics/hardware/xy_plotter_pcb.png" width="250" alt="PCB, üstten 3B görünüm"></a><br><sub>PCB, 3B görünüm</sub></td>
   </tr>
   <tr>
-    <td align="center"><a href="electronics/hardware/xy_plotter_pcb.pdf"><img src="electronics/hardware/xy_plotter_pcb_layout.png" width="250" alt="PCB yerleşimi: iki katman, izler ve serigrafi"></a><br><sub>PCB izleri: kırmızı üst, mavi alt katman (PDF)</sub></td>
+    <td align="center"><a href="electronics/hardware/xy_plotter_pcb.pdf"><img src="electronics/hardware/xy_plotter_pcb_layout.png" width="250" alt="PCB yerleşimi: iki katman, izler ve serigrafi"></a><br><sub>PCB izleri: kırmızı üst, mavi alt katman; üstteki GND dolgusu okunsun diye çizilmedi (tam hali PDF'te)</sub></td>
   </tr>
 </table>
 
