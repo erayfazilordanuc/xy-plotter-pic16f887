@@ -6,7 +6,8 @@ Dosya yoksa varsayılan değerlerle yorumlu olarak oluşturulur. Kullanıcı dos
 elle düzenleyebilir; eksik anahtarlar varsayılan değeri alır.
 
 Varsayılanlar firmware B12 ile aynı (kaynak: firmware/firmware_ccs/inc/config.h).
-Tek fark çalışma alanı: varsayılan A4 dikey (X 210 x Y 297 mm), firmware'inki 420 x 360.
+Tek fark çalışma alanı: varsayılan makinenin gerçekten gidebildiği X 200 x Y 200 mm,
+firmware'inki 420 x 360.
 Firmware değişirse önce buradaki DEFAULTS güncellenmeli. Her değerin hangi
 firmware sabitinden geldiği yanında yazıyor.
 """
@@ -22,6 +23,8 @@ from typing import Any
 PEN_WIDTH_RANGE = (0.05, 5.0)         # mm
 AREA_RANGE = (50.0, 2000.0)           # mm, ayarlar penceresinin izin verdiği
 MARGIN_RANGE = (0.0, 50.0)            # mm, kenar payı
+#: Mekaniğin ölçülen yolu (G28 köşesinden): kalem X'te de Y'de de 200 mm gidebiliyor.
+MACHINE_TRAVEL_MM = (200.0, 200.0)
 
 
 @dataclass
@@ -33,17 +36,18 @@ class SerialConfig:
 class AreaConfig:
     # X: X motorundan avara kulesine uzanan çift destekli raylar (uzun eksen).
     # Y: kalemi taşıyan kol; tek taraftan tutulduğu için kısa eksen o.
-    # Varsayılan alan A4 dikey, kağıdın uzun kenarı Y'de: (0, 0) kağıdın sol alt
-    # köşesi. Firmware'in kendi sınırı daha büyük (config.h: X_MAX_MM = 420,
-    # Y_MAX_MM = 360; protocol.FIRMWARE_AREA_MM); uygulama A4'ün dışına
+    # Varsayılan alan makinenin gerçek yolu: X 200 x Y 200 mm (MACHINE_TRAVEL_MM),
+    # (0, 0) sıfırlama (G28) köşesi. Kağıt (A4) bu alanı kaplayacak şekilde konur.
+    # Firmware'in kendi sınırı daha büyük (config.h: X_MAX_MM = 420,
+    # Y_MAX_MM = 360; protocol.FIRMWARE_AREA_MM); uygulama bu alanın dışına
     # komut göndermez. Makine ayarlarından değiştirilebilir.
-    width_mm: float = 210.0           # A4 kısa kenar (X)
-    height_mm: float = 297.0          # A4 uzun kenar (Y)
-    #: Kenar payı: kalem kağıda değerken kenardan bu kadar içeride kalınır.
-    #: Kalem kalkıkken (köşeye gidip konum tanımlamak, işin sonunda (0, 0)'a
-    #: dönmek) alanın tamamı kullanılabilir. Kağıt 0,0'a tam oturmasa da
-    #: kalem kağıttan taşmasın diye.
-    margin_mm: float = 20.0
+    width_mm: float = 200.0
+    height_mm: float = 200.0
+    #: Kenar payı: kalem kağıda değerken kenardan bu kadar içeride kalınır
+    #: (X 10-190, Y 10-190). Kalem kalkıkken (köşeye gidip konum tanımlamak,
+    #: işin sonunda (0, 0)'a dönmek) alanın tamamı kullanılabilir. Mekaniğin
+    #: uçlarında ve anahtar köşesinde çizilmesin diye.
+    margin_mm: float = 10.0
     #: G2/G3 yaylarının tam dairesi hiçbir eksende bu değeri aşamaz: firmware
     #: yay hesabını 16 bitle yapıyor (16383 x 2 = 32766 adım = 409,575 mm).
     #: 420 mm'lik X'te üst kenara ~10 mm kalan yaylar bu yüzden ERR 4 verir.

@@ -10,7 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication, QToolButton  # noqa: E402
 
-from fullarea import full_area_config  # noqa: E402
+from fullarea import a4_config, full_area_config  # noqa: E402
 from xyplotter import protocol  # noqa: E402
 from xyplotter.config import MachineConfig  # noqa: E402
 from xyplotter.gcode import MachineState, load_program  # noqa: E402
@@ -195,7 +195,7 @@ def test_place_anchors_and_position_stay_inside_the_margin():
 def test_dialog_places_the_drawing_where_chosen(qapp):
     from xyplotter.config import MachineConfig
     from xyplotter.ui.svg_dialog import SvgDialog
-    cfg = MachineConfig()                                         # A4 dikey, 20 mm pay
+    cfg = a4_config()                                             # A4 dikey, 20 mm pay
     d = SvgDialog(EXAMPLE, cfg)
     d.show()
     d.real.setChecked(True)
@@ -223,7 +223,7 @@ def test_dialog_places_the_drawing_where_chosen(qapp):
 def test_rose_example_fits_a4_portrait_inside_the_margin():
     from xyplotter.config import MachineConfig
     from xyplotter.gcode import MachineState
-    cfg = MachineConfig()                                         # A4 dikey, 20 mm pay
+    cfg = a4_config()                                             # A4 dikey, 20 mm pay
     d = read_svg(EXAMPLE.with_name("gul.svg"))
     assert not d.warnings
     for opt in (SvgOptions(fit=False), SvgOptions()):

@@ -1,5 +1,6 @@
 """Kenar payı (area.margin_mm): kalem kağıttayken kenardan uzak durur,
-kalem kalkıkken alanın tamamı serbest. Varsayılan A4 dikey (X 210 x Y 297), pay 20 mm."""
+kalem kalkıkken alanın tamamı serbest. Varsayılan X 200 x Y 200, pay 10 mm; mekanik
+A4 dikey (X 210 x Y 297, pay 20) sayılarıyla sınanır."""
 import os
 from pathlib import Path
 
@@ -9,6 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication, QDialogButtonBox  # noqa: E402
 
+from fullarea import a4_config  # noqa: E402
 from xyplotter.config import MachineConfig  # noqa: E402
 from xyplotter.controller import PlotterController  # noqa: E402
 from xyplotter.gcode import MachineState, load_program  # noqa: E402
@@ -16,7 +18,7 @@ from xyplotter.gcode.drawing import Circle, bounds_of, fit_to_area, fits, keep_i
 from xyplotter.mock_device import MockDevice  # noqa: E402
 from xyplotter.transport import MOCK_PORT_NAME, MockTransport  # noqa: E402
 
-CFG = MachineConfig()
+CFG = a4_config()
 KNOWN = MachineState(position_known=True)
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -31,12 +33,13 @@ def load(text):
 
 
 def test_defaults():
-    a = CFG.area
-    assert (a.width_mm, a.height_mm, a.margin_mm) == (210.0, 297.0, 20.0)
-    assert a.drawable() == (20.0, 20.0, 190.0, 277.0)
-    assert CFG.validate() == []
+    cfg = MachineConfig()
+    a = cfg.area
+    assert (a.width_mm, a.height_mm, a.margin_mm) == (200.0, 200.0, 10.0)
+    assert a.drawable() == (10.0, 10.0, 190.0, 190.0)
+    assert cfg.validate() == [] and CFG.validate() == []
     bad = MachineConfig()
-    bad.area.margin_mm = 105                                   # 2 x 105 >= 210
+    bad.area.margin_mm = 100                                   # 2 x 100 >= 200
     assert any("Kenar payı" in p for p in bad.validate())
 
 
@@ -65,12 +68,13 @@ def test_pen_down_into_margin_is_an_error_that_cannot_be_forced(text, line):
 
 
 def test_examples_respect_the_margin():
+    cfg = MachineConfig()                                      # örnekler makinenin alanı için
     for path in sorted(EXAMPLES.glob("*.gcode")):
-        p = load_program(path.read_text(encoding="utf-8"), CFG, KNOWN, path.name)
+        p = load_program(path.read_text(encoding="utf-8"), cfg, KNOWN, path.name)
         assert not [e for e in p.errors if "kenar payı" in e.message], path.name
         if p.ink_bbox:
             x0, y0, x1, y1 = p.ink_bbox
-            assert x0 >= 20 and y0 >= 20 and x1 <= 190 and y1 <= 277, path.name
+            assert x0 >= 10 and y0 >= 10 and x1 <= 190 and y1 <= 190, path.name
 
 
 def test_shapes_stay_out_of_the_margin():

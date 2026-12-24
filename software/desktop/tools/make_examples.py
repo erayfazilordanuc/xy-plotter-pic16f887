@@ -3,10 +3,10 @@ tools/make_examples.py - examples/ altındaki deneme G-code dosyalarını üreti
 
 Her dosya aşama 2'nin (dosya gönderme) bir davranışını denemek için:
 docs/test-plan.md; dosyaların listesi examples/README.md. Dosyalar
-elle de okunabilsin diye yorumlu. Hepsi A4 dikey alanın içinde: X 210 x Y 297
-mm, kağıdın uzun kenarı Y'de. Kalem kağıttayken 20 mm kenar payının
-içinde kalınır (config: area.margin_mm); kalem kalkıkken kenara gidilebilir.
-Bilerek alan dışına çıkan satırlar yalnızca 04 ve 05'te. 01 ve 05 küçük (sol alt köşe).
+elle de okunabilsin diye yorumlu. Hepsi makinenin alanının içinde: X 200 x Y 200
+mm, (0, 0) sıfırlama (G28) köşesi. Kalem kağıttayken 10 mm kenar payının
+içinde kalınır (X ve Y 10-190; config: area.margin_mm); kalem kalkıkken kenara
+gidilebilir. Bilerek alan dışına çıkan satırlar yalnızca 04 ve 05'te.
 
 Çalıştırma:  .venv\\Scripts\\python tools\\make_examples.py
 """
@@ -44,7 +44,7 @@ def f(v: float) -> str:
 
 def kare_daire() -> str:
     return """\
-; Örnek 1 - kare ve daire (~30 s, artı G28). A4 dikey: X 210 x Y 297 mm
+; Örnek 1 - kare ve daire (~30 s, artı G28). Alan: X 200 x Y 200 mm
 ; İlk gönderim denemesi. G28 ile başladığı için konum bilinmese de çalışır.
 ; Beklenen: hata/uyarı yok, "gönderilmeye hazır".
 G28
@@ -64,7 +64,7 @@ G0 X0 Y0
 
 
 def yildiz() -> str:
-    cx, cy, ro, ri = 105.0, 85.0, 60.0, 24.0    # A4 dikeyde, 20 mm kenar payının içinde
+    cx, cy, ro, ri = 65.0, 130.0, 50.0, 20.0    # sol üst; X 17-113, Y 89-180
     lines = ["; Örnek 2 - yıldız ve iç içe kareler (~1 dk)",
              "; G28 YOK: önce Sıfırla (G28) ya da 'Konumu tanımla' yapın.",
              "; Konum bilinmiyorsa Gönder önce taşıyıcının yerini sorar (beklenen davranış).",
@@ -80,7 +80,7 @@ def yildiz() -> str:
     lines += [f"G1 X{f(x)} Y{f(y)}" for x, y in pts[2:]]
     lines.append("M5")
     for half in (40, 30, 20, 10):
-        x0, y0, x1, y1 = 105 - half, 220 - half, 105 + half, 220 + half
+        x0, y0, x1, y1 = 145 - half, 55 - half, 145 + half, 55 + half   # sağ alt
         lines += [f"G0 X{x0} Y{y0}", "M3", f"G1 X{x1} Y{y0}", f"G1 X{x1} Y{y1}",
                   f"G1 X{x0} Y{y1}", f"G1 X{x0} Y{y0}", "M5"]
     lines.append("G0 X0 Y0")
@@ -88,8 +88,8 @@ def yildiz() -> str:
 
 
 def spiral() -> str:
-    cx, cy = 105.0, 148.5                     # A4'ün ortası
-    turns, r_max, step_mm = 8, 80.0, 2.5     # X 25..185: kenar payının içinde
+    cx, cy = 100.0, 100.0                     # alanın ortası
+    turns, r_max, step_mm = 8, 80.0, 2.5     # X ve Y 20..180: kenar payının içinde
     lines = ["; Örnek 3 - uzun spiral (~1000 satır, ~3 dk)",
              "; Duraklat / Devam / Durdur, ilerleme ve kalan süre denemesi için.",
              "; Duraklatınca jog yapın ya da kalemi kaldırın: Devam'da uygulama kalemi",
@@ -136,7 +136,7 @@ G0 X30 Y30
 M3
 G1 X90 Y30 F1500
 G1 X90 Y90
-G1 X450 Y90                  ; alan dışı: A4'te X en fazla 210, firmware'de 420 -> ERR 4
+G1 X450 Y90                  ; alan dışı: uygulamada X en fazla 200, firmware'de 420 -> ERR 4
 G1 X30 Y90
 G1 X30 Y30
 M5
@@ -158,9 +158,9 @@ X80.0000 Y60.0000
 X20.0000 Y60.0000
 X20.0000 Y20.0000
 N70 M5
-G0 X170 Y200
+G0 X170 Y140
 M3 S1000
-G2 X170 Y200 I-20 J0  (tam daire: merkez 150,200, yaricap 20)
+G2 X170 Y140 I-20 J0  (tam daire: merkez 150,140, yaricap 20)
 M5
 G4 P0.5
 G0 X0 Y0
@@ -169,40 +169,40 @@ M2
 """
 
 
-A4_W, A4_H = 210.0, 297.0          # A4 dikey: uzun kenar Y'de
-M = 20.0                           # kenar payı: kalem kağıttayken kenardan uzaklık
-A4_HEAD = """\
-; Alan: A4 dikey, X 210 x Y 297 mm (Makine ayarları > Hazır alan > A4 dikey).
-; G28 YOK: (0, 0) kağıdın sol alt köşesi. Kalemi oraya getirip
-; "Konumu tanımla" (G92) verin; uygulama Gönder'de de soruyor.
+W, H = 200.0, 200.0                # makinenin alanı (config: MACHINE_TRAVEL_MM)
+M = 10.0                           # kenar payı: kalem kağıttayken kenardan uzaklık
+HEAD = """\
+; Alan: X 200 x Y 200 mm (Makine ayarları > Hazır alan > Makinenin alanı).
+; G28 YOK: (0, 0) sıfırlama köşesi. Önce Sıfırla (G28) yapın;
+; konum bilinmiyorsa uygulama Gönder'de soruyor.
 """
 
 
-def a4_kenar() -> str:
-    """Örnek 8: kalem hiç inmeden A4'ün köşelerini gez (çarpma testi)."""
+def kenar() -> str:
+    """Örnek 8: kalem hiç inmeden alanın köşelerini gez (çarpma testi)."""
     m = 5.0
-    pts = [(m, m), (A4_W - m, m), (A4_W - m, A4_H - m), (m, A4_H - m), (m, m)]
+    pts = [(m, m), (W - m, m), (W - m, H - m), (m, H - m), (m, m)]
     body = "\n".join(f"G1 X{f(x)} Y{f(y)}" + (" F1000" if i == 0 else "")
                      for i, (x, y) in enumerate(pts))
-    return ("; Örnek 8 - A4 kenar testi, KALEM KALKIK (~1,5 dk)\n" + A4_HEAD +
-            "; Kalem hiç inmez: taşıyıcının kağıdın dört köşesine çarpmadan gittiğini\n"
+    return ("; Örnek 8 - kenar testi, KALEM KALKIK (~1 dk)\n" + HEAD +
+            "; Kalem hiç inmez: taşıyıcının alanın dört köşesine çarpmadan gittiğini\n"
             "; görmek için. İlk gerçek denemede önce bunu çalıştırın.\n"
-            f"M5\n{body}\nG1 X{f(A4_W / 2)} Y{f(A4_H / 2)}   ; orta\nG1 X0 Y0\n")
+            f"M5\n{body}\nG1 X{f(W / 2)} Y{f(H / 2)}   ; orta\nG1 X0 Y0\n")
 
 
-def a4_cerceve() -> str:
-    """Örnek 9: kenar payının sınırında (20 mm içeride) çerçeve ve ortada artı."""
-    m, cx, cy = M, A4_W / 2, A4_H / 2
+def cerceve() -> str:
+    """Örnek 9: kenar payının sınırında (10 mm içeride) çerçeve ve ortada artı."""
+    m, cx, cy = M, W / 2, H / 2
     return f"""\
-; Örnek 9 - A4 çerçeve ve orta işareti (~1 dk)
-{A4_HEAD}; Cetvelle ölçün: çerçeve {f(A4_W - 2 * m)} x {f(A4_H - 2 * m)} mm olmalı. Farklıysa
+; Örnek 9 - çerçeve ve orta işareti (~40 s)
+{HEAD}; Cetvelle ölçün: çerçeve {f(W - 2 * m)} x {f(H - 2 * m)} mm olmalı. Farklıysa
 ; adım/mm (STEPS_PER_MM) ya da kayış gerginliği yanlış.
 M5
 G0 X{f(m)} Y{f(m)}
 M3
-G1 X{f(A4_W - m)} Y{f(m)} F1500
-G1 X{f(A4_W - m)} Y{f(A4_H - m)}
-G1 X{f(m)} Y{f(A4_H - m)}
+G1 X{f(W - m)} Y{f(m)} F1500
+G1 X{f(W - m)} Y{f(H - m)}
+G1 X{f(m)} Y{f(H - m)}
 G1 X{f(m)} Y{f(m)}
 M5
 G0 X{f(cx - 10)} Y{f(cy)}
@@ -217,25 +217,25 @@ G0 X0 Y0
 """
 
 
-def a4_test_sayfasi() -> str:
-    """Örnek 10: A4 test sayfası: çerçeve, cetvel çizgileri, iç içe daireler,
+def test_sayfasi() -> str:
+    """Örnek 10: test sayfası: çerçeve, cetvel çizgileri, iç içe daireler,
     köşegenler. Doğruluk (ölçü), daire yuvarlaklığı ve kalem inip kalkması."""
-    m, cx, cy = M, A4_W / 2, A4_H / 2
-    out = ["; Örnek 10 - A4 test sayfası (~3 dk)", A4_HEAD.rstrip("\n"),
-           "; Çerçeve (20 mm kenar payında), alt kenarda 10 mm'lik cetvel, ortada",
+    m, cx, cy = M, W / 2, H / 2
+    out = ["; Örnek 10 - test sayfası (~2,5 dk)", HEAD.rstrip("\n"),
+           "; Çerçeve (10 mm kenar payında), alt kenarda 10 mm'lik cetvel, ortada",
            "; R30/50/70 daireler, köşegenler. Daireler yuvarlak değilse X ve Y",
            "; adım/mm'si farklı.",
-           "M5", f"G0 X{f(m)} Y{f(m)}", "M3", f"G1 X{f(A4_W - m)} Y{f(m)} F1500",
-           f"G1 X{f(A4_W - m)} Y{f(A4_H - m)}", f"G1 X{f(m)} Y{f(A4_H - m)}",
+           "M5", f"G0 X{f(m)} Y{f(m)}", "M3", f"G1 X{f(W - m)} Y{f(m)} F1500",
+           f"G1 X{f(W - m)} Y{f(H - m)}", f"G1 X{f(m)} Y{f(H - m)}",
            f"G1 X{f(m)} Y{f(m)}", "M5"]
-    for k, x in enumerate(range(int(m) + 10, int(A4_W - m), 10)):
+    for k, x in enumerate(range(int(m) + 10, int(W - m), 10)):
         tall = 8.0 if x % 50 == 0 else 4.0
         y0, y1 = (m, m + tall) if k % 2 == 0 else (m + tall, m)   # zikzak: boşta az yol
         out += [f"G0 X{x} Y{f(y0)}", "M3", f"G1 X{x} Y{f(y1)}", "M5"]
     for r in (30.0, 50.0, 70.0):
         out += [f"G0 X{f(cx + r)} Y{f(cy)}", "M3", f"G2 I{f(-r)} J0", "M5"]
-    out += [f"G0 X{f(m)} Y{f(m + 20)}", "M3", f"G1 X{f(A4_W - m)} Y{f(A4_H - m)}", "M5",
-            f"G0 X{f(A4_W - m)} Y{f(m + 20)}", "M3", f"G1 X{f(m)} Y{f(A4_H - m)}", "M5",
+    out += [f"G0 X{f(m)} Y{f(m + 20)}", "M3", f"G1 X{f(W - m)} Y{f(H - m)}", "M5",
+            f"G0 X{f(W - m)} Y{f(m + 20)}", "M3", f"G1 X{f(m)} Y{f(H - m)}", "M5",
             "G0 X0 Y0"]
     return "\n".join(out) + "\n"
 
@@ -248,9 +248,9 @@ FILES = {
     "05_err_testi.gcode": err_testi,
     "06_baska_program.gcode": baska_program,
     "07_cicek.svg": svg_cicek,
-    "08_a4_kenar_testi.gcode": a4_kenar,
-    "09_a4_cerceve.gcode": a4_cerceve,
-    "10_a4_test_sayfasi.gcode": a4_test_sayfasi,
+    "08_kenar_testi.gcode": kenar,
+    "09_cerceve.gcode": cerceve,
+    "10_test_sayfasi.gcode": test_sayfasi,
 }
 
 

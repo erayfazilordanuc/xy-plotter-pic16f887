@@ -1,4 +1,4 @@
-; Örnek 1 - kare ve daire (~30 s, artı G28). A4 dikey: X 210 x Y 297 mm
+; Örnek 1 - kare ve daire (~30 s, artı G28). Alan: X 200 x Y 200 mm
 ; İlk gönderim denemesi. G28 ile başladığı için konum bilinmese de çalışır.
 ; Beklenen: hata/uyarı yok, "gönderilmeye hazır".
 G28

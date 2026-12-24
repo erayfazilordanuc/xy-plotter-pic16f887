@@ -69,6 +69,7 @@ class JobPanel(QWidget):
         #: Çizimi kağıtta kaydırma (mm), "Yerleştir" ile seçilir. Dosya değişmez,
         #: okurken uygulanır; yeniden okuma ve gönderimde korunur, yeni dosyada sıfırlanır.
         self.offset: tuple[float, float] = (0.0, 0.0)
+        self.scale = 1.0                           # "Yerleştir" > Boyut; offset gibi korunur
         self.program: Optional[Program] = None
         self._sending: Optional[Program] = None    # gönderilen sürüm (başlarken yeniden okunur)
         self._done = 0
@@ -159,7 +160,7 @@ class JobPanel(QWidget):
         bind_icon(self.btn_place, "move", 18)
         self.btn_place.setIconSize(QSize(18, 18))
         self.btn_place.setToolTip("Çizimin kağıtta nereye geleceğini seçin: hazır konumlar, "
-                                  "X/Y ya da fareyle sürükleme. Kenar payının içinde kalır")
+                                  "X/Y ya da fareyle sürükleme; Boyut ile büyütüp küçültme. Kenar payının içinde kalır")
         self.btn_place.clicked.connect(self.place_dialog)
         self.btn_pause = QPushButton("Duraklat")
         self.btn_pause.setObjectName("job_pause")
@@ -247,6 +248,7 @@ class JobPanel(QWidget):
             return False
         if path != self.path:
             self.offset = (0.0, 0.0)              # başka dosya: eski kaydırma ona ait değil
+            self.scale = 1.0
         self.path, self._text = path, ""
         return self._load(text, path.name)
 
@@ -256,13 +258,14 @@ class JobPanel(QWidget):
             return False
         self.path, self._text = None, text
         self.offset = (0.0, 0.0)
+        self.scale = 1.0
         return self._load(text, name)
 
     def _load(self, text: str, name: str) -> bool:
         self._after_position = None               # başka dosya: bekleyen gönderim geçersiz
         self._source = text
         self.program = load_program(text, self.cfg, self.ctrl.planned, name=name,
-                                    offset=self.offset)
+                                    offset=self.offset, scale=self.scale)
         self.lbl_result.setText("")
         self._done = 0
         self._show_program()
@@ -287,15 +290,19 @@ class JobPanel(QWidget):
         if self.program is None or self.ctrl.streamer.job_active:
             return
         from .place_dialog import ask_offset      # yalnızca gerekince yükle
-        offset = ask_offset(self._source, self.program.name, self.cfg, self.offset, self.window())
-        if offset is not None:
-            self.set_offset(*offset)
+        res = ask_offset(self._source, self.program.name, self.cfg, self.offset, self.window(),
+                         scale=self.scale)
+        if res is not None:
+            self.set_offset(*res)
 
-    def set_offset(self, dx: float, dy: float) -> None:
-        """Çizimi dosyadaki yerinden (dx, dy) mm kaydırıp yeniden kontrol et."""
+    def set_offset(self, dx: float, dy: float, scale: Optional[float] = None) -> None:
+        """Çizimi dosyadaki yerinden (dx, dy) mm kaydırıp (ve scale ile ölçekleyip)
+        yeniden kontrol et."""
         if self.program is None or self.ctrl.streamer.job_active:
             return
         self.offset = (dx, dy)
+        if scale is not None:
+            self.scale = scale
         self._load(self._source, self.program.name)
 
     # Sürükle-bırak
@@ -441,6 +448,9 @@ class JobPanel(QWidget):
             chips.append((f"kaydırıldı X {dx:+g} · Y {dy:+g}", "chip",
                           "Yerleştir ile seçildi: dosya değişmedi, çizim kağıtta bu kadar "
                           "kaydırılarak gönderilecek"))
+        if self.scale != 1.0:
+            chips.append((f"boyut %{self.scale * 100:.0f}", "chip",
+                          "Yerleştir ile seçildi: dosya değişmedi, çizim bu boyda gönderilecek"))
         if p.draw_mm:
             chips.append((f"çizgi {p.draw_mm / 1000:.2f} m" if p.draw_mm >= 1000
                           else f"çizgi {p.draw_mm:.0f} mm", "chip", "Kalem aşağıdayken gidilen yol"))

@@ -145,6 +145,7 @@ class _Builder:
         self._margin_lines: set[int] = set()
         self.ink: list[tuple[float, float, float, float]] = []   # kalem aşağıdaki parçaların kutuları
         self.offset: tuple[float, float] = (0.0, 0.0)            # load_program(offset=)
+        self.scale: float = 1.0                                   # load_program(scale=)
 
     def issue(self, line_no: int, level: str, msg: str, sendable: bool = True) -> None:
         """Sorun ekle. Aynı mesaj başka satırda da çıkarsa yeni kayıt açılmaz,
@@ -309,7 +310,8 @@ class _Builder:
 
 
 def load_program(text: str, cfg: MachineConfig, start: Optional[MachineState] = None,
-                 name: str = "", offset: tuple[float, float] = (0.0, 0.0)) -> Program:
+                 name: str = "", offset: tuple[float, float] = (0.0, 0.0),
+                 scale: float = 1.0) -> Program:
     """G-code metnini oku ve firmware'e gönderilebilir Program'a çevir.
 
     start: gönderim başladığındaki makine durumu (konum, hız, kalem). İlk
@@ -318,9 +320,12 @@ def load_program(text: str, cfg: MachineConfig, start: Optional[MachineState] = 
     olduğu için, G28/G92 de konum tanımı olduğu için değişmez. Kalem kalkıkken
     kaydırılan hedef alanın dışına düşerse alanın kenarına çekilir (sondaki
     "G0 X0 Y0" gibi dönüşler): kalem orada kağıda değmez.
+    scale: çizimi (0, 0)'a göre büyüt / küçült; kaydırmadan önce uygulanır
+    (yeni = eski x scale + offset). Yayların I/J'si de ölçeklenir.
     """
     b = _Builder(cfg, start or MachineState.power_on(cfg), name)
     b.offset = offset
+    b.scale = scale
     last_motion: Optional[str] = None
     for line_no, raw in enumerate(text.splitlines(), 1):
         whole = strip_comment(raw)
@@ -392,7 +397,7 @@ def _one(b: _Builder, line_no: int, body: str, last_motion: Optional[str]) -> Op
             b.issue(line_no, ERROR, "M280 için S 0–180 olmalı; firmware ERR 3 verir")
             b.raw(line_no, body)
             return last_motion
-    if cmd.name in _MOTION and b.offset != (0.0, 0.0):
+    if cmd.name in _MOTION and (b.offset != (0.0, 0.0) or b.scale != 1.0):
         _shift(b, cmd.name, params)
     if cmd.name in ("G2", "G3"):
         b.arc(line_no, cmd, params)
@@ -402,13 +407,18 @@ def _one(b: _Builder, line_no: int, body: str, last_motion: Optional[str]) -> Op
 
 
 def _shift(b: _Builder, name: str, params: dict[str, float]) -> None:
-    """Hareketin hedefini b.offset kadar kaydır (yerinde değiştirir)."""
+    """Hareketin hedefini b.scale ile ölçekle, b.offset kadar kaydır (yerinde değiştirir)."""
     dx, dy = b.offset
+    k = b.scale
     a = b.cfg.area
+    if k != 1.0:
+        for letter in ("I", "J"):                 # yay merkezi göreli: yalnız ölçeklenir
+            if letter in params:
+                params[letter] = round(params[letter] * k, 2)
     for letter, d, top in (("X", dx, a.width_mm), ("Y", dy, a.height_mm)):
         if letter not in params:
             continue
-        v = round(params[letter] + d, 2)
+        v = round(params[letter] * k + d, 2)
         if not b.state.pen_down and name in ("G0", "G1"):
             v = min(max(v, 0.0), top)             # kalem kalkık: alanın içine çek
         params[letter] = v

@@ -377,7 +377,7 @@ class MockDevice:
         return E_OK
 
     def _half_steps(self) -> tuple[int, int]:
-        # Firmware'in sınırı (config.h), uygulamanın alanı değil: uygulama A4'e
+        # Firmware'in sınırı (config.h), uygulamanın alanı değil: uygulama 200 x 200'e
         # kısıtlasa da kart 420 x 360'a kadar kabul eder.
         spm = self.cfg.motion.steps_per_mm
         fx, fy = FIRMWARE_AREA_MM

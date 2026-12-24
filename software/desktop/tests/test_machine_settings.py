@@ -19,11 +19,12 @@ def qapp():
 
 
 def test_firmware_notes():
-    assert firmware_notes(420, 360) == []
-    assert firmware_notes(300, 250) == []                       # küçük alan: firmware'e dokunma
-    assert "ERR 4" in firmware_notes(500, 360)[0]
+    assert firmware_notes(200, 200) == [] and firmware_notes(150, 180) == []
+    notes = firmware_notes(420, 360)                            # firmware'e sığar, mekaniğe değil
+    assert len(notes) == 1 and "Mekanik" in notes[0]
+    assert "ERR 4" in firmware_notes(500, 360)[1]
     notes = firmware_notes(500, 400)
-    assert len(notes) == 2 and "HOME_MAX_MM" in notes[1]
+    assert len(notes) == 3 and "HOME_MAX_MM" in notes[2]
 
 
 def test_pen_width_validation():
@@ -49,7 +50,7 @@ def test_apply_updates_app_and_file(qapp, tmp_path):
     d.width_mm.setValue(300)
     d.height_mm.setValue(250)
     d.pen_mm.setValue(0.7)
-    assert d.warn.text() == ""
+    assert "Mekanik" in d.warn.text()                           # uyarır ama kaydettirir
     assert d.apply()
     w.apply_machine()
 
@@ -73,16 +74,13 @@ def test_no_change_reports_false(qapp):
 
 def test_area_presets(qapp):
     from xyplotter.ui.machine_dialog import AREA_PRESETS, preset_index
-    assert all(firmware_notes(w, h) == [] for _n, w, h in AREA_PRESETS)   # hepsi firmware'e sığar
-    assert preset_index(210, 297) == 0 and preset_index(297, 210) == 1 and preset_index(420, 360) == 3
-    assert preset_index(300, 200) == -1
-    assert (MachineConfig().area.width_mm, MachineConfig().area.height_mm) == (210.0, 297.0)
+    assert all(firmware_notes(w, h) == [] for _n, w, h in AREA_PRESETS)   # mekaniğe de sığar
+    assert preset_index(200, 200) == 0 and preset_index(210, 297) == -1
+    assert (MachineConfig().area.width_mm, MachineConfig().area.height_mm) == (200.0, 200.0)
     d = MachineDialog(MachineConfig())
-    assert d.preset.currentIndex() == 0                    # varsayılan A4 dikey
-    d._use_preset(3)
-    assert d.preset.currentText().startswith("Makinenin tamamı")
-    d._use_preset(0)
-    assert d.values()[:2] == (210.0, 297.0)
-    assert d.preset.currentIndex() == 0
-    d.width_mm.setValue(200)                               # elle değişince "Özel"
+    assert d.preset.currentIndex() == 0                    # varsayılan makinenin alanı
+    assert d.preset.currentText().startswith("Makinenin alanı")
+    d.width_mm.setValue(150)                               # elle değişince "Özel"
     assert d.preset.currentText() == "Özel"
+    d._use_preset(0)
+    assert d.values()[:2] == (200.0, 200.0) and d.preset.currentIndex() == 0

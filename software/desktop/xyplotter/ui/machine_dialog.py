@@ -1,9 +1,9 @@
 """
 ui/machine_dialog.py - "Makine ayarları": çalışma alanı (X, Y) ve kalem kalınlığı.
 
-Hazır alanlar (A4 dikey, A4 yatay, A3, makinenin tamamı) tek tıkla seçilir.
-A4 seçilince (0, 0) kağıdın sol alt köşesi olur: kalem oraya getirilip
-"Konumu tanımla" (G92) verilir; uygulama kağıdın dışına hiçbir komut göndermez.
+Hazır alan: makinenin gerçek yolu (X 200 x Y 200 mm), (0, 0) sıfırlama (G28)
+köşesi. Uygulama alanın dışına hiçbir komut göndermez. Mekaniğin yolundan büyük
+bir alan girilirse pencere uyarır (taşıyıcı uca dayanır).
 
 Değerler machine.toml'a yazılır ve uygulamada hemen geçerli olur. Firmware'in
 kendi sınırı (config.h: X_MAX_MM, Y_MAX_MM) ayrıdır: uygulamadaki alan ondan
@@ -14,17 +14,15 @@ from __future__ import annotations
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
                                QLabel, QVBoxLayout)
 
-from ..config import AREA_RANGE, MARGIN_RANGE, PEN_WIDTH_RANGE, MachineConfig
+from ..config import AREA_RANGE, MACHINE_TRAVEL_MM, MARGIN_RANGE, PEN_WIDTH_RANGE, MachineConfig
 from ..protocol import FIRMWARE_AREA_MM, FIRMWARE_HOME_MAX_MM
 from .theme import set_role
 
 
-#: (ad, X, Y) mm. Hepsi firmware'in 420 x 360 mm alanına sığar.
+#: (ad, X, Y) mm. Mekaniğin gerçek yolu; firmware'in 420 x 360 mm alanına sığar.
 AREA_PRESETS: list[tuple[str, float, float]] = [
-    ("A4 dikey (X 210 × Y 297 mm)", 210.0, 297.0),
-    ("A4 yatay (X 297 × Y 210 mm)", 297.0, 210.0),
-    ("A3 (X 420 × Y 297 mm)", 420.0, 297.0),
-    ("Makinenin tamamı (420 × 360 mm)", 420.0, 360.0),
+    (f"Makinenin alanı (X {MACHINE_TRAVEL_MM[0]:g} × Y {MACHINE_TRAVEL_MM[1]:g} mm)",
+     *MACHINE_TRAVEL_MM),
 ]
 CUSTOM = "Özel"
 
@@ -40,7 +38,11 @@ def preset_index(width: float, height: float) -> int:
 def firmware_notes(width: float, height: float) -> list[str]:
     """Alanın firmware ile uyumu için uyarılar (boş = firmware'e dokunmak gerekmez)."""
     fx, fy = FIRMWARE_AREA_MM
+    mx, my = MACHINE_TRAVEL_MM
     out = []
+    if width > mx or height > my:
+        out.append(f"Mekanik X {mx:g} × Y {my:g} mm gidebiliyor. Bu alanda taşıyıcı uca "
+                   "dayanır, motor adım kaçırır.")
     if width > fx or height > fy:
         out.append(f"Firmware {fx:g} × {fy:g} mm ile derlendi. Bu alanın dışındaki hedeflerde "
                    "kart ERR 4 verir: config.h'de X_MAX_MM / Y_MAX_MM (ve ARC_*_HALF "
@@ -65,7 +67,7 @@ class MachineDialog(QDialog):
         for name, _w, _h in AREA_PRESETS:
             self.preset.addItem(name)
         self.preset.addItem(CUSTOM)
-        self.preset.setToolTip("Kağıt boyuna göre hazır alan. (0, 0) kağıdın sol alt köşesidir.")
+        self.preset.setToolTip("Makinenin gidebildiği alan. (0, 0) sıfırlama (G28) köşesidir.")
         form.addRow("Hazır alan", self.preset)
         self.width_mm = self._spin(cfg.area.width_mm, *AREA_RANGE, 1.0, 0, " mm")
         self.height_mm = self._spin(cfg.area.height_mm, *AREA_RANGE, 1.0, 0, " mm")
@@ -85,9 +87,9 @@ class MachineDialog(QDialog):
         lay.addLayout(form)
 
         info = QLabel("Uygulama hiçbir komutu bu alanın dışına göndermez; elle hareketler de "
-                      "kenarda durur. Kağıt boyunu seçtiyseniz kalemi kağıdın sol alt köşesine "
-                      "getirip 'Konumu tanımla' (G92) verin: (0, 0) orası olur. Firmware'in "
-                      "sınırından küçük bir alan için firmware'e dokunmak gerekmez.")
+                      "kenarda durur. (0, 0) sıfırlama (G28) köşesidir; kağıdı alanı kaplayacak "
+                      "şekilde koyun. Firmware'in sınırından küçük bir alan için firmware'e "
+                      "dokunmak gerekmez.")
         info.setWordWrap(True)
         set_role(info, "muted")
         lay.addWidget(info)

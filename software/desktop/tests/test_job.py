@@ -204,15 +204,14 @@ def test_job_panel_trace_frame_needs_position_then_runs_pen_up(ctrl, monkeypatch
     assert "M3" not in [c for c, _ in dev.executed[-6:]]  # gezerken kalem hiç inmedi
 
 
-@pytest.mark.parametrize("name", ["08_a4_kenar_testi.gcode", "09_a4_cerceve.gcode",
-                                  "10_a4_test_sayfasi.gcode"])
-def test_a4_examples_fit_a4_area(name):
+@pytest.mark.parametrize("name", ["08_kenar_testi.gcode", "09_cerceve.gcode",
+                                  "10_test_sayfasi.gcode"])
+def test_area_examples_fit_the_machine_area(name):
     from xyplotter.gcode import MachineState
-    cfg = MachineConfig()
-    cfg.area.width_mm, cfg.area.height_mm = 210.0, 297.0
+    cfg = MachineConfig()                                  # makinenin alanı: 200 x 200
     p = load_program((EXAMPLES / name).read_text(encoding="utf-8"), cfg,
                      MachineState(position_known=True), name)
     assert p.ok and not p.warnings
     x0, y0, x1, y1 = p.bbox
-    assert x0 >= 0 and y0 >= 0 and x1 <= 210 and y1 <= 297
-    assert not p.homes_first                               # G28 yok: sıfır kağıdın köşesi
+    assert x0 >= 0 and y0 >= 0 and x1 <= 200 and y1 <= 200
+    assert not p.homes_first                               # G28 yok: önce Sıfırla
