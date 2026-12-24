@@ -63,7 +63,7 @@ USB-TTL ile sürülür, PIC PICkit 3 ile ayrıca programlanıp yuvaya takılır.
 ## Pinler
 
 Şemadaki bağlantılar firmware'deki tanımlarla
-([`config.h`](../firmware/firmware_css/inc/config.h)) karşılaştırıldı, hepsi aynı:
+([`config.h`](../firmware/firmware_ccs/inc/config.h)) karşılaştırıldı, hepsi aynı:
 
 | PIC pini | Sinyal | Bağlı olduğu yer |
 |---|---|---|
@@ -111,7 +111,7 @@ beklenen ~4800). G28 ve butonlar da simülasyonda denendi, sorun çıkmadı.
 ![Proteus simülasyonu: B12 komutları ve adım sayaçları](pic_simulation/proteus_b12.png)
 
 
-Proje PIC'e `firmware/firmware_css/ccs/main.hex` dosyasını yükler. Hex repoda
+Proje PIC'e `firmware/firmware_ccs/ccs/main.hex` dosyasını yükler. Hex repoda
 yok, önce CCS ile derlenmeli. Masaüstü uygulamasını simülasyona bağlamak için
 şemaya COMPIM eklenmesi gerekir:
 [adımlar](../software/desktop/README.md#2-proteus--sanal-com-port-çifti-gerçek-hex-ile).

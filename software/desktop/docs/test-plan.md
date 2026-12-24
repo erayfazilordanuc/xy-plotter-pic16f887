@@ -53,5 +53,5 @@ anahtarları tek tek denemek için [`arduino_test`](../../../firmware/arduino_te
 | Bölüm | Tarih | Sonuç |
 |---|---|---|
 | 1. Kartsız | 13.12.2026 | Geçti (sanal cihaz ve otomatik testler) |
-| 2. Kart, kalemsiz | | |
-| 3. Kalemle | | |
+| 2. Kart, kalemsiz | Aralık 2026 | Geçti (1–7 hepsi, lehimli pertinaks kartla) |
+| 3. Kalemle | Aralık 2026 | 1–4 geçti; 5 (gönderirken USB'yi çekme) denenmedi. Jüpiter dahil G-code ve SVG çizimleri kağıda çizildi ([demo](../../../docs/media/jupiter_drawing_demo.mp4)) |

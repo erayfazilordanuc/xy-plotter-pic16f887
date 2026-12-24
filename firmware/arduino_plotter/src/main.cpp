@@ -4,7 +4,7 @@
  * Neden var: masaüstü uygulaması PIC'in seri protokolünü (docs/protocol.md)
  * konuşuyor. PIC kartı hazır değilken ya da bir sorunun PIC'te mi mekanikte
  * mi olduğunu ayırmak için aynı protokolü konuşan bu firmware Uno'ya yüklenir;
- * uygulama farkı anlamaz. Kod PIC kaynağından (firmware_css) satır satır
+ * uygulama farkı anlamaz. Kod PIC kaynağından (firmware_ccs) satır satır
  * taşındı: aynı tam sayı hesapları, aynı 100 us / 1 ms zamanlama.
  *
  * Zamanlama: Timer2 her 100 us'de kesme üretir (PIC'te de Timer2):

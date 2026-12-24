@@ -1,7 +1,7 @@
 /*
  * plotter.h - protokol ve hareket sabitleri (PIC firmware B12 ile birebir aynı).
  *
- * Kaynak: firmware/firmware_css/inc/config.h ve src/gcode.c. PIC tarafında bir
+ * Kaynak: firmware/firmware_ccs/inc/config.h ve src/gcode.c. PIC tarafında bir
  * değer değişirse burada da değişmeli; masaüstü uygulaması iki kartı aynı
  * kabul ediyor (docs/protocol.md). Pinler ve mekanik: arduino_common/include/board.h.
  */

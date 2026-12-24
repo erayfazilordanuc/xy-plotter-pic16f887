@@ -9,7 +9,7 @@
  *
  * Pin numaraları Protoneer CNC Shield V3 düzeniyle aynı seçildi: breadboard'dan
  * shield'e geçilirse kablo değişmez. Mekanik değerler PIC firmware'iyle
- * (firmware_css/inc/config.h, B12) aynı.
+ * (firmware_ccs/inc/config.h, B12) aynı.
  */
 #pragma once
 #include <Arduino.h>

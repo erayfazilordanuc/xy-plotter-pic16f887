@@ -6,7 +6,7 @@ PIC kartını bağlamadan önce mekaniği ve elektroniği parça parça denemek 
 - Limit anahtarları: bağlantı, parazit, sıfırlama
 
 Bulunan değerler (servo darbeleri, motor yönü, sıfırlama mesafesi) doğrudan PIC
-firmware'ine (`firmware_css/inc/config.h`) taşınır. Bu yüzden sabitler PIC ile
+firmware'ine (`firmware_ccs/inc/config.h`) taşınır. Bu yüzden sabitler PIC ile
 aynı tutuldu.
 
 Bu firmware yalnızca donanımı tek tek denemek içindir; masaüstü uygulamasıyla

@@ -6,8 +6,9 @@ mekanikten mi geldiğini ayırmak için.
 
 | Klasör | Kart | Ne için | Seri hat |
 |---|---|---|---|
-| [`firmware_css/`](firmware_css) | PIC16F887, 20 MHz | **Asıl firmware** (CCS C, sürüm B12). Proteus'ta test edildi | 9600 8N1, [protokol](../docs/protocol.md) |
-| `firmware_mplab/` | PIC16F887 | XC8 ile yazılmış ilk adım (LED + UART yansıtma). Yalnızca tarihçe, repoya eklenmedi | 9600 |
+| [`firmware_ccs/`](firmware_ccs) | PIC16F887, 20 MHz | **Asıl firmware** (CCS C, sürüm B12). Proteus'ta test edildi, makine bununla çalışıyor | 9600 8N1, [protokol](../docs/protocol.md) |
+| [`pin_test/`](pin_test/pin_test.c) | PIC16F887 | Bacak testi (CCS C, kendi hex'i): her bacağı tek tek 1/0 yapıp okur; servo ve motorları asıl firmware olmadan dener. Kart arızası aramak için | 9600, kendi komutları |
+| [`firmware_mplab/`](firmware_mplab/main.c) | PIC16F887 | XC8 ile yazılmış ilk adım (LED + UART yansıtma). Yalnızca tarihçe: repoda sadece `main.c` var, MPLAB proje dosyaları yok | 9600 |
 | [`arduino_common/`](arduino_common/include/board.h) | Uno | İki Arduino firmware'inin ortak pinleri ve mekanik sabitleri (`board.h`) | – |
 | [`arduino_test/`](arduino_test) | Uno | Donanımı parça parça deneme menüsü: motor, yön, adım/mm, servo açıları, limit anahtarları | 115200, kendi komutları |
 | [`arduino_plotter/`](arduino_plotter) | Uno | PIC B12'nin Uno'ya taşınmış hali: **aynı protokol**, masaüstü uygulaması fark etmez | 9600 8N1, [protokol](../docs/protocol.md) |
@@ -19,7 +20,7 @@ Donanım yeni kuruldu, kablolar şüpheli?
   └─ arduino_test  (motor 1 tur dönüyor mu, + yön doğru mu, servo değerleri, anahtarlar)
 
 Uygulamanın bir aşamasını gerçek motorlarla denemek istiyorum:
-  ├─ PIC kartı hazır  → firmware_css (main.hex)
+  ├─ PIC kartı hazır  → firmware_ccs (main.hex)
   └─ PIC kartı yok    → arduino_plotter (aynı komutlar, aynı cevaplar)
 
 Hiç kart yok:
@@ -44,15 +45,15 @@ değişmeli:
 
 | Değer | PIC | Arduino |
 |---|---|---|
-| Alan (420 × 360 mm), adım/mm, sıfırlama | `firmware_css/inc/config.h` | `arduino_common/include/board.h` |
-| Hız, ivme, protokol sabitleri | `firmware_css/inc/config.h`, `src/gcode.c` | `arduino_plotter/include/plotter.h` |
-| Servo darbeleri | `firmware_css/inc/config.h` | `arduino_common/include/board.h` |
+| Alan (420 × 360 mm), adım/mm, sıfırlama | `firmware_ccs/inc/config.h` | `arduino_common/include/board.h` |
+| Hız, ivme, protokol sabitleri | `firmware_ccs/inc/config.h`, `src/gcode.c` | `arduino_plotter/include/plotter.h` |
+| Servo darbeleri | `firmware_ccs/inc/config.h` | `arduino_common/include/board.h` |
 | Pinler | şema (RD4 EN, RB0/RB1 anahtar, ...) | `arduino_common/include/board.h` |
 
 ## Derleme
 
-- **PIC:** CCS C ile `firmware_css/ccs/main.ccspjt`; komut satırından
-  `ccsc.exe +FM +DF main.c` (`firmware_css/ccs` içinde). Çıktı `main.hex`
+- **PIC:** CCS C ile `firmware_ccs/ccs/main.ccspjt`; komut satırından
+  `ccsc.exe +FM +DF main.c` (`firmware_ccs/ccs` içinde). Çıktı `main.hex`
   (git'e eklenmez).
 - **Arduino:** PlatformIO. İlgili klasörde `pio run -t upload`.
   `arduino_plotter` için bilgisayarda donanımsız bir karşılaştırma testi de

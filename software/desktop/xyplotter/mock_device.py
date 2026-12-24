@@ -2,7 +2,7 @@
 mock_device.py - firmware B12'yi bilgisayarda taklit eden sahte cihaz.
 
 Gerçek donanım olmadan uygulamayı ve testleri çalıştırmak için. Davranış
-firmware/firmware_css/src/gcode.c, motion.c ve servo.c'den birebir alındı:
+firmware/firmware_ccs/src/gcode.c, motion.c ve servo.c'den birebir alındı:
   * her yazılabilir karakteri yansıtır; '\\r' gelince "\\r\\n" basar,
     '\\n' gelince basmaz, boş satıra cevap vermez
   * 31 baytlık alım tamponu: firmware meşgulken fazla gelen bayt düşer

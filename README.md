@@ -3,6 +3,16 @@
 Kalemle A4 kağıda çizim yapan iki eksenli bir makine. Firmware CCS C ile, Windows
 masaüstü uygulaması Python ile yazıldı. YTÜ Mekatronik Mühendisliği, MKT3811 Mikroişlemciler dersi projesi.
 
+> **English summary.** A two-axis pen plotter that draws on A4 paper, built for the
+> Microprocessors course (MKT3811) at Yıldız Technical University. A PIC16F887 at 20 MHz
+> runs firmware written in CCS C: it receives G-code over UART into an interrupt-driven
+> ring buffer, steps two NEMA 17 motors through A4988 drivers from a Timer2 interrupt
+> (Bresenham line drawing, acceleration ramps) and drives the SG90 pen servo with
+> Timer1 + CCP1. A Windows desktop app (Python, PySide6) sends G-code and SVG files line
+> by line, previews the job in 3D, has a virtual device that mimics the firmware, and
+> takes photos or sketches from a phone through a QR code. The machine runs on a soldered
+> perfboard; a two-layer KiCad PCB with Gerbers is included too. The docs are in Turkish.
+
 ## Demo
 
 <p align="center">
@@ -36,6 +46,20 @@ flowchart LR
 Uygulama çizimi G-code satırlarına çevirir ve USB-TTL dönüştürücüyle PIC'e gönderir.
 PIC her satırı çizdikten sonra `ok` cevabı verir. Makine tamamen bilgisayardan
 kontrol edilir, kartta buton yoktur.
+
+## Firmware
+
+PIC16F887 (20 MHz) için CCS C ile yazıldı: [`firmware/firmware_ccs/`](firmware/firmware_ccs).
+Mikroişlemcinin birimleri şöyle kullanılıyor:
+
+- **UART kesmesi:** gelen karakterler halka tampona alınır, motor dönerken veri kaçmaz.
+- **Timer2 kesmesi (100 µs):** step motor adımları. İki eksen Bresenham ile birlikte
+  yürür, adım kaçırmamak için hızlanma ve yavaşlama rampası var.
+- **Timer1 + CCP1:** kalem servosu için 50 Hz, 1–2 ms darbe.
+
+Düz çizgi (G0/G1), yay (G2/G3), sıfırlama (G28), çalışma alanı sınırı ve hata kodları
+destekleniyor. Program belleğinin %98'i dolu.
+[Ayrıntılar](firmware/README.md) · [Seri protokol](docs/protocol.md)
 
 ## Elektronik
 
@@ -74,12 +98,6 @@ sökülebilir. KiCad 9 dosyaları ve Gerber
 [![Proteus simülasyonu: firmware komutlara cevap veriyor, sayaçlar adımları sayıyor](electronics/pic_simulation/proteus_b12.png)](electronics/README.md#proteus)
 
 Firmware Proteus'ta test edildi: hareket, yay, kalem, sınır hatası ve G28 sıfırlama.
-
-## Firmware
-
-Düz çizgi (G0/G1), yay (G2/G3), sıfırlama (G28), ivme rampası, çalışma alanı sınırı ve
-hata kodları destekleniyor. Program belleğinin %98'i dolu.
-[Ayrıntılar](firmware/README.md) · [Seri protokol](docs/protocol.md)
 
 ## Uygulama
 

@@ -13,9 +13,9 @@
  *   program.c   ROM'daki demo cizim (M800)
  *
  * Klasor duzeni:
- *   firmware_css/inc/   arayuzler (.h): diger modullerin gorebildigi her sey
- *   firmware_css/src/   uygulamalar (.c)
- *   firmware_css/ccs/   main.c, main.ccspjt ve CCS ciktilari (hex, cof, lst...)
+ *   firmware_ccs/inc/   arayuzler (.h): diger modullerin gorebildigi her sey
+ *   firmware_ccs/src/   uygulamalar (.c)
+ *   firmware_ccs/ccs/   main.c, main.ccspjt ve CCS ciktilari (hex, cof, lst...)
  *   CCS ciktilarini hep main.c'nin yanina yazar; bu yuzden main.c ayri
  *   bir klasorde, kaynaklar ../src/ altindan alinir.
  *

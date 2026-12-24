@@ -5,7 +5,7 @@ Ayarlar bir TOML dosyasında durur: Windows'ta %APPDATA%/xyplotter/machine.toml.
 Dosya yoksa varsayılan değerlerle yorumlu olarak oluşturulur. Kullanıcı dosyayı
 elle düzenleyebilir; eksik anahtarlar varsayılan değeri alır.
 
-Varsayılanlar firmware B12 ile aynı (kaynak: firmware/firmware_css/inc/config.h).
+Varsayılanlar firmware B12 ile aynı (kaynak: firmware/firmware_ccs/inc/config.h).
 Tek fark çalışma alanı: varsayılan A4 dikey (X 210 x Y 297 mm), firmware'inki 420 x 360.
 Firmware değişirse önce buradaki DEFAULTS güncellenmeli. Her değerin hangi
 firmware sabitinden geldiği yanında yazıyor.
@@ -153,7 +153,7 @@ _SECTIONS = ("serial", "area", "motion", "pen", "homing", "stream", "jog", "draw
 
 _HEADER = """\
 # XY Plotter masaüstü uygulaması - makine ayarları
-# Varsayılan değerler firmware B12 ile aynıdır (firmware/firmware_css/inc/config.h).
+# Varsayılan değerler firmware B12 ile aynıdır (firmware/firmware_ccs/inc/config.h).
 # Firmware'deki bir sabiti değiştirirseniz buradaki karşılığını da değiştirin.
 # Silinen anahtarlar varsayılan değeri alır. Birimler: mm, mm/dk, s.
 """

@@ -499,7 +499,7 @@ Proteus derlenmiş `main.cof`/`main.hex` dosyasını simüle edilmiş PIC'te
    - COMPIM özellikleri: Physical Port = `COM10`, Physical Baud Rate = `9600`,
      Data Bits = 8, Parity = NONE, Stop Bits = 1, Virtual Baud Rate = `9600`.
    - PIC16F887 özellikleri: Program File =
-     `firmware/firmware_css/ccs/main.cof` (ya da `main.hex`), Processor Clock
+     `firmware/firmware_ccs/ccs/main.cof` (ya da `main.hex`), Processor Clock
      Frequency = `20MHz`.
 4. Simülasyonu başlatın. Uygulamada port olarak **COM11**'i seçip **Bağlan**'a
    basın.

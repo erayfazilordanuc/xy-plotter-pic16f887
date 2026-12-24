@@ -1,6 +1,6 @@
 # Arduino Uno plotter firmware'i (PIC B12 ile aynı protokol)
 
-PIC firmware'inin (`../firmware_css`, sürüm B12) Arduino Uno karşılığı.
+PIC firmware'inin (`../firmware_ccs`, sürüm B12) Arduino Uno karşılığı.
 Masaüstü uygulaması aradaki farkı anlamaz: aynı açılış mesajı, aynı komutlar,
 aynı `ok` / `ERR n` / `T=... ms` cevapları ([`docs/protocol.md`](../../docs/protocol.md)).
 
