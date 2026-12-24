@@ -60,7 +60,7 @@ const sandbox = {
 };
 vm.createContext(sandbox);
 vm.runInContext(script, sandbox);
-const set = Object.entries(opt).filter(([k]) => !["preset", "mode", "limit", "lasso", "erase", "auto", "after"].includes(k));
+const set = Object.entries(opt).filter(([k]) => !["preset", "mode", "limit", "lasso", "erase", "auto", "bg", "after"].includes(k));
 vm.runInContext(`
   AREA = ${JSON.stringify(opt.area || {w: 210, h: 297})};
   bitmap = {width: ${img.W}, height: ${img.H}};
@@ -75,6 +75,7 @@ vm.runInContext(`
   ${set.map(([k, v]) => typeof v === "boolean" ? `$("${k}").checked = ${v};` : `$("${k}").value = "${v}";`).join("\n")}
   { const b = maskBox() || {sw: bitmap.width, sh: bitmap.height};   // resim (ya da kırpıntısı) 1:1 işlensin
     $("det").value = String(Math.max(b.sw, b.sh)); }
+  ${opt.bg ? "autoMaskJob();" : ""}
   ${opt.auto ? "runAuto();" : "processPhoto();"}
 `, sandbox);
 const out = vm.runInContext(`({paths: photoPaths, est: lastEst, note: $("limit-note").textContent,

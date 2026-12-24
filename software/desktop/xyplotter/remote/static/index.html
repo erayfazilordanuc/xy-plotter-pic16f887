@@ -154,9 +154,8 @@ background:#111827;color:#fff;padding:10px 14px;border-radius:9px;font-size:14px
       <div class="card">
         <h3>OTOMATİK</h3>
         <button class="btn pri big" id="auto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg><span>Otomatik yap</span></button>
-        <label class="chk"><input type="checkbox" id="auto-bg" checked><span>Arka planı da sil<small>Konuyu bulur, gerisini siler. Yanlış gideni Fotoğraf görünümünde düzeltir, geri al ile dönersin.</small></span></label>
         <label class="chk"><input type="checkbox" id="auto-new"><span>Her yeni fotoğrafta kendiliğinden yap</span></label>
-        <p class="help">Süre sınırına sığan en ayrıntılı çizgi ayarını seçer. Sonra istediğin ayarı elle değiştirebilirsin.</p>
+        <p class="help">Süre sınırına sığan en ayrıntılı çizgi ayarını seçer; resmi kırpmaz, tamamı çizilir. Sonra istediğin ayarı elle değiştirebilirsin. Arka planı silmek istersen Fotoğraf görünümünde Konuyu bul.</p>
         <div class="lbl">Süre sınırı</div>
         <div class="seg" id="limit">
           <button data-l="5">5 dk</button>
@@ -951,7 +950,6 @@ for (const id of ["inv", "edges", "color", "shade"])
   $(id).addEventListener("change", () => { markPreset(""); shadeUi(); labels(); compute(); commit(); });
 $("brush").addEventListener("input", labels);
 $("auto-new").addEventListener("change", () => store.set("autoNew", $("auto-new").checked ? "1" : "0"));
-$("auto-bg").addEventListener("change", () => store.set("autoBg", $("auto-bg").checked ? "1" : "0"));
 
 // − / + düğmeleri: bir adım; basılı tutunca sürer
 function bump(id, d) {
@@ -1151,7 +1149,6 @@ function autoMaskJob() {
 const LEVEL_NAME = ["çok sade", "çok sade", "sade", "sade", "dengeli", "dengeli", "ayrıntılı", "ayrıntılı", "çok ayrıntılı"];
 function runAuto() {
   if (!bitmap) return;
-  if ($("auto-bg").checked) autoMaskJob();
   submit({label: "En iyi ayar aranıyor", make: () => {
     if (!bitmap || (mask && !maskBox())) return null;
     const p = Object.assign(params(), {det: 520}), G = grayFor(520);
@@ -1450,7 +1447,6 @@ window.addEventListener("resize", () => {
 });
 applyTheme(store.get("theme", "auto")); growUi();
 $("auto-new").checked = store.get("autoNew", "0") === "1";
-$("auto-bg").checked = store.get("autoBg", "1") === "1";
 startWorker();
 labels(); shadeUi(); updateSend();
 poll().then(() => { labels(); if (new URLSearchParams(location.search).has("img")) loadOffered(); });

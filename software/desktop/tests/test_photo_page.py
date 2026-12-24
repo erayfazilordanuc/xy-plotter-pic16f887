@@ -131,7 +131,8 @@ def test_eraser_removes_an_unwanted_part(tmp_path):
 
 
 def test_auto_finds_the_subject_and_fits_the_time_limit(tmp_path):
-    out = run(tmp_path, paper_photo(np.random.default_rng(6)), preset="balanced", size=180, limit=5, auto=True)
+    out = run(tmp_path, paper_photo(np.random.default_rng(6)), preset="balanced", size=180, limit=5,
+              auto=True, bg=True)                         # Konuyu bul, sonra Otomatik yap
     mw, mh, mask = out["MW"], out["MH"], out["mask"]
     assert mask is not None, out["info"]
     k = mw / W
@@ -162,7 +163,7 @@ def planet_photo(rng) -> np.ndarray:
 
 def test_auto_on_plain_background_keeps_the_outline_and_drops_stars(tmp_path):
     img, (cx, cy, r), stars = planet_photo(np.random.default_rng(9))
-    out = run(tmp_path, img, preset="balanced", size=180, limit=0, auto=True)
+    out = run(tmp_path, img, preset="balanced", size=180, limit=0, auto=True, bg=True)
     mw, mask = out["MW"], out["mask"]
     assert mask is not None, out["info"]
     k = mw / W
@@ -179,9 +180,8 @@ def test_auto_on_plain_background_keeps_the_outline_and_drops_stars(tmp_path):
     assert len(bins) >= 32, len(bins)                                  # gezegenin dış çemberi çizildi
 
 
-def test_auto_without_background_keeps_the_whole_photo(tmp_path):
-    out = run(tmp_path, paper_photo(np.random.default_rng(7)), preset="balanced", limit=10, auto=True,
-              **{"auto-bg": False})
+def test_auto_does_not_crop_the_photo(tmp_path):
+    out = run(tmp_path, paper_photo(np.random.default_rng(7)), preset="balanced", limit=10, auto=True)
     assert out["mask"] is None and out["paths"]
 
 
