@@ -343,11 +343,21 @@ kendisi sildi. Masaüstüne gelen çizim [`examples/11_jupiter.gcode`](examples/
 
 Sayfa telefonun açık / koyu temasına uyar; sağ üstteki düğmeyle elle de seçilebilir.
 
+### Bilgisayardan resim
+
+Telefon gerekmez: **Aç** (Ctrl+O) resim dosyalarını da kabul eder (PNG, JPG, BMP, WEBP,
+GIF); resmi Dosya kartına sürükleyip bırakmak da olur. Uygulama aynı sayfayı bu
+bilgisayarın tarayıcısında, resim yüklenmiş olarak açar (`127.0.0.1`). Ayarlar,
+Otomatik yap ve arka plan silme telefondakiyle aynıdır. **Masaüstüne gönder** deyince
+çizim yine **Çizim** sayfasına gelir. Sayfa açıkken başka bir resim, tarayıcıdaki sayfaya
+sürüklenip bırakılarak da yüklenebilir.
+
 Güvenlik:
 - Adres rastgele bir anahtar taşır. Anahtarsız istek reddedilir.
 - **Yeni adres** eski QR'ı geçersiz kılar.
 - Telefon makineyi doğrudan çalıştıramaz: başlatma her zaman masaüstünden yapılır.
-- Sunucu yalnızca pencere ilk açıldığında başlar ve uygulama kapanınca durur.
+- Sunucu yalnızca Telefondan gönder penceresi ya da bir resim ilk açıldığında başlar
+  ve uygulama kapanınca durur.
 
 Görüntü işleme telefonun tarayıcısında, sayfayı kilitlememek için ayrı bir iş
 parçacığında (Web Worker) yapılır; bilgisayara sadece mm cinsinden yollar gelir. Bu

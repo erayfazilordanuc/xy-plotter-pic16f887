@@ -4,6 +4,7 @@ import os
 import random
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import pytest
@@ -138,6 +139,47 @@ def test_new_token_invalidates_old(server):
     server.new_token()
     assert request(old)[0] == 403
     assert request(server.url)[0] == 200
+
+
+def test_server_serves_the_image_opened_on_the_pc(server):
+    """Masaüstünde 'Aç' ile seçilen resim: sayfa onu /api/image'dan alır."""
+    base = f"http://127.0.0.1:{server.port}"
+    assert request(base + "/api/image", key=server.token)[0] == 404        # henüz resim yok
+    assert "img=" not in server.local_url() and server.local_url().startswith("http://127.0.0.1:")
+    data = b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 10
+    server.offer_image("gül çizimi.png", data)
+    assert server.local_url(image=True).endswith(f"&img={server.image_seq}")
+    assert request(base + "/api/image")[0] == 403                           # anahtarsız
+    req = urllib.request.Request(base + "/api/image", headers={"X-Key": server.token})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        assert r.read() == data and r.headers["Content-Type"] == "image/png"
+        assert urllib.parse.unquote(r.headers["X-Name"]) == "gül çizimi.png"
+    code, page = request(server.local_url(image=True))
+    assert code == 200 and b"loadOffered" in page
+    with pytest.raises(ValueError):
+        server.offer_image("not.txt", b"abc")
+    with pytest.raises(ValueError):
+        server.offer_image("bos.jpg", b"")
+
+
+def test_opening_an_image_on_the_pc_opens_the_page_in_the_browser(qapp, tmp_path, monkeypatch):
+    from xyplotter.ui import main_window
+    from xyplotter.ui.main_window import MainWindow
+    opened = []
+    monkeypatch.setattr(main_window.QDesktopServices, "openUrl", lambda url: opened.append(url))
+    w = MainWindow(CFG)
+    start = w.remote.start
+    monkeypatch.setattr(w.remote, "start", lambda: start(port=0, bind="127.0.0.1"))
+    img = tmp_path / "foto.JPG"
+    img.write_bytes(b"\xff\xd8\xff" + b"0" * 100)
+    try:
+        assert w.job_panel.open_path(img)                  # Aç ve sürükle-bırak aynı yoldan
+        assert len(opened) == 1 and opened[0].toString() == w.remote.local_url(image=True)
+        assert w.remote._image == ("foto.JPG", img.read_bytes(), "image/jpeg")
+        assert w.job_panel.program is None                 # G-code olarak açılmadı
+    finally:
+        w.remote.stop()
+        w.close()
 
 
 def test_stop_and_restart(qapp):

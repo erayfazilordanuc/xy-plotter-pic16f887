@@ -37,8 +37,12 @@ from .icons import ON_ACCENT, bind_icon, icon
 from .position_dialog import apply_choice, ask_position
 from .theme import set_role
 
-FILE_FILTER = ("Çizim dosyaları (*.gcode *.nc *.ngc *.gc *.g *.txt *.svg);;"
-               "G-code (*.gcode *.nc *.ngc *.gc *.g *.txt);;SVG (*.svg);;Tüm dosyalar (*)")
+# Resimler tarayıcıda (telefon sayfasının aynısı) çizgiye çevrilir: image_requested
+IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif")
+_IMG = " ".join("*" + e for e in IMAGE_EXTS)
+FILE_FILTER = (f"Çizim dosyaları (*.gcode *.nc *.ngc *.gc *.g *.txt *.svg {_IMG});;"
+               f"G-code (*.gcode *.nc *.ngc *.gc *.g *.txt);;SVG (*.svg);;Resim ({_IMG});;"
+               "Tüm dosyalar (*)")
 MAX_ISSUES_SHOWN = 200          # çok bozuk dosyada liste binlerce satır olmasın
 ISSUE_ROWS_VISIBLE = 3          # liste en çok bu kadar satır boyu; fazlası kaydırılır
 EXAMPLES_DIR = Path(__file__).resolve().parents[2] / "examples"
@@ -53,6 +57,7 @@ def _clock(seconds: float) -> str:
 
 class JobPanel(QWidget):
     program_changed = Signal(object)         # Program: dosya açıldı / yeniden okundu
+    image_requested = Signal(object)         # Path: resim seçildi, tarayıcıda çizgiye çevrilecek
 
     def __init__(self, ctrl: PlotterController, cfg: MachineConfig, parent=None) -> None:
         super().__init__(parent)
@@ -214,13 +219,18 @@ class JobPanel(QWidget):
             start = ""
         if not start and EXAMPLES_DIR.is_dir():
             start = str(EXAMPLES_DIR)
-        path, _ = QFileDialog.getOpenFileName(self, "G-code ya da SVG aç", start, FILE_FILTER)
+        path, _ = QFileDialog.getOpenFileName(self, "G-code, SVG ya da resim aç", start,
+                                              FILE_FILTER)
         if path:
             settings.setValue("job/last_dir", str(Path(path).parent))
             self.open_path(Path(path))
 
     def open_path(self, path: Path) -> bool:
-        """Seçilen ya da sürüklenen dosya: SVG önce ayar penceresinden geçer."""
+        """Seçilen ya da sürüklenen dosya: SVG önce ayar penceresinden geçer,
+        resim tarayıcıdaki dönüştürme sayfasına gider."""
+        if path.suffix.lower() in IMAGE_EXTS:
+            self.image_requested.emit(path)
+            return True
         if path.suffix.lower() != ".svg":
             return self.load_file(path)
         from .svg_dialog import open_svg          # yalnızca gerekince yükle

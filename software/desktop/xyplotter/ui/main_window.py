@@ -20,7 +20,7 @@ from pathlib import Path
 from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel,
-                               QMainWindow,
+                               QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QStackedWidget, QSizePolicy, QSplitter, QToolBar, QToolButton,
                                QWidget)
 
@@ -183,6 +183,7 @@ class MainWindow(QMainWindow):
         self.remote.drawing_received.connect(self._remote_drawing)
         self.remote.error.connect(lambda msg: self.terminal.append(LOG_WARN, msg))
         self._remote_dialog = None
+        self.job_panel.image_requested.connect(self.open_image)
 
         self._on_connection(False, "")
         self.terminal.append(LOG_SYSTEM, "Bir port seçip Bağlan'a basın. Donanım yoksa "
@@ -259,7 +260,7 @@ class MainWindow(QMainWindow):
     def _build_menus(self) -> None:
         bar = self.menuBar()
         file_menu = style_menu(bar.addMenu("&Dosya"))
-        self._action(file_menu, "G-code ya da SVG aç…", "folder-open",
+        self._action(file_menu, "G-code, SVG ya da resim aç…", "folder-open",
                      self._open_file, QKeySequence.Open)
         self._action(file_menu, "Telefondan gönder…", "smartphone", self.open_remote, "Ctrl+M")
         file_menu.addSeparator()
@@ -486,13 +487,29 @@ class MainWindow(QMainWindow):
         self._remote_dialog.raise_()
         self._remote_dialog.activateWindow()
 
+    def open_image(self, path) -> None:
+        """Resmi telefon sayfasının aynısında, bu bilgisayarın tarayıcısında aç:
+        dönüşüm orada yapılır, çizim yine Çizim sayfasına gelir."""
+        try:
+            data = path.read_bytes()
+            if not self.remote.start():
+                return
+            self.remote.offer_image(path.name, data)
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, "Resim açılamadı", f"{path}\n\n{e}")
+            return
+        QDesktopServices.openUrl(QUrl(self.remote.local_url(image=True)))
+        self.terminal.append(LOG_SYSTEM, f"Resim tarayıcıda açıldı: {path.name}. Çizgileri "
+                                         "ayarlayıp 'Masaüstüne gönder'e basın; çizim Çizim "
+                                         "sayfasına gelir.")
+
     def _remote_drawing(self, name: str, paths) -> None:
         shape = keep_inside(Group(tuple(tuple(p) for p in paths), name), self.cfg)
         if not fits(shape, self.cfg):                 # kenar payına sığmıyor: küçült
             shape = fit_to_area([shape], self.cfg)[0]
         self.draw_panel.canvas.add(shape)
         self.show_page(DRAW_PAGE)
-        self.terminal.append(LOG_SYSTEM, f"Telefondan çizim geldi: {name} ({len(paths)} yol). "
+        self.terminal.append(LOG_SYSTEM, f"Telefondan / tarayıcıdan çizim geldi: {name} ({len(paths)} yol). "
                                          "Çizim sayfasında kontrol edip 'Gönderime hazırla'ya "
                                          "basın.")
         self.raise_()

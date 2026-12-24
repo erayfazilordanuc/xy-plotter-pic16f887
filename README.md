@@ -110,7 +110,8 @@ cihaz sayesinde donanım olmadan da denenebilir. Kurulum, kullanım, mimari ve t
 fotoğraf ya da elle çizim gönderebilir; telefona uygulama kurmak gerekmez. Fotoğraf
 telefonda tek kalem çizgisine çevrilir. Arka plan elle ya da otomatik silinebilir,
 **Otomatik yap** seçilen süreye sığan en ayrıntılı ayarı bulur. Gelen çizim masaüstünde
-Çizim sayfasına eklenir, makineye gönderme yine masaüstünden başlatılır.
+Çizim sayfasına eklenir, makineye gönderme yine masaüstünden başlatılır. Telefon
+olmadan da olur: **Aç** ile seçilen resim aynı sayfada, bilgisayarın tarayıcısında açılır.
 [Adım adım anlatım](software/desktop/README.md#telefondan-gönderme-aşama-7).
 
 Hemen denemek için (Windows, Python 3.11–3.13):

@@ -977,9 +977,33 @@ for (const b of qsa(".st")) {
 // ---------------------------------------------------------------- resim seçme
 $("b-gal").onclick = () => $("f-gal").click();
 $("b-cam").onclick = () => $("f-cam").click();
-for (const id of ["f-gal", "f-cam"]) $(id).onchange = async e => {
+for (const id of ["f-gal", "f-cam"]) $(id).onchange = e => {
   const f = e.target.files[0]; e.target.value = "";
+  if (f) openImage(f);
+};
+// Bilgisayarda: resmi sayfaya sürükleyip bırakmak da olur
+window.addEventListener("dragover", e => {
+  if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files")) e.preventDefault();
+});
+window.addEventListener("drop", e => {
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if (!f) return;
+  e.preventDefault();
+  if (!/^image\//.test(f.type)) { toast("Yalnızca resim bırakılabilir"); return; }
+  if (tab !== "photo") $("tabs").querySelector('[data-t="photo"]').click();
+  openImage(f);
+});
+// Masaüstünde "Aç" ile seçilen resim: uygulama bu sayfayı ?img= ile açar, resim buradan gelir
+async function loadOffered() {
+  try {
+    const r = await fetch("/api/image", {headers: {"X-Key": KEY}});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const name = decodeURIComponent(r.headers.get("X-Name") || "resim");
+    const blob = await r.blob();
+    await openImage(new File([blob], name, {type: blob.type}));
+  } catch (e) { toast("Resim alınamadı: Galeri ile seçin", 4000); }
+}
+async function openImage(f) {
   let bm;
   try {
     bm = await (window.createImageBitmap
@@ -1000,7 +1024,7 @@ for (const id of ["f-gal", "f-cam"]) $(id).onchange = async e => {
   if (!$("name").value) $("name").value = (f.name || "foto").replace(/\.[^.]+$/, "").slice(0, 40);
   photoUi(); setView("paper");
   if ($("auto-new").checked) runAuto(); else compute();
-};
+}
 
 // ---------------------------------------------------------------- görüntü (sayfada; ağır iş Worker'da)
 function grayImage(det, full) {
@@ -1429,7 +1453,7 @@ $("auto-new").checked = store.get("autoNew", "0") === "1";
 $("auto-bg").checked = store.get("autoBg", "1") === "1";
 startWorker();
 labels(); shadeUi(); updateSend();
-poll().then(() => labels());
+poll().then(() => { labels(); if (new URLSearchParams(location.search).has("img")) loadOffered(); });
 setInterval(poll, 4000);
 
 </script>
