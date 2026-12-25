@@ -17,18 +17,16 @@ masaüstü uygulaması Python ile yazıldı. YTÜ Mekatronik Mühendisliği, MKT
 
 <p align="center">
   <a href="docs/media/xy_plotter_demo.mp4"><img src="docs/media/xy_plotter_demo.webp" width="75%" alt="Tanıtım videosundan kesitler: takım, uygulama ve makine yan yana, takım çizimi ve çizimin gerçek fotoğrafa dönüşmesi"></a>
-  <br>
-  <a href="docs/media/xy_plotter_demo.mp4">Videonun tamamı (1 dk 46 sn)</a>
 </p>
 
-<table>
+<table align="center">
   <tr>
     <td align="center"><img src="docs/media/plotter_front.jpg" width="420" alt="Makine: X rayı, kalem kolu, arkada kontrol kartı"><br><sub>Makine</sub></td>
     <td align="center"><img src="electronics/assembly/perfboard_photo_power_side.jpg" width="420" alt="Lehimli kontrol kartı: PIC16F887, iki A4988 sürücü, LM2596 regülatör"><br><sub>Kontrol kartı (pertinaks)</sub></td>
   </tr>
 </table>
 
-<table>
+<table align="center">
   <tr>
     <td align="center"><img src="software/desktop/docs/screenshots/phone-photo.png" width="170" alt="Telefon sayfası: Jüpiter fotoğrafı, arka plan silindi, kırmızı çizgiler kalemin geçeceği yerler"><br><sub>1. Telefon: fotoğraf çizgiye çevrilir</sub></td>
     <td align="center"><img src="software/desktop/docs/screenshots/phone-paper.png" width="170" alt="Telefon sayfası: Jüpiter çiziminin kağıttaki hali, süre ve çizgi uzunluğu"><br><sub>2. Telefon: kağıttaki son hali</sub></td>
@@ -36,10 +34,10 @@ masaüstü uygulaması Python ile yazıldı. YTÜ Mekatronik Mühendisliği, MKT
   </tr>
 </table>
 
-<table>
+<table align="center">
   <tr>
-    <td align="center"><img src="docs/media/solar_system_drawing.jpg" height="300" alt="Kağıttaki güneş sistemi çizimi"><br><sub>Güneş sistemi: <a href="docs/media/solar_system_drawing.mp4">çekim</a>, <a href="docs/media/solar_system_drawing_screen.mp4">ekran kaydı</a></sub></td>
-    <td align="center"><img src="docs/media/team_drawing.jpg" height="300" alt="Kağıttaki takım ve YTÜ logosu çizimi"><br><sub>Takım ve YTÜ logosu: <a href="docs/media/team_drawing.mp4">çekim</a>, <a href="docs/media/team_drawing_screen.mp4">ekran kaydı</a></sub></td>
+    <td align="center"><img src="docs/media/solar_system_drawing.jpg" height="300" alt="Kağıttaki güneş sistemi çizimi"><br><sub>Güneş sistemi</sub></td>
+    <td align="center"><img src="docs/media/team_drawing.jpg" height="300" alt="Kağıttaki takım ve YTÜ logosu çizimi"><br><sub>Takım ve YTÜ logosu</sub></td>
   </tr>
 </table>
 
