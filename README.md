@@ -28,9 +28,9 @@ masaüstü uygulaması Python ile yazıldı. YTÜ Mekatronik Mühendisliği, MKT
 
 <table align="center">
   <tr>
-    <td align="center"><img src="software/desktop/docs/screenshots/phone-photo.png" width="170" alt="Telefon sayfası: Jüpiter fotoğrafı, arka plan silindi, kırmızı çizgiler kalemin geçeceği yerler"><br><sub>1. Telefon: fotoğraf çizgiye çevrilir</sub></td>
-    <td align="center"><img src="software/desktop/docs/screenshots/phone-paper.png" width="170" alt="Telefon sayfası: Jüpiter çiziminin kağıttaki hali, süre ve çizgi uzunluğu"><br><sub>2. Telefon: kağıttaki son hali</sub></td>
-    <td align="center"><img src="software/desktop/docs/screenshots/app-live.png" width="450" alt="Masaüstü uygulaması: telefondan gelen Jüpiter çizimi gönderiliyor, %40'ı çizildi, 3B canlı görünüm"><br><sub>3. Masaüstü: Jüpiter çiziliyor (%40), 3B canlı görünüm</sub></td>
+    <td align="center"><img src="software/desktop/docs/screenshots/phone-photo.png" width="150" alt="Telefon sayfası: Jüpiter fotoğrafı, arka plan silindi, kırmızı çizgiler kalemin geçeceği yerler"><br><sub>1. Telefon:<br>fotoğraf çizgiye çevrilir</sub></td>
+    <td align="center"><img src="software/desktop/docs/screenshots/phone-paper.png" width="150" alt="Telefon sayfası: Jüpiter çiziminin kağıttaki hali, süre ve çizgi uzunluğu"><br><sub>2. Telefon:<br>kağıttaki son hali</sub></td>
+    <td align="center"><img src="software/desktop/docs/screenshots/app-live.png" width="420" alt="Masaüstü uygulaması: telefondan gelen Jüpiter çizimi gönderiliyor, %40'ı çizildi, 3B canlı görünüm"><br><sub>3. Masaüstü:<br>Jüpiter çiziliyor (%40), 3B canlı görünüm</sub></td>
   </tr>
 </table>
 
