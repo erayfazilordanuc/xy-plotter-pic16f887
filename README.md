@@ -16,17 +16,10 @@ masaüstü uygulaması Python ile yazıldı. YTÜ Mekatronik Mühendisliği, MKT
 ## Demo
 
 <p align="center">
-  <a href="docs/media/xy_plotter_demo.mp4"><img src="docs/media/xy_plotter_demo.gif" width="75%" alt="Tanıtım videosundan kesitler: takım, uygulama ve makine yan yana, takım çizimi ve çizimin gerçek fotoğrafa dönüşmesi"></a>
+  <a href="docs/media/xy_plotter_demo.mp4"><img src="docs/media/xy_plotter_demo.webp" width="75%" alt="Tanıtım videosundan kesitler: takım, uygulama ve makine yan yana, takım çizimi ve çizimin gerçek fotoğrafa dönüşmesi"></a>
   <br>
-  <a href="docs/media/xy_plotter_demo.mp4">Videonun tamamı (1 dk 35 sn)</a>
+  <a href="docs/media/xy_plotter_demo.mp4">Videonun tamamı (1 dk 46 sn)</a>
 </p>
-
-<table>
-  <tr>
-    <td align="center"><img src="docs/media/solar_system_drawing.jpg" height="300" alt="Kağıttaki güneş sistemi çizimi"><br><sub>Güneş sistemi: <a href="docs/media/solar_system_drawing.mp4">çekim</a>, <a href="docs/media/solar_system_drawing_screen.mp4">ekran kaydı</a></sub></td>
-    <td align="center"><img src="docs/media/team_drawing.jpg" height="300" alt="Kağıttaki takım ve YTÜ logosu çizimi"><br><sub>Takım ve YTÜ logosu: <a href="docs/media/team_drawing.mp4">çekim</a>, <a href="docs/media/team_drawing_screen.mp4">ekran kaydı</a></sub></td>
-  </tr>
-</table>
 
 <table>
   <tr>
@@ -40,6 +33,13 @@ masaüstü uygulaması Python ile yazıldı. YTÜ Mekatronik Mühendisliği, MKT
     <td align="center"><img src="software/desktop/docs/screenshots/phone-photo.png" width="170" alt="Telefon sayfası: Jüpiter fotoğrafı, arka plan silindi, kırmızı çizgiler kalemin geçeceği yerler"><br><sub>1. Telefon: fotoğraf çizgiye çevrilir</sub></td>
     <td align="center"><img src="software/desktop/docs/screenshots/phone-paper.png" width="170" alt="Telefon sayfası: Jüpiter çiziminin kağıttaki hali, süre ve çizgi uzunluğu"><br><sub>2. Telefon: kağıttaki son hali</sub></td>
     <td align="center"><img src="software/desktop/docs/screenshots/app-live.png" width="450" alt="Masaüstü uygulaması: telefondan gelen Jüpiter çizimi gönderiliyor, %40'ı çizildi, 3B canlı görünüm"><br><sub>3. Masaüstü: Jüpiter çiziliyor (%40), 3B canlı görünüm</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/media/solar_system_drawing.jpg" height="300" alt="Kağıttaki güneş sistemi çizimi"><br><sub>Güneş sistemi: <a href="docs/media/solar_system_drawing.mp4">çekim</a>, <a href="docs/media/solar_system_drawing_screen.mp4">ekran kaydı</a></sub></td>
+    <td align="center"><img src="docs/media/team_drawing.jpg" height="300" alt="Kağıttaki takım ve YTÜ logosu çizimi"><br><sub>Takım ve YTÜ logosu: <a href="docs/media/team_drawing.mp4">çekim</a>, <a href="docs/media/team_drawing_screen.mp4">ekran kaydı</a></sub></td>
   </tr>
 </table>
 
